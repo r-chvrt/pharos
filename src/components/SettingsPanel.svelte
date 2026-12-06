@@ -576,6 +576,19 @@
                   formNodes[idx].alias = val || null;
                 }}
               />
+              <label
+                class="checkbox-inline hide-network-toggle"
+                title="Masquer les débits réseau de ce nœud (utile si l'exporteur remonte les interfaces des conteneurs)"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(node.hideNetwork)}
+                  onchange={(e) => {
+                    formNodes[idx].hideNetwork = (e.currentTarget as HTMLInputElement).checked;
+                  }}
+                />
+                <span>Ignorer le réseau</span>
+              </label>
             </div>
           {/each}
         </div>
@@ -845,6 +858,12 @@
   .category-tabs button.active {
     color: var(--accent);
     border-bottom-color: var(--accent);
+  }
+  .node-edit-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .hide-network-toggle {
+    white-space: nowrap;
   }
   .server-row {
     display: flex;
