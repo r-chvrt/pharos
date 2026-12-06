@@ -23,6 +23,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Reorganized Settings: moved SFTP transfers and a dedicated root security section into General, and disabled desktop widget sub-options when the widget is turned off.
+- Import / Export UI in Settings › General (servers, app settings or both; JSON, YAML or plain text; merge or replace), showing skipped root servers and reminding that no secrets or SSH keys are exported.
 
 ## [0.2.0] - 2026-12-07
 

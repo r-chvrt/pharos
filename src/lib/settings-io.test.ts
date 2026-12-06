@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { settingsIoErrorMessage } from "./backend";
 
 test("settings import and export errors become sentences", () => {
+  expect(settingsIoErrorMessage("import_unreadable")).toContain("illisible");
   expect(settingsIoErrorMessage("import_too_large")).toContain("1 Mio");
   expect(settingsIoErrorMessage("import_invalid: ligne 3 : valeur JSON attendue")).toBe(
     "Fichier invalide : ligne 3 : valeur JSON attendue",
@@ -19,4 +20,14 @@ test("both commands are registered and limited to the console window", () => {
   const io = readFileSync(resolve(import.meta.dir, "../../src-tauri/src/settings_io.rs"), "utf8");
   expect(io.match(/require_full\(&window\)\?/g)?.length).toBe(2);
   expect(io).not.toMatch(/\blog::|println!|eprintln!|tracing::/);
+});
+
+test("SettingsImportExport wires exportSettings, importSettings, skippedRootServers and no-secret notice", () => {
+  const view = readFileSync(resolve(import.meta.dir, "../components/SettingsImportExport.svelte"), "utf8");
+  const panel = readFileSync(resolve(import.meta.dir, "../components/SettingsPanel.svelte"), "utf8");
+  expect(view).toContain("exportSettings(exportScope, exportFormat)");
+  expect(view).toContain("importSettings(importScope, importMode)");
+  expect(view).toContain("skippedRootServers");
+  expect(view).toContain("Aucun secret ni clé SSH");
+  expect(panel).toContain("<SettingsImportExport {onConfigSaved} />");
 });

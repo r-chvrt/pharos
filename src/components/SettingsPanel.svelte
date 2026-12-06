@@ -16,6 +16,7 @@
   import { dockerAllowRootPatch } from "../lib/docker-ssh";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
   import AppearanceSettings from "./AppearanceSettings.svelte";
+  import SettingsImportExport from "./SettingsImportExport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
   import type {
     AppConfig,
@@ -834,6 +835,8 @@
       <p class="banner banner-error" role="alert">{transferNotice}</p>
     {/if}
   </div>
+
+  <SettingsImportExport {onConfigSaved} />
   {/if}
   </div>
 </section>
