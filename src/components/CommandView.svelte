@@ -582,7 +582,8 @@
   .root-warning { margin: 0 0 6px; color: var(--crit); }
   .confirm ul { margin: 0 0 8px; padding-left: 18px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  dialog.modal { width: min(480px, calc(100% - 32px)); margin: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 16px; display: grid; gap: 10px; box-shadow: var(--shadow-lg); }
+  dialog.modal { width: min(480px, calc(100% - 32px)); margin: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 16px; gap: 10px; box-shadow: var(--shadow-lg); }
+  dialog.modal[open] { display: grid; }
   dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
   dialog.modal h2 { margin: 0; font-size: var(--font-size-lg); }
   .modal-form { display: grid; gap: 8px; }

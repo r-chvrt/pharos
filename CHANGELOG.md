@@ -15,6 +15,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Interface texts no longer assume Windows: "system secret store", "start at login".
+### Fixed
+
+- Sidebar root server active state is now clearly distinct from hover in both expanded and collapsed modes.
+- Command alias `<dialog>` elements only apply `display: grid` when `[open]`.
 
 ## [0.2.0] - 2026-12-07
 

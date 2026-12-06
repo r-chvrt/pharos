@@ -867,13 +867,14 @@
     background: var(--accent);
   }
   li.root {
-    background: color-mix(in srgb, var(--crit) 8%, transparent);
+    background: color-mix(in srgb, var(--crit) 7%, transparent);
   }
   li.root:hover {
-    background: color-mix(in srgb, var(--crit) 12%, var(--surface));
+    background: color-mix(in srgb, var(--crit) 11%, var(--surface));
   }
   li.root.active {
-    background: color-mix(in srgb, var(--crit) 14%, var(--surface));
+    background: color-mix(in srgb, var(--crit) 22%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 55%, transparent);
   }
   li.root::before {
     background: var(--crit);
@@ -917,11 +918,14 @@
     background: var(--accent);
   }
   li.root .server-chip {
-    background: color-mix(in srgb, var(--crit) 12%, transparent);
+    background: color-mix(in srgb, var(--crit) 10%, transparent);
   }
-  li.root .server-chip:hover,
+  li.root .server-chip:hover {
+    background: color-mix(in srgb, var(--crit) 15%, var(--surface));
+  }
   li.root.active .server-chip {
-    background: color-mix(in srgb, var(--crit) 18%, var(--surface));
+    background: color-mix(in srgb, var(--crit) 24%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 60%, transparent);
   }
   li.root .server-chip::before {
     background: var(--crit);
