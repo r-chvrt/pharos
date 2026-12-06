@@ -45,7 +45,6 @@
 
   const CATEGORIES = [
     { id: "servers", label: "Serveurs SSH" },
-    { id: "transfers", label: "Transferts" },
     { id: "sources", label: "Sources Prometheus" },
     { id: "widget", label: "Widget" },
     { id: "appearance", label: "Apparence" },
@@ -408,22 +407,6 @@
     {/if}
     <p class="hint">L'icône, l'empreinte et le label Prometheus se règlent dans la fiche de chaque serveur.</p>
   </div>
-  {:else if category === "transfers"}
-  <div class="section-block">
-    <div class="section-head"><h2>Transferts</h2></div>
-    <label class="inline-field">
-      <span>Transferts simultanés</span>
-      <select value={config.transferConcurrency} onchange={(e) => setConcurrency(Number(e.currentTarget.value))}>
-        {#each Array.from({ length: MAX_TRANSFER_CONCURRENCY }, (_, i) => i + 1) as n (n)}
-          <option value={n}>{n}</option>
-        {/each}
-      </select>
-    </label>
-    <p class="hint">Nombre de fichiers SFTP envoyés ou téléchargés en même temps, tous serveurs confondus.</p>
-    {#if transferNotice}
-      <p class="banner banner-error" role="alert">{transferNotice}</p>
-    {/if}
-  </div>
   {:else if category === "sources"}
   <div class="section-block">
     <div class="section-head">
@@ -599,9 +582,9 @@
   <div class="section-block">
     <div class="section-head">
       <h2>Widget bureau</h2>
-      {#if config.widget.enabled}
-        <span class="badge badge-ok">Actif</span>
-      {/if}
+      <span class={config.widget.enabled ? "badge badge-ok" : "badge"}>
+        {config.widget.enabled ? "Actif" : "Désactivé"}
+      </span>
     </div>
 
     <label class="checkbox-inline">
@@ -611,9 +594,10 @@
         onchange={(e) =>
           updateWidget({ enabled: (e.currentTarget as HTMLInputElement).checked })}
       />
-      <span>Afficher le widget sur le bureau</span>
+      <span>Activer le widget</span>
     </label>
 
+    <fieldset class="widget-options" disabled={!config.widget.enabled}>
     <div class="widget-mode-group">
       <span class="sub-title">Affichage du widget</span>
       <div class="segmented" role="group" aria-label="Mode du widget">
@@ -723,6 +707,7 @@
         Réinitialiser la position
       </button>
     </div>
+    </fieldset>
 
     {#if widgetNotice}
       <p class="banner banner-ok">{widgetNotice}</p>
@@ -786,39 +771,42 @@
       <span>Lancer Pharos à l'ouverture de session</span>
     </label>
 
-    <div class="docker-root-setting">
-      <label class="checkbox-inline">
-        <input
-          type="checkbox"
-          checked={dockerAllowRoot}
-          onchange={(e) => {
-            dockerAllowRoot = (e.currentTarget as HTMLInputElement).checked;
-            dockerAllowRootTouched = true;
-          }}
-        />
-        <span>Autoriser Docker sur une session root</span>
-      </label>
-      <p class="hint">
-        Donne un accès root au socket Docker, donc un contrôle total du serveur. Désactivé par défaut : aucune commande Docker n'est exécutée en root sans cette case.
-      </p>
-    </div>
+    <fieldset class="security-group">
+      <legend>Sécurité — accès root</legend>
+      <div class="docker-root-setting">
+        <label class="checkbox-inline">
+          <input
+            type="checkbox"
+            checked={dockerAllowRoot}
+            onchange={(e) => {
+              dockerAllowRoot = (e.currentTarget as HTMLInputElement).checked;
+              dockerAllowRootTouched = true;
+            }}
+          />
+          <span>Autoriser Docker sur une session root</span>
+        </label>
+        <p class="hint">
+          Donne un accès root au socket Docker, donc un contrôle total du serveur. Désactivé par défaut : aucune commande Docker n'est exécutée en root sans cette case.
+        </p>
+      </div>
 
-    <div class="docker-root-setting">
-      <label class="checkbox-inline">
-        <input
-          type="checkbox"
-          checked={multiExecAllowRoot}
-          onchange={(e) => {
-            multiExecAllowRoot = (e.currentTarget as HTMLInputElement).checked;
-            multiExecAllowRootTouched = true;
-          }}
-        />
-        <span>Autoriser les commandes groupées et les alias sur les serveurs root</span>
-      </label>
-      <p class="hint">
-        Seuls les serveurs root déjà autorisés (« Autoriser root », clé SSH, empreinte épinglée) apparaissent, jamais cochés d'office. Chaque envoi reste confirmé et inscrit au journal d'audit, sans la commande. Sans terminal root ouvert, il faut l'option qui saute la confirmation de 5 s. Désactivé par défaut.
-      </p>
-    </div>
+      <div class="docker-root-setting">
+        <label class="checkbox-inline">
+          <input
+            type="checkbox"
+            checked={multiExecAllowRoot}
+            onchange={(e) => {
+              multiExecAllowRoot = (e.currentTarget as HTMLInputElement).checked;
+              multiExecAllowRootTouched = true;
+            }}
+          />
+          <span>Autoriser les commandes groupées et les alias sur les serveurs root</span>
+        </label>
+        <p class="hint">
+          Seuls les serveurs root déjà autorisés (« Autoriser root », clé SSH, empreinte épinglée) apparaissent, jamais cochés d'office. Chaque envoi reste confirmé et inscrit au journal d'audit, sans la commande. Sans terminal root ouvert, il faut l'option qui saute la confirmation de 5 s. Désactivé par défaut.
+        </p>
+      </div>
+    </fieldset>
 
     <div class="form-actions">
       <button type="submit" class="btn-primary" disabled={savingGeneral}>
@@ -830,6 +818,22 @@
       <p class="banner banner-ok">{generalNotice}</p>
     {/if}
   </form>
+
+  <div class="section-block">
+    <div class="section-head"><h2>Transferts</h2></div>
+    <label class="inline-field">
+      <span>Transferts simultanés</span>
+      <select value={config.transferConcurrency} onchange={(e) => setConcurrency(Number(e.currentTarget.value))}>
+        {#each Array.from({ length: MAX_TRANSFER_CONCURRENCY }, (_, i) => i + 1) as n (n)}
+          <option value={n}>{n}</option>
+        {/each}
+      </select>
+    </label>
+    <p class="hint">Nombre de fichiers SFTP envoyés ou téléchargés en même temps, tous serveurs confondus.</p>
+    {#if transferNotice}
+      <p class="banner banner-error" role="alert">{transferNotice}</p>
+    {/if}
+  </div>
   {/if}
   </div>
 </section>
@@ -864,6 +868,32 @@
   }
   .hide-network-toggle {
     white-space: nowrap;
+  }
+  .widget-options {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .widget-options:disabled {
+    opacity: 0.5;
+  }
+  .security-group {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .security-group legend {
+    padding: 0 6px;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text);
   }
   .server-row {
     display: flex;

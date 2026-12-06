@@ -20,6 +20,9 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Sidebar root server active state is now clearly distinct from hover in both expanded and collapsed modes.
 - Command alias `<dialog>` elements only apply `display: grid` when `[open]`.
 - Per-node "Ignorer le réseau" (`hideNetwork`) checkbox in Settings › Sources Prometheus.
+### Changed
+
+- Reorganized Settings: moved SFTP transfers and a dedicated root security section into General, and disabled desktop widget sub-options when the widget is turned off.
 
 ## [0.2.0] - 2026-12-07
 
