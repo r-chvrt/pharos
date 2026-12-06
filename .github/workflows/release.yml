@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Installateur Windows et version GitHub
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le tag correspond à package.json
+        shell: bash
+        run: |
+          # node, not sed: the Windows checkout has CRLF line endings.
+          APP_VERSION=$(node -p "require('./package.json').version")
+          if [ -z "$APP_VERSION" ]; then
+            echo "Version introuvable dans package.json" >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "v$APP_VERSION" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version $APP_VERSION de package.json" >&2
+            exit 1
+          fi
+          echo "Version à publier : $APP_VERSION"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-msvc
+
+      - run: bun install --frozen-lockfile
+      - shell: bash
+        run: rm -f target/release/bundle/nsis/*.exe
+      - run: bun tauri build
+
+      - name: Vérifier qu'un seul installateur a été produit
+        shell: bash
+        run: |
+          COUNT=$(ls target/release/bundle/nsis/*.exe 2>/dev/null | wc -l)
+          ls -l target/release/bundle/nsis/
+          if [ "$COUNT" -ne 1 ]; then
+            echo "Attendu 1 installateur, trouvé $COUNT" >&2
+            exit 1
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: target/release/bundle/nsis/*.exe

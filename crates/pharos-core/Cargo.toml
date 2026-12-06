@@ -1,0 +1,21 @@
+[package]
+name = "pharos-core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Core Prometheus client, configuration, and health evaluation for Pharos"
+
+[dependencies]
+base64 = "0.23"
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "native-tls"] }
+russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh-sftp = "4.0.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde_norway = "0.9.42"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "sync", "fs"] }
+url = "2.5"
+
+[dev-dependencies]
+rand = { version = "0.10", features = ["thread_rng"] }

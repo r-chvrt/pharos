@@ -1,0 +1,702 @@
+<script lang="ts">
+  import { onDestroy, onMount, tick } from "svelte";
+  import { formatBytes } from "../lib/format";
+  import {
+    breadcrumb,
+    busyPaths,
+    canDownload,
+    canOpen,
+    downloadLabel,
+    filesApi,
+    filterPreviewLines,
+    formatDate,
+    isFinished,
+    isPreviewablePath,
+    progressPercent,
+    pruneStarted,
+    reduceDownloads,
+    sortEntries,
+    toFsError,
+    typeLetter,
+    type DownloadEvent,
+    type FsErrorView,
+    type Listing,
+    type RemoteEntry,
+    type SftpRoot,
+    type SortKey,
+    type TextPreview,
+  } from "../lib/files";
+
+  interface Props {
+    sessionId: number | null;
+    active: boolean;
+    /** `allowWrites` is on for this server. */
+    canUpload?: boolean;
+  }
+
+  let { sessionId, active, canUpload = false }: Props = $props();
+  let picking = $state(false);
+  const seenUploads = new Set<number>();
+
+  let roots = $state<SftpRoot[]>([]);
+  let root = $state<SftpRoot | null>(null);
+  let listing = $state<Listing | null>(null);
+  let loading = $state(false);
+  let error = $state<FsErrorView | null>(null);
+  let sortKey = $state<SortKey>("name");
+  let ascending = $state(true);
+  let downloads = $state<Record<number, DownloadEvent>>({});
+  // Remote path of each download started from this view, and those whose dialog is open.
+  let started = $state<Record<number, string>>({});
+  let pending = $state<string[]>([]);
+  let loadedFor: number | null = null;
+  let unlisten: (() => void) | null = null;
+
+  let previewEntry = $state<RemoteEntry | null>(null);
+  let preview = $state<TextPreview | null>(null);
+  let previewError = $state<FsErrorView | null>(null);
+  let previewLoading = $state(false);
+  let previewQuery = $state("");
+  let copyNotice = $state<string | null>(null);
+  let previewPanel = $state<HTMLElement | null>(null);
+  // Ignore a late answer when another file was opened in the meantime.
+  let previewSeq = 0;
+  let copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const entries = $derived(listing ? sortEntries(listing.entries, sortKey, ascending) : []);
+  const crumbs = $derived(root && listing ? breadcrumb(root, listing.path) : []);
+  const busy = $derived(busyPaths(pending, started, downloads));
+  const myDownloads = $derived(Object.values(downloads).filter((d) => d.sessionId === sessionId).reverse());
+  const previewLines = $derived(preview ? filterPreviewLines(preview.text, previewQuery) : []);
+  const previewText = $derived(previewLines.join("\n"));
+  const previewSize = $derived(preview?.size ?? previewEntry?.size ?? null);
+
+  onMount(async () => {
+    unlisten = await filesApi
+      .onDownload((event) => {
+        downloads = reduceDownloads(downloads, event);
+        started = pruneStarted(started, downloads);
+        // Show newly sent files once each upload ends.
+        if (event.direction === "up" && event.state === "done" && event.sessionId === sessionId) {
+          if (!seenUploads.has(event.downloadId) && listing) {
+            seenUploads.add(event.downloadId);
+            void open(listing.path);
+          }
+        }
+      })
+      .catch(() => null);
+  });
+  onDestroy(() => {
+    unlisten?.();
+    if (copyTimer) clearTimeout(copyTimer);
+  });
+
+  // Load roots the first time the tab is shown for a connected session.
+  $effect(() => {
+    if (active && sessionId !== null && loadedFor !== sessionId) {
+      loadedFor = sessionId;
+      // A new session never inherits the busy state of the previous one.
+      started = {};
+      pending = [];
+      closePreview();
+      void loadRoots(sessionId);
+    }
+    if (sessionId === null) {
+      loadedFor = null;
+      roots = [];
+      root = null;
+      listing = null;
+      closePreview();
+    }
+  });
+
+  async function loadRoots(id: number) {
+    loading = true;
+    error = null;
+    try {
+      roots = await filesApi.roots(id);
+      root = roots[0] ?? null;
+      if (root) await open(root.path);
+    } catch (err) {
+      error = toFsError(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function open(path: string) {
+    if (sessionId === null) return;
+    if (previewEntry && listing && path !== listing.path) closePreview();
+    loading = true;
+    error = null;
+    try {
+      listing = await filesApi.list(sessionId, path);
+      root = roots.find((r) => r.path === listing!.root) ?? root;
+    } catch (err) {
+      error = toFsError(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function selectRoot(path: string) {
+    root = roots.find((r) => r.path === path) ?? null;
+    if (root) void open(root.path);
+  }
+
+  function canPreview(entry: RemoteEntry): boolean {
+    return canDownload(entry) && isPreviewablePath(entry.path);
+  }
+
+  function previewErrorMessage(err: FsErrorView): string {
+    if (err.code === "not_text") {
+      return "Ce fichier n'est pas du texte lisible : contenu binaire ou encodage autre qu'UTF-8.";
+    }
+    return err.message;
+  }
+
+  async function openPreview(entry: RemoteEntry) {
+    if (sessionId === null) return;
+    const seq = ++previewSeq;
+    previewEntry = entry;
+    preview = null;
+    previewError = null;
+    previewQuery = "";
+    copyNotice = null;
+    previewLoading = true;
+    await tick();
+    previewPanel?.focus();
+    try {
+      const next = await filesApi.readText(sessionId, entry.path);
+      if (seq !== previewSeq) return;
+      preview = next;
+    } catch (err) {
+      if (seq !== previewSeq) return;
+      previewError = toFsError(err);
+    } finally {
+      if (seq === previewSeq) previewLoading = false;
+    }
+  }
+
+  function closePreview() {
+    previewSeq += 1;
+    previewEntry = null;
+    preview = null;
+    previewError = null;
+    previewQuery = "";
+    previewLoading = false;
+    copyNotice = null;
+  }
+
+  function onPreviewKey(event: KeyboardEvent) {
+    if (event.key === "Escape" && previewEntry) {
+      event.preventDefault();
+      closePreview();
+    }
+  }
+
+  async function copyPreview() {
+    if (!preview) return;
+    try {
+      await navigator.clipboard.writeText(preview.text);
+      copyNotice = "Copié";
+    } catch {
+      copyNotice = "Copie impossible";
+    }
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copyNotice = null), 1500);
+  }
+
+  function sortBy(key: SortKey) {
+    if (sortKey === key) ascending = !ascending;
+    else {
+      sortKey = key;
+      ascending = true;
+    }
+  }
+
+  async function download(entry: RemoteEntry) {
+    if (sessionId === null || busy.has(entry.path)) return;
+    error = null;
+    pending = [...pending, entry.path];
+    try {
+      const id = await filesApi.download(sessionId, entry.path);
+      if (id !== null) started = pruneStarted({ ...started, [id]: entry.path }, downloads);
+    } catch (err) {
+      error = toFsError(err);
+    } finally {
+      pending = pending.filter((p) => p !== entry.path);
+    }
+  }
+
+  async function sendFiles() {
+    if (sessionId === null || !listing || picking) return;
+    error = null;
+    picking = true;
+    try {
+      await filesApi.upload(sessionId, listing.path);
+    } catch (err) {
+      error = toFsError(err);
+    } finally {
+      picking = false;
+    }
+  }
+
+  function sortMark(key: SortKey): string {
+    return sortKey === key ? (ascending ? " ▲" : " ▼") : "";
+  }
+</script>
+
+<section class="files-pane" class:hidden={!active} aria-label="Fichiers">
+  {#if sessionId === null}
+    <div class="files-empty">
+      <p>Connecte le terminal pour parcourir les fichiers : le SFTP passe par la même connexion SSH.</p>
+    </div>
+  {:else}
+    <div class="files-toolbar">
+      <div class="file-access-controls">
+        {#if canUpload}
+          <span class="ro-badge" title="Envoi de fichiers autorisé ; ni suppression, ni renommage, ni droits">
+            Envoi autorisé
+          </span>
+        {:else}
+          <span class="ro-badge" title="Aucune écriture possible sur le serveur">Lecture seule</span>
+        {/if}
+        {#if roots.length > 1}
+          <label class="root-select">
+            Racine
+            <select value={root?.path ?? ""} onchange={(e) => selectRoot(e.currentTarget.value)}>
+              {#each roots as r (r.path)}
+                <option value={r.path}>{r.path}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
+      </div>
+      <nav class="crumbs" aria-label="Fil d'Ariane">
+        {#each crumbs as crumb, i (crumb.path)}
+          {#if i > 0}<span class="sep">/</span>{/if}
+          <button type="button" class="btn-ghost" onclick={() => open(crumb.path)}>{crumb.label}</button>
+        {/each}
+      </nav>
+      <span class="spacer"></span>
+      {#if canUpload}
+        <button type="button" class="btn-primary" disabled={!listing || picking} onclick={sendFiles}>
+          Envoyer des fichiers…
+        </button>
+      {/if}
+      <button type="button" class="btn-secondary" disabled={loading || !listing} onclick={() => listing && open(listing.path)}>
+        {loading ? "…" : "Rafraîchir"}
+      </button>
+    </div>
+
+    {#if error}
+      <p class="files-error" role="alert">{error.message}</p>
+    {/if}
+    {#if listing?.truncated}
+      <p class="files-truncated" role="status">
+        Dossier très grand : seules les {listing.entries.length} premières entrées (par nom) sur {listing.total} sont
+        affichées. Utilise le terminal pour les autres.
+      </p>
+    {/if}
+
+    <div class="files-body">
+    <div class="files-table-wrap">
+      <table class="files-table">
+        <thead>
+          <tr>
+            <th><button type="button" onclick={() => sortBy("name")}>Nom{sortMark("name")}</button></th>
+            <th class="num"><button type="button" onclick={() => sortBy("size")}>Taille{sortMark("size")}</button></th>
+            <th><button type="button" onclick={() => sortBy("modified")}>Modifié{sortMark("modified")}</button></th>
+            <th>Droits</th>
+            <th><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each entries as entry (entry.path)}
+            <tr>
+              <td class="name">
+                {#if canOpen(entry)}
+                  <button type="button" class="link" onclick={() => open(entry.path)}>📁 {entry.name}</button>
+                {:else if canPreview(entry)}
+                  <button
+                    type="button"
+                    class="link"
+                    title={`Aperçu de ${entry.name}`}
+                    onclick={() => openPreview(entry)}
+                  >
+                    📄 {entry.name}
+                  </button>
+                {:else}
+                  <span>{entry.kind === "dir" ? "📁" : entry.kind === "symlink" ? "🔗" : "📄"} {entry.name}</span>
+                {/if}
+                {#if entry.kind === "symlink"}
+                  <span class="link-target" class:outside={entry.linkAllowed === false}>
+                    → {entry.linkTarget ?? "cible introuvable"}{entry.linkAllowed === false ? " (hors racine)" : ""}
+                  </span>
+                {/if}
+              </td>
+              <td class="num">{entry.kind === "file" ? formatBytes(entry.size) : ""}</td>
+              <td>{formatDate(entry.modified)}</td>
+              <td class="mono">{typeLetter(entry)}{entry.permissions ?? "?????????"}</td>
+              <td>
+                {#if canDownload(entry)}
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    disabled={busy.has(entry.path)}
+                    title={busy.has(entry.path) ? "Téléchargement en cours" : undefined}
+                    onclick={() => download(entry)}
+                  >
+                    {busy.has(entry.path) ? "En cours…" : "Télécharger"}
+                  </button>
+                {/if}
+              </td>
+            </tr>
+          {:else}
+            {#if listing && !loading}
+              <tr><td colspan="5" class="muted">Dossier vide</td></tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>
+    </div>
+
+    {#if previewEntry}
+      <!-- Escape closes the preview only when focus is inside it (not from the terminal). -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <aside
+        class="preview-panel"
+        aria-label={`Aperçu de ${previewEntry.name}`}
+        tabindex="-1"
+        bind:this={previewPanel}
+        onkeydown={onPreviewKey}
+      >
+        <header class="preview-head">
+          <div class="preview-title">
+            <h3>{previewEntry.name}</h3>
+            <span class="preview-meta">
+              {previewSize === null ? "Taille inconnue" : formatBytes(previewSize)}
+              {#if preview?.truncated} · tronqué{/if}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="btn-ghost preview-close"
+            aria-label="Fermer l'aperçu"
+            title="Fermer (Échap)"
+            onclick={closePreview}
+          >
+            ×
+          </button>
+        </header>
+
+        <div class="preview-tools">
+          <input
+            type="search"
+            placeholder="Rechercher…"
+            aria-label="Rechercher dans l'aperçu"
+            bind:value={previewQuery}
+          />
+          <button type="button" class="btn-secondary" disabled={!preview} onclick={copyPreview}>Copier</button>
+          {#if copyNotice}
+            <span class="preview-notice" role="status">{copyNotice}</span>
+          {/if}
+        </div>
+
+        {#if preview?.truncated}
+          <p class="preview-truncated" role="status">Aperçu tronqué à 1 Mio</p>
+        {/if}
+
+        {#if previewLoading}
+          <p class="preview-state">Chargement…</p>
+        {:else if previewError}
+          <p class="files-error" role="alert">{previewErrorMessage(previewError)}</p>
+        {:else if preview}
+          {#if previewLines.length === 0 && previewQuery.trim()}
+            <p class="preview-state">Aucune ligne ne correspond.</p>
+          {:else}
+            <pre class="preview-text">{previewText}</pre>
+          {/if}
+        {/if}
+      </aside>
+    {/if}
+    </div>
+
+    {#if myDownloads.length > 0}
+      <ul class="downloads" aria-label="Transferts">
+        {#each myDownloads as d (d.downloadId)}
+          <li class={`dl dl-${d.state}`}>
+            <span class="dl-name"><span aria-label={d.direction === "up" ? "Envoi" : "Téléchargement"}>{d.direction === "up" ? "↑" : "↓"}</span> {d.name}</span>
+            {#if d.state === "running"}
+              <progress max="100" value={progressPercent(d) ?? undefined}></progress>
+            {/if}
+            <span class="dl-label">{downloadLabel(d)}</span>
+            {#if !isFinished(d)}
+              <button type="button" class="btn-ghost danger" onclick={() => filesApi.cancel(d.downloadId)}>Annuler</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .files-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .files-pane.hidden {
+    display: none;
+  }
+  .files-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .ro-badge {
+    border: 1px solid var(--warn);
+    color: var(--warn);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .file-access-controls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .root-select {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .crumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .sep {
+    color: var(--muted);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .files-error {
+    margin: 0;
+    padding: 8px 12px;
+    color: var(--crit);
+    border-bottom: 1px solid var(--border);
+  }
+  .files-truncated {
+    margin: 0;
+    padding: 6px 12px;
+    color: var(--warn);
+    border-bottom: 1px solid var(--border);
+  }
+  .files-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .files-table-wrap {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  .preview-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: min(520px, 55%);
+    min-height: 0;
+    border-left: 1px solid var(--border);
+    background: var(--surface);
+    outline: none;
+  }
+  .preview-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+  .preview-title {
+    min-width: 0;
+  }
+  .preview-title h3 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    overflow-wrap: anywhere;
+  }
+  .preview-meta {
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+  }
+  .preview-close {
+    flex-shrink: 0;
+    padding: 0 8px;
+    font-size: var(--font-size-xl);
+    line-height: 1;
+  }
+  .preview-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .preview-tools input {
+    flex: 1;
+    min-width: 120px;
+    font: inherit;
+    padding: 4px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .preview-notice {
+    color: var(--ok);
+    font-size: var(--font-size-xs);
+  }
+  .preview-truncated {
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--warn);
+    border-bottom: 1px solid var(--border);
+  }
+  .preview-state {
+    margin: 0;
+    padding: 10px;
+    color: var(--muted);
+  }
+  .preview-text {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 10px 12px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
+    user-select: text;
+  }
+  @media (max-width: 900px) {
+    .preview-panel {
+      width: min(420px, 65%);
+    }
+  }
+  @media (max-width: 640px) {
+    .files-body {
+      position: relative;
+    }
+    .preview-panel {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      width: auto;
+    }
+  }
+  .files-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .files-table th,
+  .files-table td {
+    text-align: left;
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .files-table th button {
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+  }
+  .files-table .num {
+    text-align: right;
+  }
+  .name {
+    white-space: normal;
+  }
+  .link {
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+  }
+  .link-target {
+    display: block;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    font-family: var(--font-mono);
+  }
+  .link-target.outside {
+    color: var(--warn);
+  }
+  .mono {
+    font-family: var(--font-mono);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .files-empty {
+    margin: auto;
+    max-width: 420px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .downloads {
+    list-style: none;
+    margin: 0;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border);
+    max-height: 140px;
+    overflow: auto;
+  }
+  .dl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dl-name {
+    font-weight: 600;
+  }
+  .dl-error .dl-label {
+    color: var(--crit);
+  }
+  .dl-done .dl-label {
+    color: var(--ok);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+</style>

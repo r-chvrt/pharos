@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src-tauri/target/
+target/
+src-tauri/gen/
+.cache/
+.xwin-cache/
+*.log
+.DS_Store
+Thumbs.db

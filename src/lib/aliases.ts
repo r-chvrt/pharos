@@ -1,0 +1,76 @@
+import { commandProblem, MAX_COMMAND_LEN } from "./multi-exec";
+import type { CommandAlias } from "./types";
+
+export const MAX_ALIASES = 50;
+export const MAX_ALIAS_LABEL_LEN = 60;
+
+const ERROR_MESSAGES = {
+  alias_label_empty: "Saisis un libellé.",
+  alias_label_too_long: `Libellé trop long (${MAX_ALIAS_LABEL_LEN} caractères au plus).`,
+  alias_command_empty: "Saisis une commande.",
+  alias_command_too_long: `Commande trop longue (${MAX_COMMAND_LEN} octets au plus).`,
+  alias_command_multi_line: "Saisis une commande sur une seule ligne, sans caractère NUL.",
+  alias_command_sudo: "Retire sudo de la commande.",
+  alias_duplicate_id: "Deux alias ont le même identifiant.",
+  alias_too_many: `${MAX_ALIASES} alias au plus.`,
+};
+
+const COMMAND_PROBLEMS = {
+  empty_command: "alias_command_empty",
+  command_too_long: "alias_command_too_long",
+  multi_line: "alias_command_multi_line",
+  sudo_refused: "alias_command_sudo",
+} as const;
+
+type AliasProblemCode = keyof typeof ERROR_MESSAGES;
+
+export function aliasProblem(alias: Pick<CommandAlias, "label" | "command">): AliasProblemCode | null {
+  const label = alias.label.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+  if (!label) return "alias_label_empty";
+  if (Array.from(label).length > MAX_ALIAS_LABEL_LEN) return "alias_label_too_long";
+  if (/[\r\n\0]/.test(alias.command)) return "alias_command_multi_line";
+  return commandProblem(alias.command, COMMAND_PROBLEMS);
+}
+
+export function aliasListProblem(aliases: readonly CommandAlias[]): AliasProblemCode | null {
+  if (aliases.length > MAX_ALIASES) return "alias_too_many";
+
+  const ids = new Set<string>();
+  for (const alias of aliases) {
+    const problem = aliasProblem(alias);
+    if (problem) return problem;
+    if (ids.has(alias.id)) return "alias_duplicate_id";
+    ids.add(alias.id);
+  }
+  return null;
+}
+
+export function aliasErrorMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return Object.entries(ERROR_MESSAGES).find(([code]) => code === text)?.[1] ?? text;
+}
+
+export function sortAliases(aliases: readonly CommandAlias[]): CommandAlias[] {
+  return [...aliases].sort((a, b) => a.label.localeCompare(b.label, "fr", { sensitivity: "base" }));
+}
+
+function fold(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+export function filterAliases(aliases: readonly CommandAlias[], query: string): CommandAlias[] {
+  const needle = fold(query.trim());
+  const sorted = sortAliases(aliases);
+  if (!needle) return sorted;
+  return sorted.filter((alias) => fold(alias.label).includes(needle) || fold(alias.command).includes(needle));
+}
+
+/** Call once on creation; edits keep the stored id. */
+export function newAliasId(aliases: readonly CommandAlias[] = []): string {
+  let id: string;
+  do {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  } while (aliases.some((alias) => alias.id === id));
+  return id;
+}

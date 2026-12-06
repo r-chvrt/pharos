@@ -1,0 +1,1152 @@
+<script lang="ts">
+  import { onDestroy, onMount } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
+  import { INITIAL_TAB, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
+  import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
+  import SettingsPanel from "./SettingsPanel.svelte";
+  import SshServerForm from "./SshServerForm.svelte";
+  import TerminalView from "./TerminalView.svelte";
+  import FilesView from "./FilesView.svelte";
+  import ServerDockerView from "./ServerDockerView.svelte";
+  import RootConfirm from "./RootConfirm.svelte";
+  import MultiExecView from "./MultiExecView.svelte";
+  import CommandView from "./CommandView.svelte";
+  import { dockerApi, dockerSourceFor, type DockerSnapshot } from "../lib/docker";
+  import { isDockerAllowedForServer } from "../lib/docker-ssh";
+  import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
+
+  const SIDEBAR_COLLAPSED_KEY = "pharos.sidebar.collapsed";
+
+  // Without native decorations the OS edges are gone: these invisible handles restore resizing.
+  const RESIZE_EDGES = [
+    { direction: "North", position: "n" },
+    { direction: "South", position: "s" },
+    { direction: "East", position: "e" },
+    { direction: "West", position: "w" },
+    { direction: "NorthEast", position: "ne" },
+    { direction: "NorthWest", position: "nw" },
+    { direction: "SouthEast", position: "se" },
+    { direction: "SouthWest", position: "sw" },
+  ] as const;
+
+  let config = $state<AppConfig | null>(null);
+  let snapshot = $state<FleetSnapshot | null>(null);
+  let showSettings = $state(false);
+  let showMultiExec = $state(false);
+  let openServerIds = $state<string[]>([]);
+  let activeServerId = $state<string | null>(null);
+  let terminalStates = $state<Record<string, TabState>>({});
+  const tabStatus = $derived(Object.fromEntries(
+    Object.entries(terminalStates).map(([id, tab]) => [id, tab.status]),
+  ));
+  let editing = $state<SshServerConfig | null | "new">(null);
+  let hostKeyPrompt = $state<{ serverId: string; fingerprint: string } | null>(null);
+  let promptError = $state<string | null>(null);
+  let terminals: Record<string, TerminalView> = $state({});
+  let sessions = $state<Record<string, number | null>>({});
+  let views = $state<Record<string, "terminal" | "files" | "commands" | "docker">>({});
+  let dockerSnapshot = $state<DockerSnapshot | null>(null);
+  let dockerRootConfirmed = $state(false);
+  let closePrompt = $state(false);
+  let unlistenConfig: (() => void) | null = null;
+  let unlistenSnapshot: (() => void) | null = null;
+  let unlistenClose: (() => void) | null = null;
+  let unlistenSettings: (() => void) | null = null;
+  let unlistenResize: (() => void) | null = null;
+  let appWindow: ReturnType<typeof getCurrentWindow> | null = null;
+  let maximized = $state(false);
+  let collapsed = $state(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+  let icons = $state(readServerIcons());
+  const refreshIcons = () => (icons = readServerIcons());
+
+  const servers = $derived(config?.sshServers ?? []);
+  const promptServer = $derived(servers.find((s) => s.id === hostKeyPrompt?.serverId) ?? null);
+  const activeServer = $derived(servers.find((server) => server.id === activeServerId));
+  const activeTerminal = $derived(activeServer ? terminals[activeServer.id] : undefined);
+  const connection = $derived((activeServer && terminalStates[activeServer.id]) || INITIAL_TAB);
+  const selectedTool = $derived.by(() => {
+    const view = activeServer ? views[activeServer.id] : undefined;
+    return view === "docker" && !dockerAllowed(activeServer) ? "terminal" : view ?? "terminal";
+  });
+  const showSession = $derived(!!activeServer && editing === null && !showSettings && !showMultiExec);
+  const dockerSource = $derived(activeServer && dockerSnapshot ? dockerSourceFor(activeServer, dockerSnapshot) : null);
+
+  onMount(async () => {
+    window.addEventListener(SERVER_ICONS_EVENT, refreshIcons);
+    if (isTauriRuntime()) {
+      appWindow = getCurrentWindow();
+      maximized = await appWindow.isMaximized().catch(() => false);
+      unlistenResize = await appWindow.onResized(() => {
+        void appWindow
+          ?.isMaximized()
+          .then((value) => (maximized = value))
+          .catch(() => {});
+      });
+      unlistenClose = await listen<void>("pharos://full-close-request", () => (closePrompt = true));
+      unlistenSettings = await listen<void>("pharos://open-settings", () => {
+        editing = null;
+        showMultiExec = false;
+        showSettings = true;
+      });
+    }
+    config = await getConfig();
+    snapshot = await getSnapshot();
+    showSettings ||= config.sources.length === 0;
+    unlistenSnapshot = await onSnapshotEvent((next) => {
+      snapshot = next;
+    });
+    unlistenConfig = await onConfigEvent(applyConfig);
+    if (servers.length === 0 && !showSettings) editing = "new";
+  });
+
+  onDestroy(() => {
+    window.removeEventListener(SERVER_ICONS_EVENT, refreshIcons);
+    unlistenConfig?.();
+    unlistenSnapshot?.();
+    unlistenClose?.();
+    unlistenSettings?.();
+    unlistenResize?.();
+  });
+
+  // Docker over SSH is refused for root unless explicitly enabled in settings and on the server.
+  const dockerAllowed = (server: SshServerConfig | undefined) =>
+    isDockerAllowedForServer(server, config?.dockerAllowRoot);
+
+  async function confirmDockerRoot() {
+    if (!config) return;
+    const saved = await saveGeneralSettings({
+      refreshIntervalSec: config.refreshIntervalSec,
+      timeRange: config.timeRange,
+      thresholds: config.thresholds,
+      dockerAllowRoot: true,
+    });
+    config = saved;
+    dockerRootConfirmed = saved.dockerAllowRoot;
+  }
+
+  function toggleSidebar() {
+    collapsed = !collapsed;
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+  }
+
+  function minimizeWindow() {
+    void appWindow?.minimize().catch(() => {});
+  }
+
+  function toggleMaximize() {
+    if (!appWindow) return;
+    void appWindow
+      .toggleMaximize()
+      .then(() => appWindow?.isMaximized().then((value) => (maximized = value)))
+      .catch(() => {});
+  }
+
+  function closeWindow() {
+    // The Rust side intercepts this and shows the keep-companion / quit prompt.
+    void appWindow?.close().catch(() => {});
+  }
+
+  function startResize(direction: (typeof RESIZE_EDGES)[number]["direction"]) {
+    void appWindow?.startResizeDragging(direction).catch(() => {});
+  }
+
+  function openSettings() {
+    editing = null;
+    showMultiExec = false;
+    showSettings = true;
+  }
+
+  function openMultiExec() {
+    editing = null;
+    showSettings = false;
+    showMultiExec = true;
+  }
+
+  function editServer(server: SshServerConfig | null) {
+    showSettings = false;
+    showMultiExec = false;
+    editing = server ?? "new";
+  }
+
+  async function refreshDockerStatus(serverId: string) {
+    // The previous snapshot covers every server: keep it until the new one arrives,
+    // so the Docker tab does not blink when switching servers.
+    try {
+      if (activeServerId === serverId) dockerSnapshot = await dockerApi.snapshot();
+    } catch {
+      // cAdvisor only adds CPU/memory columns; the container list comes from SSH.
+    }
+  }
+
+  function openSession(server: SshServerConfig) {
+    showSettings = false;
+    showMultiExec = false;
+    editing = null;
+    if (!openServerIds.includes(server.id)) openServerIds = [...openServerIds, server.id];
+    activeServerId = server.id;
+    void refreshDockerStatus(server.id);
+  }
+
+  function applyConfig(next: AppConfig) {
+    config = next;
+    if (!next.dockerAllowRoot) dockerRootConfirmed = false;
+    const remaining = new Set(next.sshServers.map((server) => server.id));
+    for (const id of openServerIds) {
+      if (remaining.has(id)) continue;
+      delete terminalStates[id];
+      delete sessions[id];
+      delete views[id];
+    }
+    openServerIds = openServerIds.filter((id) => remaining.has(id));
+    if (activeServerId && !remaining.has(activeServerId)) {
+      activeServerId = openServerIds.at(-1) ?? null;
+    }
+    if (activeServerId) void refreshDockerStatus(activeServerId);
+    else dockerSnapshot = null;
+  }
+
+  function selectTool(view: "terminal" | "files" | "commands" | "docker") {
+    if (activeServerId) views[activeServerId] = view;
+  }
+
+  function moveToolFocus(event: KeyboardEvent) {
+    const current = event.currentTarget as HTMLButtonElement;
+    const tabs = Array.from(current.parentElement!.querySelectorAll<HTMLButtonElement>("[role=tab]"));
+    const index = tabs.indexOf(current);
+    const last = tabs.length - 1;
+    let target: number;
+    switch (event.key) {
+      case "ArrowLeft": target = index === 0 ? last : index - 1; break;
+      case "ArrowRight": target = index === last ? 0 : index + 1; break;
+      case "Home": target = 0; break;
+      case "End": target = last; break;
+      default: return;
+    }
+    event.preventDefault();
+    tabs[target]?.focus();
+  }
+
+  function onStatus(serverId: string, tab: TabState) {
+    terminalStates[serverId] = tab;
+  }
+
+  let rootPrompt = $state<{
+    server: SshServerConfig;
+    delaySec: number;
+    resolve: (token: string | null) => void;
+    token: string;
+  } | null>(null);
+  let rootBusy = false;
+
+  async function confirmRoot(server: SshServerConfig): Promise<string | null> {
+    // One panel at a time: a second request is refused rather than stacked.
+    if (rootBusy) return null;
+    rootBusy = true;
+    try {
+      const { token, delaySec } = await sshApi.rootChallenge(server.id);
+      return await new Promise((resolve) => {
+        rootPrompt = { server, delaySec, token, resolve };
+      });
+    } finally {
+      rootBusy = false;
+    }
+  }
+
+  function answerRoot(confirmed: boolean) {
+    const prompt = rootPrompt;
+    rootPrompt = null;
+    prompt?.resolve(confirmed ? prompt.token : null);
+  }
+
+  function onSession(serverId: string, sessionId: number | null) {
+    sessions = { ...sessions, [serverId]: sessionId };
+  }
+
+  function onHostKey(serverId: string, error: SshErrorView) {
+    if (error.fingerprint) {
+      promptError = null;
+      hostKeyPrompt = { serverId, fingerprint: error.fingerprint };
+    }
+  }
+
+  async function trustAndReconnect() {
+    if (!hostKeyPrompt) return;
+    const { serverId, fingerprint } = hostKeyPrompt;
+    try {
+      config = await sshApi.trust(serverId, fingerprint);
+      hostKeyPrompt = null;
+      await terminals[serverId]?.connect();
+    } catch (err) {
+      promptError = String(err);
+    }
+  }
+
+  async function reduceToCompanion() {
+    await returnToCompanion();
+    closePrompt = false;
+  }
+
+  async function quitApplication() {
+    await quitPharos();
+  }
+
+  function onSaved(next: AppConfig, serverId: string | null) {
+    applyConfig(next);
+    showSettings = false;
+    editing = serverId ? (next.sshServers.find((s) => s.id === serverId) ?? null) : null;
+  }
+</script>
+
+<div class="window-shell">
+  {#if !maximized}
+    {#each RESIZE_EDGES as edge (edge.direction)}
+      <button
+        type="button"
+        class={`resize-handle ${edge.position}`}
+        tabindex="-1"
+        aria-hidden="true"
+        onpointerdown={(event) => {
+          event.preventDefault();
+          startResize(edge.direction);
+        }}
+      ></button>
+    {/each}
+  {/if}
+  <!-- "deep": the whole bar drags, buttons excluded. Tauri's drag script already maximizes on double-click. -->
+  <header class="titlebar" data-tauri-drag-region="deep">
+    <span class="titlebar-brand">
+      <span class="titlebar-logo" aria-hidden="true">◆</span>
+      <span>Pharos</span>
+      <span class="titlebar-sub">Console serveurs</span>
+    </span>
+    {#if showSession && activeServer}
+      {@const target = `${activeServer.username}@${activeServer.host}:${activeServer.port}`}
+      {@const label = connection.status === "connected" ? `Connecté à ${activeServer.label}` : activeServer.label}
+      <div class="session-identity" role="status" title={`${label} — ${target}${connection.status === "connected" ? "" : ` — ${statusLabel(connection)}`}`}>
+        <span class={`dot-ssh dot-${connection.status}`} aria-hidden="true"></span>
+        <strong class="session-name">{label}</strong>
+        {#if connection.status !== "connected"}
+          <span class="session-state">{statusLabel(connection)}</span>
+        {/if}
+        <span class="session-target">{target}</span>
+      </div>
+    {/if}
+    <div class="titlebar-controls">
+      <button type="button" aria-label="Réduire" title="Réduire" onclick={minimizeWindow}>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" /></svg>
+      </button>
+      <button
+        type="button"
+        aria-label={maximized ? "Restaurer" : "Agrandir"}
+        title={maximized ? "Restaurer" : "Agrandir"}
+        onclick={toggleMaximize}
+      >
+        {#if maximized}
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M3.5 4.5h4v4h-4z" />
+            <path d="M5 4.5V3.5h3.5V7" />
+          </svg>
+        {:else}
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3h6v6H3z" /></svg>
+        {/if}
+      </button>
+      <button type="button" class="close" aria-label="Fermer" title="Fermer" onclick={closeWindow}>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="full-shell">
+  <aside class="sidebar" class:collapsed aria-label="Navigation">
+    <header class="sidebar-head">
+      {#if !collapsed}<strong>Serveurs</strong>{/if}
+      <button
+        type="button"
+        class="btn-ghost icon-button"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? "Déplier la barre latérale" : "Réduire la barre latérale"}
+        title={collapsed ? "Déplier" : "Réduire"}
+        onclick={toggleSidebar}
+      >
+        {collapsed ? "»" : "«"}
+      </button>
+    </header>
+    {#if !isTauriRuntime() && !collapsed}
+      <p class="muted">Terminal disponible uniquement dans l'application Pharos.</p>
+    {/if}
+    <ul class="server-list">
+      {#each servers as server (server.id)}
+        {@const current = showSession && activeServerId === server.id}
+        {@const action = openServerIds.includes(server.id) ? "Afficher" : "Connecter"}
+        {@const status = statusLabel(terminalStates[server.id] ?? INITIAL_TAB)}
+        <li class:active={current} class:root={server.username === "root"}>
+          {#if collapsed}
+            <button
+              type="button"
+              class="server-chip"
+              aria-label={`${action} ${server.label}`}
+              aria-current={current ? "page" : undefined}
+              title={`${status} — ${server.username}@${server.host}:${server.port}`}
+              onclick={() => openSession(server)}
+            >
+              <span class="server-icon">{icons[server.id] ?? serverInitials(server.label)}</span>
+              <span class={`dot-ssh dot-badge dot-${tabStatus[server.id] ?? "idle"}`} aria-hidden="true"></span>
+            </button>
+          {:else}
+            <div class="server-meta">
+              <span class="server-icon" aria-hidden="true">{icons[server.id] ?? serverInitials(server.label)}</span>
+              <span class="server-text">
+                <span class="server-name">
+                  <span class={`dot-ssh dot-${tabStatus[server.id] ?? "idle"}`} aria-hidden="true"></span>
+                  {server.label}
+                </span>
+                <span class="server-target">{server.username}@{server.host}:{server.port}</span>
+              </span>
+            </div>
+            <div class="server-actions">
+              <button
+                type="button"
+                class="btn-primary"
+                aria-label={`${action} ${server.label}`}
+                title={status}
+                aria-current={current ? "page" : undefined}
+                onclick={() => openSession(server)}
+              >{action}</button>
+              <button type="button" class="btn-ghost" onclick={() => editServer(server)} title="Réglages SSH" aria-label={`Réglages SSH de ${server.label}`}>⚙</button>
+            </div>
+          {/if}
+        </li>
+      {:else}
+        {#if !collapsed}<li class="muted">Aucun serveur SSH configuré.</li>{/if}
+      {/each}
+    </ul>
+    <button
+      type="button"
+      class="btn-ghost add-server"
+      aria-label="Ajouter un serveur SSH"
+      title="Ajouter un serveur SSH"
+      onclick={() => editServer(null)}
+    >
+      {collapsed ? "+" : "+ Ajouter un serveur"}
+    </button>
+
+    <button
+      type="button"
+      class="btn-ghost add-server"
+      aria-current={showMultiExec ? "page" : undefined}
+      aria-label="Commande groupée sur plusieurs serveurs"
+      title="Commande groupée sur plusieurs serveurs"
+      onclick={openMultiExec}
+    >
+      {collapsed ? "⇶" : "⇶ Commande groupée"}
+    </button>
+
+    <footer class="sidebar-footer">
+      <button
+        type="button"
+        class="btn-ghost settings-link"
+        aria-current={showSettings ? "page" : undefined}
+        aria-label="Paramètres"
+        title="Paramètres"
+        onclick={openSettings}
+      >
+        <span aria-hidden="true">⚙</span>
+        {#if !collapsed}<span>Paramètres</span>{/if}
+      </button>
+    </footer>
+  </aside>
+
+  <main class="workspace">
+    {#if showSettings}
+      {#if config}
+        <div class="settings-page">
+          <header class="settings-heading">
+            <div>
+              <h1>Paramètres</h1>
+              <p class="muted">Configuration de Pharos, de son apparence et de ses métriques.</p>
+            </div>
+            <button type="button" class="btn-secondary" onclick={() => (showSettings = false)}>Retour au client</button>
+          </header>
+          <SettingsPanel
+            {config}
+            {snapshot}
+            onConfigSaved={applyConfig}
+            onDockerRootConfirmed={(allowed) => (dockerRootConfirmed = allowed)}
+            onEditServer={editServer}
+          />
+        </div>
+      {:else}
+        <p class="muted">Chargement des paramètres…</p>
+      {/if}
+    {/if}
+    {#if showMultiExec}
+      <MultiExecView {servers} {tabStatus} allowRoot={config?.multiExecAllowRoot ?? false} onclose={() => (showMultiExec = false)} />
+    {/if}
+    <div class="session-workspace" class:hidden={showSettings || showMultiExec}>
+    {#if showSession}
+      {@const live = connection.status === "connected" || connection.status === "connecting"}
+      <div class="session-tools">
+        <div class="tool-tabs" role="tablist" aria-label="Outils du serveur">
+          {@render toolTab("terminal", "Terminal")}
+          {@render toolTab("files", "Fichiers")}
+          {@render toolTab("commands", "Commande")}
+          {#if dockerAllowed(servers.find((s) => s.id === activeServerId))}
+            {@render toolTab("docker", "Docker")}
+          {/if}
+        </div>
+        <div class="terminal-actions" role="group" aria-label="Actions du terminal">
+          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(-1)} aria-label="Réduire la police du terminal" title="Réduire la police">A−</button>
+          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(1)} aria-label="Agrandir la police du terminal" title="Agrandir la police">A+</button>
+          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.clear()} aria-label="Effacer l’écran du terminal" title="Effacer l’écran du terminal">Effacer</button>
+          <button
+            type="button"
+            class={live ? "btn-ghost" : "btn-primary"}
+            onclick={() => live ? activeTerminal?.disconnect() : activeTerminal?.connect()}
+          >{live ? "Déconnecter" : "Reconnecter"}</button>
+        </div>
+      </div>
+    {/if}
+
+    {#if editing !== null}
+      <SshServerForm server={editing === "new" ? null : editing} onsaved={onSaved} oncancel={() => (editing = null)} />
+    {/if}
+
+    <div class={["tool-panel", { hidden: !showSession }]} role="tabpanel" id="server-tool-panel" aria-labelledby={showSession ? `tool-${selectedTool}` : undefined}>
+      {#each openServerIds as id (id)}
+        {@const server = servers.find((s) => s.id === id)}
+        {#if server}
+          <TerminalView
+            bind:this={terminals[id]}
+            {server}
+            active={showSession && activeServerId === id && selectedTool === "terminal"}
+            onhostkey={onHostKey}
+            onstatus={onStatus}
+            onsession={onSession}
+            {confirmRoot}
+          />
+          <FilesView
+            sessionId={sessions[id] ?? null}
+            canUpload={mayUpload(server)}
+            active={showSession && activeServerId === id && selectedTool === "files"}
+          />
+          {#if id === activeServerId && views[id] === "commands" && config}
+            <CommandView
+              {server}
+              {servers}
+              {tabStatus}
+              aliases={config.commandAliases}
+              allowRoot={config.multiExecAllowRoot}
+              onConfigSaved={applyConfig}
+            />
+          {/if}
+          {#if id === activeServerId && views[id] === "docker" && dockerAllowed(server) && config}
+            <ServerDockerView
+              {server}
+              refreshIntervalSec={config.refreshIntervalSec}
+              metrics={dockerSource?.containers ?? null}
+              onRefreshMetrics={() => void refreshDockerStatus(id)}
+              rootNeedsConfirm={server.username === "root" && !dockerRootConfirmed}
+              onConfirmRoot={confirmDockerRoot}
+              onRefuseRoot={() => (views[id] = "terminal")}
+            />
+          {/if}
+        {/if}
+      {/each}
+
+    </div>
+
+    {#if !activeServer && editing === null}
+      <div class="empty">
+        <p>Choisis un serveur à gauche puis « Connecter ».</p>
+        <p class="muted">Le compagnon de la barre des tâches continue de fonctionner normalement.</p>
+      </div>
+    {/if}
+    </div>
+  </main>
+  </div>
+</div>
+
+{#snippet toolTab(view: "terminal" | "files" | "commands" | "docker", label: string)}
+  <button
+    type="button"
+    id={`tool-${view}`}
+    role="tab"
+    aria-selected={selectedTool === view}
+    aria-controls="server-tool-panel"
+    tabindex={selectedTool === view ? 0 : -1}
+    class={{ active: selectedTool === view }}
+    onclick={() => selectTool(view)}
+    onkeydown={moveToolFocus}
+  >{label}</button>
+{/snippet}
+
+{#if rootPrompt}
+  <RootConfirm
+    server={rootPrompt.server}
+    delaySec={rootPrompt.delaySec}
+    onconfirm={() => answerRoot(true)}
+    oncancel={() => answerRoot(false)}
+  />
+{/if}
+
+{#if hostKeyPrompt && promptServer}
+  <div class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hostkey-title">
+      <h2 id="hostkey-title">Première connexion à {promptServer.label}</h2>
+      <p>Le serveur {promptServer.host}:{promptServer.port} présente l'empreinte :</p>
+      <p><code class="fingerprint">{hostKeyPrompt.fingerprint}</code></p>
+      <p class="muted">
+        Compare-la avec celle fournie par l'administrateur. Une fois épinglée, toute empreinte différente sera refusée.
+      </p>
+      {#if promptError}
+        <p class="error" role="alert">{promptError}</p>
+      {/if}
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick={() => (hostKeyPrompt = null)}>
+          Annuler (ne pas se connecter)
+        </button>
+        <button type="button" class="btn-primary" onclick={trustAndReconnect}>Elle correspond : épingler et connecter</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if closePrompt}
+  <div class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="close-title">
+      <h2 id="close-title">Fermer Pharos</h2>
+      <p>Tu peux garder le compagnon actif ou quitter complètement l’application.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick={() => (closePrompt = false)}>Continuer</button>
+        <button type="button" class="btn-secondary" onclick={reduceToCompanion}>Réduire en mode compagnon</button>
+        <button type="button" class="btn-primary" onclick={quitApplication}>Quitter Pharos</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .session-workspace { display: contents; }
+  .session-workspace.hidden { display: none; }
+  .window-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-width: 0;
+  }
+  .resize-handle {
+    position: fixed;
+    z-index: 20;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .resize-handle.n,
+  .resize-handle.s {
+    left: 8px;
+    right: 8px;
+    height: 4px;
+    cursor: ns-resize;
+  }
+  .resize-handle.n {
+    top: 0;
+  }
+  .resize-handle.s {
+    bottom: 0;
+  }
+  .resize-handle.e,
+  .resize-handle.w {
+    top: 8px;
+    bottom: 8px;
+    width: 4px;
+    cursor: ew-resize;
+  }
+  .resize-handle.e {
+    right: 0;
+  }
+  .resize-handle.w {
+    left: 0;
+  }
+  .resize-handle.ne,
+  .resize-handle.nw,
+  .resize-handle.se,
+  .resize-handle.sw {
+    width: 8px;
+    height: 8px;
+    z-index: 21;
+  }
+  .resize-handle.ne,
+  .resize-handle.sw {
+    cursor: nesw-resize;
+  }
+  .resize-handle.nw,
+  .resize-handle.se {
+    cursor: nwse-resize;
+  }
+  .resize-handle.ne {
+    top: 0;
+    right: 0;
+  }
+  .resize-handle.nw {
+    top: 0;
+    left: 0;
+  }
+  .resize-handle.se {
+    right: 0;
+    bottom: 0;
+  }
+  .resize-handle.sw {
+    left: 0;
+    bottom: 0;
+  }
+  .titlebar {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr) minmax(150px, 1fr);
+    flex: 0 0 auto;
+    align-items: center;
+    height: 38px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-alt);
+    user-select: none;
+  }
+  .titlebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    padding-inline-start: 14px;
+  }
+  .titlebar-logo {
+    color: var(--accent);
+    font-size: var(--font-size-sm);
+    line-height: 1;
+  }
+  .titlebar-sub {
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .session-identity {
+    display: flex;
+    grid-column: 2;
+    justify-self: center;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .session-identity .dot-ssh {
+    flex: none;
+  }
+  .session-name, .session-state, .session-target {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .session-state {
+    flex-shrink: 0;
+    max-width: 45%;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+  }
+  .session-target {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+  }
+  .titlebar-controls {
+    display: flex;
+    grid-column: 3;
+    justify-self: end;
+    height: 100%;
+  }
+  .titlebar-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      background 0.12s ease,
+      color 0.12s ease;
+  }
+  .titlebar-controls button:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  .titlebar-controls button.close:hover {
+    background: var(--crit);
+    color: var(--bg);
+  }
+  .titlebar-controls svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .full-shell {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+  }
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface-alt);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    transition: width 0.15s ease;
+  }
+  .sidebar.collapsed {
+    width: 60px;
+  }
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px;
+  }
+  .sidebar.collapsed .sidebar-head {
+    justify-content: center;
+    padding: 12px 0;
+  }
+  .icon-button {
+    min-width: 32px;
+  }
+  .server-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  li {
+    position: relative;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 10px 8px 12px;
+    background: transparent;
+    transition: background 0.12s ease;
+  }
+  li:hover {
+    background: var(--surface);
+  }
+  li.active {
+    background: var(--surface-hover);
+  }
+  li.active::before,
+  li.root::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: var(--radius-full);
+    background: var(--accent);
+  }
+  li.root {
+    background: color-mix(in srgb, var(--crit) 8%, transparent);
+  }
+  li.root:hover {
+    background: color-mix(in srgb, var(--crit) 12%, var(--surface));
+  }
+  li.root.active {
+    background: color-mix(in srgb, var(--crit) 14%, var(--surface));
+  }
+  li.root::before {
+    background: var(--crit);
+  }
+  .sidebar.collapsed ul {
+    padding: 0 6px 8px;
+    align-items: center;
+  }
+  .sidebar.collapsed li {
+    padding: 0;
+    background: transparent;
+  }
+  .sidebar.collapsed li::before {
+    display: none;
+  }
+  .server-chip {
+    position: relative;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+  .server-chip:hover {
+    background: var(--surface);
+  }
+  li.active .server-chip {
+    background: var(--surface-hover);
+  }
+  li.active .server-chip::before,
+  li.root .server-chip::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: var(--radius-full);
+    background: var(--accent);
+  }
+  li.root .server-chip {
+    background: color-mix(in srgb, var(--crit) 12%, transparent);
+  }
+  li.root .server-chip:hover,
+  li.root.active .server-chip {
+    background: color-mix(in srgb, var(--crit) 18%, var(--surface));
+  }
+  li.root .server-chip::before {
+    background: var(--crit);
+  }
+  .server-icon {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .server-chip .server-icon {
+    background: transparent;
+  }
+  .dot-badge {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    border: 2px solid var(--surface-alt);
+    box-sizing: content-box;
+  }
+  .add-server {
+    margin: 0 8px 8px;
+  }
+  .settings-link {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+  }
+  .sidebar.collapsed .settings-link {
+    justify-content: center;
+  }
+  .settings-link[aria-current="page"] {
+    color: var(--accent);
+  }
+  .settings-page {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 20px 24px;
+  }
+  .settings-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .settings-heading h1 {
+    margin: 0 0 4px;
+    font-size: var(--font-size-3xl);
+  }
+  .settings-heading p {
+    padding: 0;
+    margin: 0;
+  }
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+  .server-meta {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+  }
+  .server-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .server-name {
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .server-target {
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    word-break: break-all;
+  }
+  .server-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .workspace {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .session-tools {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .tool-tabs, .terminal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .terminal-actions {
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+  .tool-tabs button {
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--text);
+    padding: 4px 12px;
+    border-radius: 6px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .tool-tabs button:hover {
+    background: var(--surface-hover);
+  }
+  .tool-tabs button.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--surface-hover);
+  }
+  .tool-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .tool-panel.hidden {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .titlebar-sub, .session-target {
+      display: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .titlebar {
+      grid-template-columns: minmax(96px, 1fr) minmax(0, 3fr) minmax(96px, 1fr);
+    }
+    .titlebar-controls button {
+      width: 32px;
+    }
+    .sidebar:not(.collapsed) {
+      width: clamp(150px, 34vw, 220px);
+    }
+  }
+  .dot-ssh {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--unknown);
+    display: inline-block;
+  }
+  .dot-connected {
+    background: var(--ok);
+  }
+  .dot-connecting {
+    background: var(--warn);
+  }
+  .dot-error {
+    background: var(--crit);
+  }
+  .empty {
+    margin: auto;
+    text-align: center;
+  }
+  .muted {
+    color: var(--muted);
+    padding: 0 12px;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 18px 22px;
+    max-width: 560px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  }
+  .modal h2 {
+    margin: 0 0 8px;
+    font-size: var(--font-size-xl);
+  }
+  .modal .muted {
+    padding: 0;
+  }
+  .fingerprint {
+    font-size: var(--font-size-md);
+    word-break: break-all;
+    user-select: all;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .error {
+    color: var(--crit);
+  }
+</style>

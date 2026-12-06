@@ -1,0 +1,142 @@
+// One command sent to several servers, or with sudo to a single one. The Rust side validates
+// the command (single line, no typed sudo: a guard against mistakes, not a security boundary),
+// refuses root accounts unless the root setting is on (and the server meets the root policy), uses the terminal's connection when open or a dedicated one otherwise,
+// three servers at a time, with a timeout per server. sudo goes through `sudo -S` with the
+// password on stdin, asked each time. This module prepares the request and labels results.
+import { invoke } from "@tauri-apps/api/core";
+import { isTauriRuntime } from "./backend";
+import type { SshServerConfig } from "./types";
+
+export type OutcomeStatus = "ok" | "error" | "timeout" | "unavailable" | "root_refused" | "auth_failed";
+
+export interface ServerOutcome {
+  serverId: string;
+  status: OutcomeStatus;
+  exitStatus: number | null;
+  /** stdout + stderr merged, last 256 KiB at most. */
+  output: string;
+  truncated: boolean;
+  durationMs: number;
+}
+
+export const MAX_COMMAND_LEN = 4096;
+export const MAX_TARGETS = 50;
+export const CONCURRENCY = 3;
+export const TIMEOUT_OPTIONS = [10, 30, 60, 120, 300] as const;
+export const DEFAULT_TIMEOUT = 30;
+
+export const STATUS_LABELS: Record<OutcomeStatus, string> = {
+  ok: "OK",
+  error: "Erreur",
+  timeout: "Délai dépassé",
+  unavailable: "Connexion impossible",
+  root_refused: "Root refusé",
+  auth_failed: "Mot de passe sudo refusé",
+};
+
+const ERROR_MESSAGES = {
+  empty_command: "Saisis une commande.",
+  command_too_long: `Commande trop longue (${MAX_COMMAND_LEN} octets au plus).`,
+  multi_line: "Une seule ligne : enchaîne avec ; ou && si besoin.",
+  sudo_refused: "N'écris pas sudo : coche « Exécuter avec sudo » (un seul serveur).",
+  no_target: "Choisis au moins un serveur.",
+  too_many_targets: `${MAX_TARGETS} serveurs au plus par envoi.`,
+  empty_password: "Saisis le mot de passe sudo.",
+  invalid_password: "Mot de passe sudo illisible (une seule ligne, 1024 caractères au plus).",
+  not_in_sudo_group: "Ce compte n'est pas dans le groupe sudo ou wheel.",
+  ssh_unavailable: "Connexion SSH indisponible : connecte le terminal puis réessaie.",
+  root_refused: "Refusé pour le compte root.",
+  timeout: "Le serveur n'a pas répondu à temps.",
+};
+
+type CommandProblems<T> = Record<"empty_command" | "command_too_long" | "multi_line" | "sudo_refused", T>;
+
+/** Mirrors the Rust checks, to explain a refusal before anything is sent. */
+export function commandProblem(command: string): string | null;
+export function commandProblem<T>(command: string, problems: CommandProblems<T>): T | null;
+export function commandProblem(command: string, problems: CommandProblems<unknown> = ERROR_MESSAGES): unknown {
+  const text = command.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+  if (!text) return problems.empty_command;
+  if (new TextEncoder().encode(text).length > MAX_COMMAND_LEN) return problems.command_too_long;
+  if (/[\r\n\0]/.test(text)) return problems.multi_line;
+  const words = text.split(/[\p{White_Space};|&()`$]+/u);
+  if (words.some((word) => word === "sudo" || word.endsWith("/sudo"))) return problems.sudo_refused;
+  return null;
+}
+
+export function multiExecErrorMessage(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err);
+  return Object.entries(ERROR_MESSAGES).find(([code]) => text.includes(code))?.[1] ?? text;
+}
+
+/**
+ * Why Pharos cannot open its own connection to this server (no terminal open),
+ * or null when it can. Mirrors the checks of the terminal's first connection.
+ */
+export function connectBlocker(server: SshServerConfig): string | null {
+  if (!server.hostKeyFingerprint) return "empreinte à confirmer : connecte le terminal une fois";
+  // Root keeps the terminal's 5 s confirmation unless the server skips it.
+  if (server.username === "root" && !server.skipRootConfirm) return "root : ouvre d'abord le terminal";
+  if (server.authMethod === "password" && !server.hasSecret) return "mot de passe non enregistré";
+  return null;
+}
+
+/**
+ * Mirrors the backend: a root server is offered only when the setting is on
+ * and the server satisfies the root policy (allowRoot, key only, pinned host key).
+ */
+export function rootAllowed(server: SshServerConfig, allowRootSetting: boolean): boolean {
+  if (server.username !== "root") return true;
+  return allowRootSetting && server.allowRoot && server.authMethod === "key" && !!server.hostKeyFingerprint;
+}
+
+export function selectableServers(servers: SshServerConfig[], allowRootSetting = false): SshServerConfig[] {
+  return servers.filter((server) => rootAllowed(server, allowRootSetting));
+}
+
+export function summarize(outcomes: ServerOutcome[]): string {
+  const ok = outcomes.filter((o) => o.status === "ok").length;
+  return `${ok}/${outcomes.length} OK`;
+}
+
+export function formatDuration(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+}
+
+export const multiExecApi = {
+  run(serverIds: string[], command: string, timeoutSec: number): Promise<ServerOutcome[]> {
+    if (!isTauriRuntime()) {
+      // Labeled example for the browser preview only; never returned inside the app.
+      return Promise.resolve(
+        serverIds.map((serverId, index) => ({
+          serverId,
+          status: index === 1 ? "error" : "ok",
+          exitStatus: index === 1 ? 1 : 0,
+          output: `[démo] ${command.trim()} sur ${serverId}\n`,
+          truncated: false,
+          durationMs: 420 + index * 130,
+        })),
+      );
+    }
+    return invoke<ServerOutcome[]>("ssh_multi_exec", { serverIds, command, timeoutSec });
+  },
+  /** Read-only `id -nG` check: true when the account is in sudo or wheel. */
+  sudoAvailable(serverId: string): Promise<boolean> {
+    if (!isTauriRuntime()) return Promise.resolve(true);
+    return invoke<boolean>("ssh_sudo_available", { serverId });
+  },
+  /** One server only. The caller clears its password field right after this call. */
+  sudoRun(serverId: string, command: string, password: string, timeoutSec: number): Promise<ServerOutcome> {
+    if (!isTauriRuntime()) {
+      return Promise.resolve({
+        serverId,
+        status: "ok",
+        exitStatus: 0,
+        output: `[démo] sudo ${command.trim()} sur ${serverId}\n`,
+        truncated: false,
+        durationMs: 610,
+      });
+    }
+    return invoke<ServerOutcome>("ssh_sudo_exec", { serverId, command, password, timeoutSec });
+  },
+};

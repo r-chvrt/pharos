@@ -1,0 +1,334 @@
+<script lang="ts">
+  import type { SshServerConfig } from "../lib/types";
+  import type { DockerContainer } from "../lib/docker";
+  import { formatCpu, isPreview, plural } from "../lib/docker";
+  import { formatBytes } from "../lib/format";
+  import {
+    countContainers,
+    dockerErrorMessage,
+    filterLogLines,
+    LOG_TAIL_OPTIONS,
+    mergeMetrics,
+    pollIntervalMs,
+    sshDockerApi,
+    type DockerLogs,
+    type SshDockerContainer,
+  } from "../lib/docker-ssh";
+
+  interface Props {
+    server: SshServerConfig;
+    refreshIntervalSec: number;
+    /** cAdvisor rows matched to this server, or null without a Prometheus label. */
+    metrics: DockerContainer[] | null;
+    /** Asks the parent to refresh the cAdvisor snapshot along with the list. */
+    onRefreshMetrics?: () => void;
+    /** True when dockerAllowRoot was loaded from disk and not yet confirmed in this session. */
+    rootNeedsConfirm?: boolean;
+    /** Explicitly confirms root Docker access for the current session. */
+    onConfirmRoot?: () => Promise<void>;
+    /** Refuses inherited root Docker access and leaves the tab without running any command. */
+    onRefuseRoot?: () => void;
+  }
+
+  let {
+    server,
+    refreshIntervalSec,
+    metrics,
+    onRefreshMetrics,
+    rootNeedsConfirm = false,
+    onConfirmRoot,
+    onRefuseRoot,
+  }: Props = $props();
+
+  let containers = $state<SshDockerContainer[] | null>(null);
+  let error = $state<string | null>(null);
+  let loading = $state(false);
+  let refreshedAt = $state<Date | null>(null);
+  let query = $state("");
+  let healthFilter = $state<"all" | "unhealthy" | "stopped">("all");
+
+  let selected = $state<SshDockerContainer | null>(null);
+  let logs = $state<DockerLogs | null>(null);
+  let logsError = $state<string | null>(null);
+  let logsLoading = $state(false);
+  let tail = $state<number>(LOG_TAIL_OPTIONS[0]);
+  let logQuery = $state("");
+  let copied = $state(false);
+  let confirmingRoot = $state(false);
+  const preview = isPreview();
+
+  const counts = $derived(containers ? countContainers(containers) : null);
+  const rows = $derived.by(() => {
+    const needle = query.trim().toLowerCase();
+    return mergeMetrics(containers ?? [], metrics)
+      .filter((row) => !needle || row.name.toLowerCase().includes(needle) || row.image.toLowerCase().includes(needle))
+      .filter((row) =>
+        healthFilter === "unhealthy" ? row.health === "unhealthy" : healthFilter === "stopped" ? row.state !== "running" : true,
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  });
+  const logLines = $derived(logs ? filterLogLines(logs.text, logQuery) : []);
+
+  async function refresh() {
+    loading = true;
+    try {
+      containers = await sshDockerApi.ps(server.id);
+      error = null;
+      refreshedAt = new Date();
+      if (selected) selected = containers.find((c) => c.id === selected!.id) ?? selected;
+    } catch (err) {
+      error = dockerErrorMessage(err);
+    } finally {
+      loading = false;
+    }
+    onRefreshMetrics?.();
+  }
+
+  async function loadLogs() {
+    if (!selected) return;
+    logsLoading = true;
+    logsError = null;
+    try {
+      logs = await sshDockerApi.logs(server.id, selected.id, tail);
+    } catch (err) {
+      logs = null;
+      logsError = dockerErrorMessage(err);
+    } finally {
+      logsLoading = false;
+    }
+  }
+
+  function openLogs(container: SshDockerContainer) {
+    selected = container;
+    logs = null;
+    logQuery = "";
+    void loadLogs();
+  }
+
+  async function copyLogs() {
+    await navigator.clipboard.writeText(logLines.join("\n"));
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
+
+  async function handleConfirmRoot() {
+    if (!onConfirmRoot || confirmingRoot) return;
+    confirmingRoot = true;
+    error = null;
+    try {
+      await onConfirmRoot();
+    } catch (err) {
+      error = dockerErrorMessage(err);
+    } finally {
+      confirmingRoot = false;
+    }
+  }
+
+  $effect(() => {
+    if (rootNeedsConfirm) return;
+    void refresh();
+    const id = setInterval(() => void refresh(), pollIntervalMs(refreshIntervalSec));
+    return () => clearInterval(id);
+  });
+
+  const HEALTH_LABEL: Record<SshDockerContainer["health"], string> = {
+    healthy: "Sain",
+    unhealthy: "En échec",
+    starting: "Démarrage",
+    none: "Sans healthcheck",
+  };
+
+  function stateTone(state: SshDockerContainer["state"]): string {
+    return state === "running" ? "ok" : state === "restarting" || state === "paused" ? "warn" : "muted";
+  }
+</script>
+
+<section class="server-docker" aria-label={`Conteneurs Docker de ${server.label} (lecture seule)`}>
+  <header class="toolbar">
+    <div class="title">
+      <h1>Conteneurs</h1>
+      <span class="badge" title="Aucune action possible : ni démarrage, ni arrêt, ni redémarrage">Lecture seule</span>
+      {#if preview}
+        <span class="badge demo" title="Valeurs inventées, affichées uniquement dans le navigateur">Démonstration</span>
+      {/if}
+    </div>
+    {#if !rootNeedsConfirm}
+      <input type="search" placeholder="Filtrer par nom ou image…" bind:value={query} spellcheck="false" aria-label="Filtrer les conteneurs" />
+      <button type="button" class="btn-secondary" disabled={loading} onclick={refresh}>{loading ? "…" : "Rafraîchir"}</button>
+    {/if}
+  </header>
+
+  {#if rootNeedsConfirm}
+    <div class="root-gate" role="region" aria-label="Confirmation Docker en session root">
+      <p class="banner root-warn" role="alert">
+        L'option « Autoriser Docker sur une session root » est active dans la configuration chargée. Elle donne un accès root au socket Docker de ce serveur (lecture seule dans cette vue). Aucune commande n'a encore été exécutée.
+      </p>
+      {#if error}
+        <p class="banner error" role="alert">{error}</p>
+      {/if}
+      <div class="root-gate-actions">
+        <button type="button" class="btn-primary" disabled={confirmingRoot} onclick={handleConfirmRoot}>
+          {confirmingRoot ? "Confirmation…" : "Confirmer pour cette session"}
+        </button>
+        <button type="button" class="btn-secondary" disabled={confirmingRoot} onclick={() => onRefuseRoot?.()}>
+          Refuser
+        </button>
+      </div>
+    </div>
+  {:else}
+    {#if server.username === "root"}
+      <p class="banner root-warn" role="status">
+        Session root : accès complet au Docker de ce serveur (lecture seule dans cette vue).
+      </p>
+    {/if}
+
+    {#if error}
+      <p class="banner error" role="alert">{error}</p>
+    {/if}
+
+  {#if counts}
+    <div class="counters" role="group" aria-label="Résumé des conteneurs">
+      <button type="button" class="counter" class:active={healthFilter === "all"} onclick={() => (healthFilter = "all")}>
+        <strong>{counts.total}</strong><span>{counts.total === 1 ? "conteneur" : "conteneurs"}</span>
+      </button>
+      <div class="counter ok"><strong>{counts.running}</strong><span>{counts.running === 1 ? "actif" : "actifs"}</span></div>
+      <button type="button" class="counter muted-tone" class:active={healthFilter === "stopped"} onclick={() => (healthFilter = healthFilter === "stopped" ? "all" : "stopped")}>
+        <strong>{counts.stopped}</strong><span>{counts.stopped === 1 ? "arrêté" : "arrêtés"}</span>
+      </button>
+      <div class="counter ok"><strong>{counts.healthy}</strong><span>{counts.healthy === 1 ? "sain" : "sains"}</span></div>
+      <button type="button" class="counter crit" class:active={healthFilter === "unhealthy"} onclick={() => (healthFilter = healthFilter === "unhealthy" ? "all" : "unhealthy")}>
+        <strong>{counts.unhealthy}</strong><span>en échec</span>
+      </button>
+      {#if counts.starting > 0}
+        <div class="counter warn"><strong>{counts.starting}</strong><span>en démarrage</span></div>
+      {/if}
+      <div class="counter muted-tone"><strong>{counts.noHealthcheck}</strong><span>sans healthcheck</span></div>
+    </div>
+    <p class="meta" aria-live="polite">
+      {#if refreshedAt}Actualisé à {refreshedAt.toLocaleTimeString("fr-FR")} · toutes les {pollIntervalMs(refreshIntervalSec) / 1000} s{/if}
+      {#if metrics === null} · CPU et mémoire : renseigne le label Prometheus du serveur{/if}
+    </p>
+  {:else if !error}
+    <p class="meta">Lecture des conteneurs…</p>
+  {/if}
+
+  <div class="body" class:with-logs={selected !== null}>
+    {#if containers}
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Conteneurs de {server.label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Santé</th>
+              <th scope="col">État</th>
+              <th scope="col">Image</th>
+              <th scope="col" class="num">CPU</th>
+              <th scope="col" class="num">Mémoire</th>
+              <th scope="col"><span class="visually-hidden">Logs</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each rows as row (row.id)}
+              <tr class:selected={selected?.id === row.id}>
+                <th scope="row" class="name">{row.name}</th>
+                <td><span class={`pill health-${row.health}`}>{HEALTH_LABEL[row.health]}</span></td>
+                <td><span class={`state ${stateTone(row.state)}`} title={row.status}>{row.status}</span></td>
+                <td class="image" title={row.image}>{row.image}</td>
+                <td class="num">{row.metrics ? formatCpu(row.metrics.cpuPercent) : "—"}</td>
+                <td class="num">{row.metrics?.memoryUsedBytes != null ? formatBytes(row.metrics.memoryUsedBytes) : "—"}</td>
+                <td><button type="button" class="btn-ghost" onclick={() => openLogs(row)} aria-label={`Logs de ${row.name}`}>Logs</button></td>
+              </tr>
+            {:else}
+              <tr><td colspan="7" class="empty">Aucun conteneur ne correspond.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+
+    {#if selected}
+      <aside class="logs" aria-label={`Logs de ${selected.name}`}>
+        <header class="logs-head">
+          <strong>Logs · {selected.name}</strong>
+          <button type="button" class="btn-ghost" aria-label="Fermer les logs" onclick={() => (selected = null)}>×</button>
+        </header>
+        <div class="logs-tools">
+          <label>
+            Dernières lignes
+            <select bind:value={tail} onchange={loadLogs}>
+              {#each LOG_TAIL_OPTIONS as n (n)}<option value={n}>{n}</option>{/each}
+            </select>
+          </label>
+          <input type="search" placeholder="Chercher dans les logs…" bind:value={logQuery} aria-label="Chercher dans les logs" />
+          <button type="button" class="btn-secondary" disabled={logsLoading} onclick={loadLogs}>{logsLoading ? "…" : "Recharger"}</button>
+          <button type="button" class="btn-ghost" disabled={logLines.length === 0} onclick={copyLogs}>{copied ? "Copié" : "Copier"}</button>
+        </div>
+        {#if logsError}
+          <p class="banner error" role="alert">{logsError}</p>
+        {:else if logs}
+          {#if logs.truncated}
+            <p class="banner warn" role="status">Sortie tronquée à 1 Mio : réduis le nombre de lignes.</p>
+          {/if}
+          <pre class="log-text">{logLines.length ? logLines.join("\n") : logQuery ? "Aucune ligne ne correspond." : "Aucun log."}</pre>
+          <p class="meta">{plural(logLines.length, "ligne", "lignes")} affichée{logLines.length === 1 ? "" : "s"} · rechargement manuel</p>
+        {:else}
+          <p class="meta">Chargement des logs…</p>
+        {/if}
+      </aside>
+    {/if}
+  </div>
+  {/if}
+</section>
+
+<style>
+  .server-docker { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px; gap: 10px; overflow: hidden; }
+  .toolbar { display: flex; align-items: center; gap: 10px; }
+  .title { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+  .title h1 { margin: 0; font-size: var(--font-size-2xl); }
+  .badge { font-size: var(--font-size-xs); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.demo { border-color: var(--warn); color: var(--warn); }
+  .toolbar input { min-width: 220px; }
+  .counters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .counter { display: flex; flex-direction: column; align-items: flex-start; min-width: 92px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+  button.counter { cursor: pointer; }
+  .counter strong { font-size: var(--font-size-2xl); line-height: 1.1; }
+  .counter span { font-size: var(--font-size-sm); color: var(--muted); }
+  .counter.ok strong { color: var(--ok); }
+  .counter.warn strong { color: var(--warn); }
+  .counter.crit strong { color: var(--crit); }
+  .counter.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .body.with-logs { grid-template-columns: minmax(0, 1fr) minmax(320px, 45%); }
+  .table-wrap { overflow: auto; min-height: 0; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--font-size-md); }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  thead th { position: sticky; top: 0; background: var(--surface-alt); font-weight: 600; }
+  tr.selected { background: var(--surface-hover); }
+  .name { font-weight: 600; }
+  .image { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { text-align: center; color: var(--muted); }
+  .pill { font-size: var(--font-size-sm); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); }
+  .health-healthy { color: var(--ok); border-color: var(--ok); }
+  .health-unhealthy { color: var(--crit); border-color: var(--crit); font-weight: 600; }
+  .health-starting { color: var(--warn); border-color: var(--warn); }
+  .health-none { color: var(--muted); }
+  .state { font-size: var(--font-size-sm); }
+  .state.ok { color: var(--ok); }
+  .state.warn { color: var(--warn); }
+  .state.muted { color: var(--muted); }
+  .logs { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px 10px; gap: 8px; }
+  .logs-head { display: flex; align-items: center; justify-content: space-between; }
+  .logs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--font-size-sm); }
+  .logs-tools input { flex: 1; min-width: 140px; }
+  .log-text { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 8px; border-radius: 6px; background: var(--surface-alt); font-family: var(--font-mono, monospace); font-size: var(--font-size-sm); line-height: 1.45; white-space: pre-wrap; word-break: break-all; user-select: text; }
+  .banner { margin: 0; padding: 6px 10px; border-radius: 6px; font-size: var(--font-size-md); }
+  .banner.root-warn { color: var(--crit); background: color-mix(in srgb, var(--crit) 10%, transparent); border: 1px solid color-mix(in srgb, var(--crit) 45%, transparent); }
+  .root-gate { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+  .root-gate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .banner.error { color: var(--crit); border: 1px solid var(--crit); }
+  .banner.warn { color: var(--warn); border: 1px solid var(--warn); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>

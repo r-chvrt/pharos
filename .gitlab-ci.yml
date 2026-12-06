@@ -1,0 +1,99 @@
+# CI Pharos : checks frontend (Bun/Svelte), tests Rust (pharos-core) et cross-build Windows NSIS via cargo-xwin.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - test
+  - build
+
+default:
+  interruptible: true
+
+variables:
+  CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
+  XWIN_CACHE_DIR: "$CI_PROJECT_DIR/.cache/xwin"
+
+frontend:
+  stage: test
+  image: oven/bun:1-alpine
+  script:
+    - bun install --frozen-lockfile
+    - bun run check
+    - bun test
+    - bun run build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 day
+
+rust-core:
+  stage: test
+  image: rust:1-bookworm
+  cache:
+    key: cargo-linux-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cache/cargo/
+      - target/
+  script:
+    - rustup component add rustfmt clippy
+    - cargo fmt --all -- --check
+    - cargo clippy -p pharos-core --all-targets -- -D warnings
+    - cargo test -p pharos-core
+
+windows-build:
+  stage: build
+  image: rust:1-trixie
+  needs: [frontend, rust-core]
+  variables:
+    CARGO_BUILD_JOBS: "2"
+    CARGO_INCREMENTAL: "0"
+    CARGO_PROFILE_DEV_DEBUG: "0"
+    CARGO_PROFILE_RELEASE_DEBUG: "0"
+  cache:
+    key: cargo-xwin-v1
+    paths:
+      - .cache/cargo/
+      - .cache/xwin/
+      - target/x86_64-pc-windows-msvc/
+  script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends nsis clang lld llvm curl ca-certificates libayatana-appindicator3-dev >/dev/null
+    - rustup component add clippy
+    - rustup target add x86_64-pc-windows-msvc
+    - |
+      curl -fsSL "https://github.com/rust-cross/cargo-xwin/releases/download/v0.24.1/cargo-xwin-v0.24.1.x86_64-unknown-linux-musl.tar.gz" \
+        | tar -xz -C /usr/local/bin cargo-xwin
+      curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.12.6/cargo-tauri-x86_64-unknown-linux-gnu.tgz" \
+        | tar -xz -C /usr/local/bin cargo-tauri
+    - cargo xwin clippy -p pharos --target x86_64-pc-windows-msvc -- -D warnings
+    # package.json is the single version source; a tag must match it, other builds get the pipeline number.
+    - |
+      APP_VERSION=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' package.json)
+      [ -n "$APP_VERSION" ] || { echo "Version introuvable dans package.json" >&2; exit 1; }
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        if [ "$CI_COMMIT_TAG" != "v$APP_VERSION" ]; then
+          echo "Le tag $CI_COMMIT_TAG ne correspond pas à la version $APP_VERSION de package.json" >&2
+          exit 1
+        fi
+        BUILD_VERSION="$APP_VERSION"
+      else
+        BUILD_VERSION="$APP_VERSION+$CI_PIPELINE_IID"
+      fi
+      echo "Version de l'installateur : $BUILD_VERSION"
+    # The cached target directory can contain installers from older pipelines.
+    - rm -f target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+    - cargo tauri build --config "{\"version\":\"$BUILD_VERSION\",\"build\":{\"beforeBuildCommand\":\"\"}}" --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+    - |
+      set -- target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+      [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Un seul installateur attendu" >&2; exit 1; }
+  artifacts:
+    when: on_success
+    expire_in: 14 days
+    paths:
+      - target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe

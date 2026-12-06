@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to Pharos are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project adheres to [Semantic Versioning](https://semver.org).
+
+Nothing has been tagged yet: the first public release will be `v0.2.0`.
+
+## [Unreleased]
+
+### Added
+
+- Settings export and import (servers, app settings or both; JSON, YAML or plain text), without any secret; an import never grants root or upload rights.
+- Tray icon with an overall state colour (OK, warning, critical, offline), a tooltip summary and a context menu.
+- Flyout with SVG sparklines over 15 minutes, 1 hour and 6 hours, following the system light or dark theme, with a pin to keep it open.
+- Desktop widget with two modes: status only, or CPU / RAM / disk for the hosts you select. Position remembered, optional always-on-top.
+- Prometheus sources: add, enable, test and remove endpoints, discover `node_exporter` instances automatically, rename them with aliases and hide the ones you do not want.
+- Health rules evaluated in Rust from `up`, CPU, load, memory, filesystems and network counters.
+- SSH console in its own window with one terminal tab per server (xterm.js), reconnect and a configurable keepalive.
+- Group command: one command sent to several servers (open terminal or dedicated connection), three at a time, with a timeout per server, a confirmation listing the servers and a result per server. `root` accounts are refused unless the "group commands on root" setting is on and the server meets the root policy; each root run is audited.
+- sudo on one server when the account is in `sudo` or `wheel`: password asked every time, sent on stdin, never stored.
+- Host key fingerprint confirmation on first connection, then pinning; a changed key is refused with the comparison shown.
+- Secrets kept in the Windows Credential Manager: SSH passphrase or password per server, Prometheus bearer or basic token.
+- SFTP browser, read-only by default: listing, sorting, download. Writes are opt-in per server, never on a `root` session, and go through a temporary file and a rename.
+- Text preview panel for source and configuration files, read-only, capped at 1 MiB, never persisted.
+- Docker tab: container list with state, health and image, running / stopped / healthy / unhealthy counters and on-demand logs over the existing SSH session.
+- Optional `root` login, key only, with a 5-second countdown, an audit log and an opt-out of the countdown.
+- Font choices (Manrope, Inter, system) and four text sizes shared by every window; self-drawn title bar.
+- Autostart with Windows, per-user NSIS installer in French and English.
+
+### Changed
+
+- Application identifier changed from the old private one to `io.github.r-chvrt.pharos`, before the first public release. There is no migration: the configuration (servers, sources, pinned host keys, audit log) starts from a new `%APPDATA%\io.github.r-chvrt.pharos` folder, the terminal preferences start from their defaults, and the SSH passwords and passphrases must be entered again once. Uninstall the previous build before installing this one. This change happens only once.
+- The installer publisher is set explicitly to `Pharos` instead of being derived from the identifier.
+- Default SSH port is 22.
+- No built-in display aliases for particular hosts: a discovered node is named after its hostname until you rename it.
+- Per-node `hideNetwork` option drops the network rates of an exporter that reports container interfaces instead of the host's.
+
+### Security
+
+- Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
+- No agent forwarding, no X11 forwarding, no tunnels.
+
+## [0.2.0] - unreleased
+
+Version currently in `package.json`, not yet published as a tag.

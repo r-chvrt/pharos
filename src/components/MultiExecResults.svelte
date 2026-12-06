@@ -1,0 +1,59 @@
+<script lang="ts">
+  import type { SshServerConfig } from "../lib/types";
+  import { formatDuration, STATUS_LABELS, summarize, type ServerOutcome } from "../lib/multi-exec";
+
+  interface Props {
+    command: string;
+    outcomes: ServerOutcome[];
+    servers: SshServerConfig[];
+  }
+
+  let { command, outcomes, servers }: Props = $props();
+
+  let headingEl = $state<HTMLHeadingElement | null>(null);
+  const labelOf = (id: string) => servers.find((s) => s.id === id)?.label ?? id;
+
+  // Keyboard users land on the results once they arrive.
+  $effect(() => {
+    if (outcomes.length > 0) headingEl?.focus();
+  });
+
+  async function copy(outcome: ServerOutcome) {
+    await navigator.clipboard?.writeText(outcome.output).catch(() => {});
+  }
+</script>
+
+<section class="results" aria-label="Résultats">
+  <h2 tabindex="-1" bind:this={headingEl} aria-live="polite"><code>{command}</code> · {summarize(outcomes)}</h2>
+  {#each outcomes as outcome (outcome.serverId)}
+    <details open={outcome.status !== "ok"}>
+      <summary>
+        <span class={`status ${outcome.status}`}>{STATUS_LABELS[outcome.status]}</span>
+        <span class="name">{labelOf(outcome.serverId)}</span>
+        {#if outcome.exitStatus !== null}<span class="meta">code {outcome.exitStatus}</span>{/if}
+        <span class="meta">{formatDuration(outcome.durationMs)}</span>
+      </summary>
+      {#if outcome.output}
+        {#if outcome.truncated}<p class="meta">Sortie tronquée : dernières lignes seulement.</p>{/if}
+        <pre class="mono">{outcome.output}</pre>
+        <button type="button" class="btn-ghost" onclick={() => copy(outcome)}>Copier la sortie</button>
+      {:else}
+        <p class="meta">Aucune sortie.</p>
+      {/if}
+    </details>
+  {/each}
+</section>
+
+<style>
+  .results { display: grid; gap: 6px; }
+  .results h2 { margin: 0; font-size: var(--font-size-lg); }
+  .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
+  .mono { font-family: var(--font-mono); }
+  details { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+  summary { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .status { font-size: var(--font-size-xs); font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; }
+  .status.ok { color: var(--ok); }
+  .status.error, .status.root_refused, .status.auth_failed { color: var(--crit); }
+  .status.timeout, .status.unavailable { color: var(--warn); }
+  pre { margin: 8px 0; max-height: 320px; overflow: auto; padding: 8px; border-radius: 6px; background: var(--surface-alt); font-size: var(--font-size-sm); white-space: pre-wrap; word-break: break-word; }
+</style>

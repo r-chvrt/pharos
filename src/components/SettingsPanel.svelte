@@ -1,0 +1,880 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { mergeDiscoveredNodes } from "../lib/discovery";
+  import {
+    deleteSource,
+    getAutostart,
+    resetWidgetPosition,
+    saveGeneralSettings,
+    saveWidgetSettings,
+    setAutostart,
+    testSource,
+    upsertSource,
+  } from "../lib/backend";
+  import { collectSelectableWidgetNodes } from "../lib/widget";
+  import { MAX_TRANSFER_CONCURRENCY, sshApi } from "../lib/ssh";
+  import { dockerAllowRootPatch } from "../lib/docker-ssh";
+  import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
+  import AppearanceSettings from "./AppearanceSettings.svelte";
+  import TerminalSettings from "./TerminalSettings.svelte";
+  import type {
+    AppConfig,
+    AuthType,
+    DiscoveredNode,
+    FleetSnapshot,
+    NodeDisplayConfig,
+    SshServerConfig,
+    SourceConfig,
+    SourceTestResult,
+    TimeRange,
+    WidgetConfig,
+    WidgetMode,
+  } from "../lib/types";
+
+  interface Props {
+    config: AppConfig;
+    snapshot: FleetSnapshot | null;
+    onConfigSaved: (next: AppConfig) => void;
+    /** Notifies the host window when the user explicitly saves the root Docker switch. */
+    onDockerRootConfirmed?: (allowed: boolean) => void;
+    /** Opens the SSH server form; null creates a new server. */
+    onEditServer: (server: SshServerConfig | null) => void;
+  }
+
+  let { config, snapshot, onConfigSaved, onDockerRootConfirmed, onEditServer }: Props = $props();
+
+  const CATEGORIES = [
+    { id: "servers", label: "Serveurs SSH" },
+    { id: "transfers", label: "Transferts" },
+    { id: "sources", label: "Sources Prometheus" },
+    { id: "widget", label: "Widget" },
+    { id: "appearance", label: "Apparence" },
+    { id: "terminal", label: "Terminal" },
+    { id: "general", label: "Général" },
+  ] as const;
+  type Category = (typeof CATEGORIES)[number]["id"];
+
+  // Without a metrics source, Pharos shows nothing: open on the sources first.
+  let category = $state<Category>(untrack(() => (config.sources.length === 0 ? "sources" : "servers")));
+  let icons = $state(readServerIcons());
+  let transferNotice = $state<string | null>(null);
+
+  $effect(() => {
+    const refresh = () => (icons = readServerIcons());
+    window.addEventListener(SERVER_ICONS_EVENT, refresh);
+    return () => window.removeEventListener(SERVER_ICONS_EVENT, refresh);
+  });
+
+  async function setConcurrency(value: number) {
+    transferNotice = null;
+    try {
+      onConfigSaved(await sshApi.setTransferConcurrency(value));
+    } catch (err) {
+      transferNotice = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function selectCategory(next: Category) {
+    category = next;
+  }
+
+  function onCategoryKey(event: KeyboardEvent, index: number) {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = CATEGORIES[(index + step + CATEGORIES.length) % CATEGORIES.length];
+    category = next.id;
+    document.getElementById(`settings-tab-${next.id}`)?.focus();
+  }
+
+  let editingId = $state<string | null>(null);
+  let editingOrigUrl = $state("");
+  let editingOrigAuthType = $state<AuthType>("none");
+  let formName = $state("");
+  let formUrl = $state("");
+  let formEnabled = $state(true);
+  let formAuthType = $state<AuthType>("none");
+  let formUsername = $state("");
+  let formSecret = $state("");
+  let formClearSecret = $state(false);
+  let formHasSecret = $state(false);
+  let formNodes = $state<NodeDisplayConfig[]>([]);
+
+  const canKeepStoredSecret = $derived(
+    formHasSecret &&
+      editingId !== null &&
+      formUrl.trim().replace(/\/+$/, "") === editingOrigUrl &&
+      formAuthType === editingOrigAuthType,
+  );
+
+  let testing = $state(false);
+  let savingSource = $state(false);
+  let testResult = $state<SourceTestResult | null>(null);
+  let sourceError = $state<string | null>(null);
+
+  let refreshSec = $state(15);
+  let defaultRange = $state<TimeRange>("1h");
+  let cpuWarn = $state(75);
+  let cpuCrit = $state(90);
+  let memWarn = $state(80);
+  let memCrit = $state(92);
+  let diskWarn = $state(80);
+  let diskCrit = $state(90);
+  let dockerAllowRoot = $state(false);
+  let dockerAllowRootTouched = $state(false);
+  let multiExecAllowRoot = $state(false);
+  let multiExecAllowRootTouched = $state(false);
+  let autostart = $state(false);
+  let savingGeneral = $state(false);
+  let generalNotice = $state<string | null>(null);
+  let widgetNotice = $state<string | null>(null);
+
+  const selectableWidgetNodes = $derived(collectSelectableWidgetNodes(config, snapshot));
+  const multipleSources = $derived(config.sources.filter((s) => s.enabled).length > 1);
+
+  async function updateWidget(patch: Partial<WidgetConfig>) {
+    widgetNotice = null;
+    try {
+      const nextCfg = await saveWidgetSettings({
+        ...config.widget,
+        ...patch,
+      });
+      onConfigSaved(nextCfg);
+    } catch (err) {
+      widgetNotice = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function isWidgetNodeChecked(key: string): boolean {
+    if (config.widget.selectedNodes === null) return true;
+    return config.widget.selectedNodes.includes(key);
+  }
+
+  async function toggleWidgetNode(key: string, checked: boolean) {
+    const allKeys = selectableWidgetNodes.map((n) => n.key);
+    const currentSet = new Set(
+      config.widget.selectedNodes === null ? allKeys : config.widget.selectedNodes,
+    );
+    if (checked) {
+      currentSet.add(key);
+    } else {
+      currentSet.delete(key);
+    }
+    const ordered = allKeys.filter((k) => currentSet.has(k));
+    for (const k of currentSet) {
+      if (!ordered.includes(k)) ordered.push(k);
+    }
+    await updateWidget({ selectedNodes: ordered });
+  }
+
+  async function handleResetWidgetPosition() {
+    widgetNotice = null;
+    try {
+      const nextCfg = await resetWidgetPosition();
+      onConfigSaved(nextCfg);
+      widgetNotice = "Position du widget réinitialisée.";
+    } catch (err) {
+      widgetNotice = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  $effect(() => {
+    refreshSec = config.refreshIntervalSec;
+    defaultRange = config.timeRange;
+    cpuWarn = config.thresholds.cpuWarn;
+    cpuCrit = config.thresholds.cpuCrit;
+    memWarn = config.thresholds.memoryWarn;
+    memCrit = config.thresholds.memoryCrit;
+    diskWarn = config.thresholds.diskWarn;
+    diskCrit = config.thresholds.diskCrit;
+    dockerAllowRoot = config.dockerAllowRoot ?? false;
+    dockerAllowRootTouched = false;
+    multiExecAllowRoot = config.multiExecAllowRoot ?? false;
+    multiExecAllowRootTouched = false;
+  });
+
+  $effect(() => {
+    void getAutostart()
+      .then((val) => {
+        autostart = val;
+      })
+      .catch(() => {});
+  });
+
+  function startNewSource() {
+    editingId = null;
+    editingOrigUrl = "";
+    editingOrigAuthType = "none";
+    formName = "";
+    formUrl = "http://";
+    formEnabled = true;
+    formAuthType = "none";
+    formUsername = "";
+    formSecret = "";
+    formClearSecret = false;
+    formHasSecret = false;
+    formNodes = [];
+    testResult = null;
+    sourceError = null;
+  }
+
+  function startEditSource(src: SourceConfig) {
+    editingId = src.id;
+    editingOrigUrl = src.url;
+    editingOrigAuthType = src.authType;
+    formName = src.name;
+    formUrl = src.url;
+    formEnabled = src.enabled;
+    formAuthType = src.authType;
+    formUsername = src.username ?? "";
+    formSecret = "";
+    formClearSecret = false;
+    formHasSecret = src.hasSecret;
+    formNodes = src.nodes.map((n) => ({ ...n }));
+    testResult = null;
+    sourceError = null;
+  }
+
+  async function handleTest() {
+    testing = true;
+    sourceError = null;
+    testResult = null;
+    try {
+      const res = await testSource({
+        sourceId: editingId,
+        url: formUrl,
+        authType: formAuthType,
+        username: formAuthType === "basic" ? formUsername : null,
+        secret: formSecret.trim() ? formSecret : null,
+      });
+      testResult = res;
+      if (res.ok) {
+        formUrl = res.normalizedUrl;
+        formNodes = mergeDiscoveredNodes(formNodes, res.nodes);
+      }
+    } catch (err) {
+      sourceError = err instanceof Error ? err.message : String(err);
+    } finally {
+      testing = false;
+    }
+  }
+
+  async function handleSaveSource(event: SubmitEvent) {
+    event.preventDefault();
+    savingSource = true;
+    sourceError = null;
+    try {
+      const nextCfg = await upsertSource({
+        id: editingId,
+        name: formName,
+        url: formUrl,
+        enabled: formEnabled,
+        authType: formAuthType,
+        username: formAuthType === "basic" ? formUsername : null,
+        secret: formSecret.trim() ? formSecret : null,
+        clearSecret: canKeepStoredSecret && formClearSecret,
+        nodes: formNodes,
+      });
+      onConfigSaved(nextCfg);
+      startNewSource();
+    } catch (err) {
+      sourceError = err instanceof Error ? err.message : String(err);
+    } finally {
+      savingSource = false;
+    }
+  }
+
+  async function handleToggleSource(src: SourceConfig) {
+    try {
+      const nextCfg = await upsertSource({
+        id: src.id,
+        name: src.name,
+        url: src.url,
+        enabled: !src.enabled,
+        authType: src.authType,
+        username: src.username,
+        secret: null,
+        clearSecret: false,
+        nodes: src.nodes,
+      });
+      onConfigSaved(nextCfg);
+    } catch (err) {
+      sourceError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function handleDeleteSource(sourceId: string) {
+    try {
+      const nextCfg = await deleteSource(sourceId);
+      onConfigSaved(nextCfg);
+      if (editingId === sourceId) {
+        startNewSource();
+      }
+    } catch (err) {
+      sourceError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function handleToggleAutostart(event: Event) {
+    const checked = (event.currentTarget as HTMLInputElement).checked;
+    try {
+      autostart = await setAutostart(checked);
+    } catch (err) {
+      generalNotice = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function handleSaveGeneral(event: SubmitEvent) {
+    event.preventDefault();
+    savingGeneral = true;
+    generalNotice = null;
+    const dockerRootPatch = dockerAllowRootPatch(dockerAllowRoot, dockerAllowRootTouched);
+    const multiExecRootPatch = dockerAllowRootPatch(multiExecAllowRoot, multiExecAllowRootTouched);
+    try {
+      const nextCfg = await saveGeneralSettings({
+        refreshIntervalSec: Number(refreshSec),
+        timeRange: defaultRange,
+        thresholds: {
+          cpuWarn: Number(cpuWarn),
+          cpuCrit: Number(cpuCrit),
+          memoryWarn: Number(memWarn),
+          memoryCrit: Number(memCrit),
+          diskWarn: Number(diskWarn),
+          diskCrit: Number(diskCrit),
+        },
+        ...(dockerRootPatch !== undefined ? { dockerAllowRoot: dockerRootPatch } : {}),
+        ...(multiExecRootPatch !== undefined ? { multiExecAllowRoot: multiExecRootPatch } : {}),
+      });
+      multiExecAllowRootTouched = false;
+      onConfigSaved(nextCfg);
+      if (dockerRootPatch !== undefined) {
+        onDockerRootConfirmed?.(nextCfg.dockerAllowRoot);
+        dockerAllowRootTouched = false;
+      }
+      generalNotice = "Paramètres enregistrés.";
+    } catch (err) {
+      generalNotice = err instanceof Error ? err.message : String(err);
+    } finally {
+      savingGeneral = false;
+    }
+  }
+</script>
+
+<section class="settings-view" aria-label="Paramètres Pharos">
+  <div class="category-tabs" role="tablist" aria-label="Catégories de paramètres">
+    {#each CATEGORIES as item, index (item.id)}
+      <button
+        type="button"
+        role="tab"
+        id={`settings-tab-${item.id}`}
+        aria-selected={category === item.id}
+        aria-controls="settings-category"
+        tabindex={category === item.id ? 0 : -1}
+        class:active={category === item.id}
+        onclick={() => selectCategory(item.id)}
+        onkeydown={(e) => onCategoryKey(e, index)}
+      >
+        {item.label}
+      </button>
+    {/each}
+  </div>
+
+  <div id="settings-category" class="category-body" role="tabpanel" aria-labelledby={`settings-tab-${category}`}>
+  {#if category === "servers"}
+  <div class="section-block">
+    <div class="section-head">
+      <h2>Serveurs SSH</h2>
+      <button type="button" class="btn-ghost" onclick={() => onEditServer(null)}>+ Ajouter</button>
+    </div>
+    {#if config.sshServers.length === 0}
+      <p class="hint">Aucun serveur SSH configuré.</p>
+    {:else}
+      <ul class="source-list">
+        {#each config.sshServers as server (server.id)}
+          <li class="source-item">
+            <span class="server-row">
+              <span class="server-icon" aria-hidden="true">{icons[server.id] ?? serverInitials(server.label)}</span>
+              <span class="source-info">
+                <strong>{server.label}</strong>
+                <small>{server.username}@{server.host}:{server.port}</small>
+              </span>
+            </span>
+            <div class="source-actions">
+              <button type="button" class="btn-ghost" onclick={() => onEditServer(server)}>Modifier</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    <p class="hint">L'icône, l'empreinte et le label Prometheus se règlent dans la fiche de chaque serveur.</p>
+  </div>
+  {:else if category === "transfers"}
+  <div class="section-block">
+    <div class="section-head"><h2>Transferts</h2></div>
+    <label class="inline-field">
+      <span>Transferts simultanés</span>
+      <select value={config.transferConcurrency} onchange={(e) => setConcurrency(Number(e.currentTarget.value))}>
+        {#each Array.from({ length: MAX_TRANSFER_CONCURRENCY }, (_, i) => i + 1) as n (n)}
+          <option value={n}>{n}</option>
+        {/each}
+      </select>
+    </label>
+    <p class="hint">Nombre de fichiers SFTP envoyés ou téléchargés en même temps, tous serveurs confondus.</p>
+    {#if transferNotice}
+      <p class="banner banner-error" role="alert">{transferNotice}</p>
+    {/if}
+  </div>
+  {:else if category === "sources"}
+  <div class="section-block">
+    <div class="section-head">
+      <h2>Sources Prometheus</h2>
+      <button type="button" class="btn-ghost" onclick={startNewSource}>+ Nouvelle</button>
+    </div>
+
+    {#if config.sources.length === 0}
+      <p class="hint">Aucune source configurée. Ajoute ton serveur Prometheus LAN ci-dessous.</p>
+    {:else}
+      <ul class="source-list">
+        {#each config.sources as src (src.id)}
+          <li class="source-item">
+            <label class="source-toggle">
+              <input
+                type="checkbox"
+                checked={src.enabled}
+                onchange={() => handleToggleSource(src)}
+              />
+              <span class="source-info">
+                <strong>{src.name}</strong>
+                <small>{src.url}</small>
+              </span>
+            </label>
+            <div class="source-actions">
+              <button type="button" class="btn-ghost" onclick={() => startEditSource(src)}>
+                Éditer
+              </button>
+              <button
+                type="button"
+                class="btn-ghost danger"
+                onclick={() => handleDeleteSource(src.id)}
+                aria-label={`Supprimer ${src.name}`}
+              >
+                Suppr.
+              </button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <form class="source-form" onsubmit={handleSaveSource}>
+      <h3>{editingId ? "Modifier la source" : "Ajouter une source"}</h3>
+
+      <div class="field-row">
+        <label>
+          <span>Nom</span>
+          <input type="text" bind:value={formName} placeholder="Prometheus LAN" required />
+        </label>
+        <label>
+          <span>URL Prometheus</span>
+          <input
+            type="url"
+            bind:value={formUrl}
+            placeholder="http://192.168.50.10:9090"
+            required
+          />
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label>
+          <span>Authentification</span>
+          <select bind:value={formAuthType}>
+            <option value="none">Aucune (LAN)</option>
+            <option value="bearer">Jeton Bearer</option>
+            <option value="basic">HTTP Basic</option>
+          </select>
+        </label>
+
+        {#if formAuthType === "basic"}
+          <label>
+            <span>Utilisateur</span>
+            <input type="text" bind:value={formUsername} autocomplete="off" required />
+          </label>
+        {/if}
+      </div>
+
+      {#if formAuthType !== "none"}
+        <div class="field-row">
+          <label class="full">
+            <span>{formAuthType === "bearer" ? "Jeton Bearer" : "Mot de passe"}</span>
+            <input
+              type="password"
+              bind:value={formSecret}
+              placeholder={canKeepStoredSecret
+                ? "Enregistré dans le coffre Windows (laisser vide pour conserver)"
+                : formHasSecret
+                  ? "Nouveau secret requis (URL ou type modifié)"
+                  : "Saisir le secret"}
+              autocomplete="new-password"
+            />
+          </label>
+        </div>
+        {#if canKeepStoredSecret}
+          <label class="checkbox-inline">
+            <input type="checkbox" bind:checked={formClearSecret} />
+            <span>Effacer le secret enregistré</span>
+          </label>
+        {/if}
+      {/if}
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" onclick={handleTest} disabled={testing}>
+          {testing ? "Test en cours…" : "Tester & découvrir"}
+        </button>
+        <button type="submit" class="btn-primary" disabled={savingSource}>
+          {savingSource ? "Enregistrement…" : "Enregistrer la source"}
+        </button>
+      </div>
+
+      {#if sourceError}
+        <p class="banner banner-error" role="alert">{sourceError}</p>
+      {/if}
+
+      {#if testResult}
+        {#if testResult.ok}
+          <p class="banner banner-ok">
+            Connecté ({testResult.latencyMs} ms) — {testResult.nodes.length} serveur(s) trouvé(s).
+          </p>
+        {:else}
+          <p class="banner banner-error" role="alert">
+            Échec : {testResult.error ?? "source injoignable"}
+          </p>
+        {/if}
+      {/if}
+
+      {#if formNodes.length > 0}
+        <div class="nodes-editor">
+          <span class="sub-title">Serveurs à afficher</span>
+          {#each formNodes as node, idx (node.instance)}
+            <div class="node-edit-row">
+              <label class="checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={!node.hidden}
+                  onchange={(e) => {
+                    formNodes[idx].hidden = !(e.currentTarget as HTMLInputElement).checked;
+                  }}
+                />
+                <code>{node.instance}</code>
+              </label>
+              <input
+                type="text"
+                placeholder="Alias (optionnel)"
+                value={node.alias ?? ""}
+                oninput={(e) => {
+                  const val = (e.currentTarget as HTMLInputElement).value;
+                  formNodes[idx].alias = val || null;
+                }}
+              />
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </form>
+  </div>
+  {:else if category === "widget"}
+  <div class="section-block">
+    <div class="section-head">
+      <h2>Widget bureau</h2>
+      {#if config.widget.enabled}
+        <span class="badge badge-ok">Actif</span>
+      {/if}
+    </div>
+
+    <label class="checkbox-inline">
+      <input
+        type="checkbox"
+        checked={config.widget.enabled}
+        onchange={(e) =>
+          updateWidget({ enabled: (e.currentTarget as HTMLInputElement).checked })}
+      />
+      <span>Afficher le widget sur le bureau</span>
+    </label>
+
+    <div class="widget-mode-group">
+      <span class="sub-title">Affichage du widget</span>
+      <div class="segmented" role="group" aria-label="Mode du widget">
+        <button
+          type="button"
+          class:active={config.widget.mode === "light"}
+          aria-pressed={config.widget.mode === "light"}
+          onclick={() => updateWidget({ mode: "light" as WidgetMode })}
+        >
+          Très light (OK / WARNING / KO)
+        </button>
+        <button
+          type="button"
+          class:active={config.widget.mode === "metrics"}
+          aria-pressed={config.widget.mode === "metrics"}
+          onclick={() => updateWidget({ mode: "metrics" as WidgetMode })}
+        >
+          Métriques (CPU / RAM / Disque)
+        </button>
+      </div>
+    </div>
+
+    {#if config.widget.mode === "metrics"}
+      <div class="widget-checks-row">
+        <span class="sub-title">Métriques affichées</span>
+        <div class="checkbox-row">
+          <label class="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={config.widget.showCpu}
+              onchange={(e) =>
+                updateWidget({ showCpu: (e.currentTarget as HTMLInputElement).checked })}
+            />
+            <span>CPU</span>
+          </label>
+          <label class="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={config.widget.showMemory}
+              onchange={(e) =>
+                updateWidget({ showMemory: (e.currentTarget as HTMLInputElement).checked })}
+            />
+            <span>RAM</span>
+          </label>
+          <label class="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={config.widget.showDisk}
+              onchange={(e) =>
+                updateWidget({ showDisk: (e.currentTarget as HTMLInputElement).checked })}
+            />
+            <span>Disque</span>
+          </label>
+        </div>
+      </div>
+    {/if}
+
+    <div class="widget-checks-row">
+      <span class="sub-title">Serveurs dans le widget</span>
+      {#if selectableWidgetNodes.length === 0}
+        <p class="hint">Aucun serveur actif découvert pour le moment.</p>
+      {:else}
+        <div class="widget-server-checks">
+          {#each selectableWidgetNodes as srv (srv.key)}
+            <label class="checkbox-inline">
+              <input
+                type="checkbox"
+                checked={isWidgetNodeChecked(srv.key)}
+                onchange={(e) =>
+                  toggleWidgetNode(srv.key, (e.currentTarget as HTMLInputElement).checked)}
+              />
+              <span>
+                {srv.label}
+                {#if multipleSources}
+                  <small class="sub-meta">({srv.sourceName})</small>
+                {/if}
+              </span>
+            </label>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <div class="checkbox-row">
+      <label class="checkbox-inline">
+        <input
+          type="checkbox"
+          checked={config.widget.alwaysOnTop}
+          onchange={(e) =>
+            updateWidget({ alwaysOnTop: (e.currentTarget as HTMLInputElement).checked })}
+        />
+        <span>Toujours au premier plan</span>
+      </label>
+      <label class="checkbox-inline">
+        <input
+          type="checkbox"
+          checked={config.widget.locked}
+          onchange={(e) =>
+            updateWidget({ locked: (e.currentTarget as HTMLInputElement).checked })}
+        />
+        <span>Verrouiller la position</span>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn-secondary" onclick={handleResetWidgetPosition}>
+        Réinitialiser la position
+      </button>
+    </div>
+
+    {#if widgetNotice}
+      <p class="banner banner-ok">{widgetNotice}</p>
+    {/if}
+  </div>
+
+  {:else if category === "appearance"}
+  <AppearanceSettings />
+  {:else if category === "terminal"}
+  <TerminalSettings />
+  {:else}
+  <form class="section-block" onsubmit={handleSaveGeneral}>
+    <div class="section-head">
+      <h2>Général & seuils</h2>
+    </div>
+
+    <div class="field-row">
+      <label>
+        <span>Rafraîchissement (s)</span>
+        <input type="number" min="5" max="300" bind:value={refreshSec} />
+      </label>
+      <label>
+        <span>Fenêtre par défaut</span>
+        <select bind:value={defaultRange}>
+          <option value="15m">15 min</option>
+          <option value="1h">1 heure</option>
+          <option value="6h">6 heures</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="thresholds-grid">
+      <label>
+        <span>CPU alerte %</span>
+        <input type="number" min="1" max="99" bind:value={cpuWarn} />
+      </label>
+      <label>
+        <span>CPU critique %</span>
+        <input type="number" min="1" max="100" bind:value={cpuCrit} />
+      </label>
+      <label>
+        <span>RAM alerte %</span>
+        <input type="number" min="1" max="99" bind:value={memWarn} />
+      </label>
+      <label>
+        <span>RAM critique %</span>
+        <input type="number" min="1" max="100" bind:value={memCrit} />
+      </label>
+      <label>
+        <span>Disque alerte %</span>
+        <input type="number" min="1" max="99" bind:value={diskWarn} />
+      </label>
+      <label>
+        <span>Disque critique %</span>
+        <input type="number" min="1" max="100" bind:value={diskCrit} />
+      </label>
+    </div>
+
+    <label class="checkbox-inline">
+      <input type="checkbox" checked={autostart} onchange={handleToggleAutostart} />
+      <span>Lancer Pharos au démarrage de Windows</span>
+    </label>
+
+    <div class="docker-root-setting">
+      <label class="checkbox-inline">
+        <input
+          type="checkbox"
+          checked={dockerAllowRoot}
+          onchange={(e) => {
+            dockerAllowRoot = (e.currentTarget as HTMLInputElement).checked;
+            dockerAllowRootTouched = true;
+          }}
+        />
+        <span>Autoriser Docker sur une session root</span>
+      </label>
+      <p class="hint">
+        Donne un accès root au socket Docker, donc un contrôle total du serveur. Désactivé par défaut : aucune commande Docker n'est exécutée en root sans cette case.
+      </p>
+    </div>
+
+    <div class="docker-root-setting">
+      <label class="checkbox-inline">
+        <input
+          type="checkbox"
+          checked={multiExecAllowRoot}
+          onchange={(e) => {
+            multiExecAllowRoot = (e.currentTarget as HTMLInputElement).checked;
+            multiExecAllowRootTouched = true;
+          }}
+        />
+        <span>Autoriser les commandes groupées et les alias sur les serveurs root</span>
+      </label>
+      <p class="hint">
+        Seuls les serveurs root déjà autorisés (« Autoriser root », clé SSH, empreinte épinglée) apparaissent, jamais cochés d'office. Chaque envoi reste confirmé et inscrit au journal d'audit, sans la commande. Sans terminal root ouvert, il faut l'option qui saute la confirmation de 5 s. Désactivé par défaut.
+      </p>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" disabled={savingGeneral}>
+        {savingGeneral ? "Sauvegarde…" : "Appliquer"}
+      </button>
+    </div>
+
+    {#if generalNotice}
+      <p class="banner banner-ok">{generalNotice}</p>
+    {/if}
+  </form>
+  {/if}
+  </div>
+</section>
+
+<style>
+  .category-tabs {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .category-tabs button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 12px;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .category-tabs button:hover {
+    color: var(--text);
+  }
+  .category-tabs button.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .server-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .server-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: var(--surface-alt);
+    font-weight: 600;
+  }
+  .inline-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .docker-root-setting {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .docker-root-setting .hint {
+    margin: 0;
+  }
+</style>

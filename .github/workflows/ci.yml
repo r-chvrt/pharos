@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Interface (Bun)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun test
+      - run: bun run build
+
+  rust-core:
+    name: Cœur Rust (pharos-core)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy -p pharos-core --all-targets -- -D warnings
+      - run: cargo test -p pharos-core
+
+  windows-build:
+    name: Build Windows (NSIS)
+    runs-on: windows-latest
+    needs: [frontend, rust-core]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-msvc
+      - run: cargo clippy -p pharos --target x86_64-pc-windows-msvc -- -D warnings
+      - run: bun install --frozen-lockfile
+      # Untagged builds are versioned X.Y.Z+<run number>; package.json stays the source.
+      - name: Build NSIS installer
+        shell: bash
+        run: |
+          APP_VERSION=$(node -p "require('./package.json').version")
+          rm -f target/release/bundle/nsis/*.exe
+          bun tauri build --config "{\"version\":\"$APP_VERSION+$GITHUB_RUN_NUMBER\"}"
+          set -- target/release/bundle/nsis/*.exe
+          [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Un seul installateur attendu" >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pharos-windows-x64
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
