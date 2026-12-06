@@ -5,9 +5,9 @@ All notable changes to Pharos are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org).
 
-Nothing has been tagged yet: the first public release will be `v0.2.0`.
-
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-07
 
 ### Added
 
@@ -42,6 +42,5 @@ Nothing has been tagged yet: the first public release will be `v0.2.0`.
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-## [0.2.0] - unreleased
-
-Version currently in `package.json`, not yet published as a tag.
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/r-chvrt/pharos/releases/tag/v0.2.0
