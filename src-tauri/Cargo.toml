@@ -3,7 +3,7 @@ name = "pharos"
 version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Mini-application Windows native dans la zone de notification pour surveiller des serveurs Prometheus/node_exporter"
+description = "Application de la zone de notification (Windows, Linux) pour surveiller des serveurs Prometheus/node_exporter, avec console SSH"
 
 [lib]
 name = "pharos_lib"
@@ -21,6 +21,10 @@ tokio = { version = "1.54.1", features = ["time", "sync"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+
+# Secret Service (GNOME Keyring, KWallet) over D-Bus; needs libdbus at build and run time.
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
 
 [build-dependencies]
 tauri-build = { version = "2.7.6", features = [] }

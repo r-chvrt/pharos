@@ -72,6 +72,13 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
+    "category": "Utility",
+    "shortDescription": "Surveillance de serveurs et console SSH",
+    "linux": {
+      "deb": {
+        "depends": ["libayatana-appindicator3-1"]
+      }
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

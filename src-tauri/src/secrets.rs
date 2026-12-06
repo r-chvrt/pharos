@@ -1,16 +1,16 @@
 use pharos_core::config::{ConfigError, SecretStore};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub struct PlatformSecretStore;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 impl PlatformSecretStore {
     pub fn new() -> Self {
         Self
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 impl SecretStore for PlatformSecretStore {
     fn get(&self, key: &str) -> Result<Option<String>, ConfigError> {
         let entry = keyring::Entry::new("io.github.r-chvrt.pharos", key)
@@ -40,5 +40,5 @@ impl SecretStore for PlatformSecretStore {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub type PlatformSecretStore = pharos_core::config::MemorySecretStore;

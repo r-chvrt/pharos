@@ -511,7 +511,7 @@
               type="password"
               bind:value={formSecret}
               placeholder={canKeepStoredSecret
-                ? "Enregistré dans le coffre Windows (laisser vide pour conserver)"
+                ? "Enregistré dans le coffre du système (laisser vide pour conserver)"
                 : formHasSecret
                   ? "Nouveau secret requis (URL ou type modifié)"
                   : "Saisir le secret"}
@@ -770,7 +770,7 @@
 
     <label class="checkbox-inline">
       <input type="checkbox" checked={autostart} onchange={handleToggleAutostart} />
-      <span>Lancer Pharos au démarrage de Windows</span>
+      <span>Lancer Pharos à l'ouverture de session</span>
     </label>
 
     <div class="docker-root-setting">

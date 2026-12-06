@@ -1,4 +1,4 @@
-# CI Pharos : checks frontend (Bun/Svelte), tests Rust (pharos-core) et cross-build Windows NSIS via cargo-xwin.
+# CI Pharos : checks frontend (Bun/Svelte), tests Rust (pharos-core), cross-build Windows NSIS via cargo-xwin et paquets Linux (deb, AppImage).
 
 workflow:
   rules:
@@ -97,3 +97,46 @@ windows-build:
     expire_in: 14 days
     paths:
       - target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+
+linux-build:
+  stage: build
+  image: rust:1-bookworm
+  needs: [frontend, rust-core]
+  variables:
+    CARGO_BUILD_JOBS: "2"
+    CARGO_INCREMENTAL: "0"
+    CARGO_PROFILE_RELEASE_DEBUG: "0"
+    # linuxdeploy is itself an AppImage; containers have no FUSE.
+    APPIMAGE_EXTRACT_AND_RUN: "1"
+  cache:
+    key: cargo-linux-gui-v1
+    paths:
+      - .cache/cargo/
+      - target/release/
+  script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libssl-dev patchelf file xdg-utils >/dev/null
+    - export PATH="$CARGO_HOME/bin:$PATH"
+    - rustup component add clippy
+    - command -v cargo-tauri >/dev/null || cargo install tauri-cli --version 2.12.6 --locked
+    - cargo clippy -p pharos -- -D warnings
+    - |
+      APP_VERSION=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' package.json)
+      [ -n "$APP_VERSION" ] || { echo "Version introuvable dans package.json" >&2; exit 1; }
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        [ "$CI_COMMIT_TAG" = "v$APP_VERSION" ] || { echo "Le tag $CI_COMMIT_TAG ne correspond pas à la version $APP_VERSION de package.json" >&2; exit 1; }
+        BUILD_VERSION="$APP_VERSION"
+      else
+        BUILD_VERSION="$APP_VERSION+$CI_PIPELINE_IID"
+      fi
+      echo "Version des paquets : $BUILD_VERSION"
+    - rm -rf target/release/bundle/deb target/release/bundle/appimage
+    - cargo tauri build --config "{\"version\":\"$BUILD_VERSION\",\"build\":{\"beforeBuildCommand\":\"\"}}" --bundles deb,appimage
+    - ls -l target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage
+    - dpkg-deb --info target/release/bundle/deb/*.deb | sed -n '/Package:/,/Description:/p'
+  artifacts:
+    when: on_success
+    expire_in: 14 days
+    paths:
+      - target/release/bundle/deb/*.deb
+      - target/release/bundle/appimage/*.AppImage

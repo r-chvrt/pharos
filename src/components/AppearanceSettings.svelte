@@ -17,7 +17,7 @@
   const FONTS: { id: FontChoice; label: string; note: string }[] = [
     { id: "manrope", label: "Manrope", note: "Par défaut" },
     { id: "inter", label: "Inter", note: "Neutre" },
-    { id: "system", label: "Système", note: "Windows" },
+    { id: "system", label: "Système", note: "Police du système" },
   ];
 
   const SIZES: { id: SizeChoice; label: string }[] = [

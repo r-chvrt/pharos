@@ -193,7 +193,7 @@
         <input type="checkbox" bind:checked={form.clearSecret} /> Effacer le secret enregistré
       </label>
     {/if}
-    <p class="hint">Stocké dans le Gestionnaire d'identifiants Windows, jamais dans la configuration.</p>
+    <p class="hint">Stocké dans le coffre du système (Gestionnaire d'identifiants sous Windows, trousseau sous Linux), jamais dans la configuration.</p>
   </fieldset>
 
   {#if form.username.trim() === "root"}
