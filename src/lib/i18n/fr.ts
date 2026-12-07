@@ -660,6 +660,12 @@ export const fr = {
     addToMyCommands: "Ajouter à mes commandes",
     addToMyCommandsAria: "Ajouter « {label} » à mes commandes",
     noLibraryMatch: "Aucune commande ne correspond à « {query} ».",
+    saveFromGroup: "Enregistrer comme alias",
+    saveFromGroupTitle: "Ajouter cette commande à mes commandes",
+    saveFromGroupHint: "L'alias est enregistré en clair dans la configuration : n'y mets jamais de mot de passe ni de jeton. Il apparaîtra dans « Mes commandes » ici et dans l'onglet Commandes de chaque serveur.",
+    saveAlias: "Enregistrer l'alias",
+    savedFromGroup: "Alias « {label} » ajouté à mes commandes.",
+    alreadySaved: "Déjà dans mes commandes : « {label} »",
     examples: {
       uptime: "Disponibilité et charge",
       diskSpace: "Espace disque",

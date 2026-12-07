@@ -659,6 +659,12 @@ export const en: Dictionary = {
     addToMyCommands: "Add to my commands",
     addToMyCommandsAria: "Add \"{label}\" to my commands",
     noLibraryMatch: "No command matches \"{query}\".",
+    saveFromGroup: "Save as alias",
+    saveFromGroupTitle: "Add this command to my commands",
+    saveFromGroupHint: "The alias is stored in plain text in the configuration: never put a password or token in it. It will appear in “My commands” here and in each server’s Commands tab.",
+    saveAlias: "Save alias",
+    savedFromGroup: "Alias “{label}” added to my commands.",
+    alreadySaved: "Already in my commands: “{label}”",
     examples: {
       uptime: "Uptime and load",
       diskSpace: "Disk space",

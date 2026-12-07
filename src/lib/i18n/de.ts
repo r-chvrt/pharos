@@ -659,6 +659,12 @@ export const de: Dictionary = {
     addToMyCommands: "Zu meinen Befehlen hinzufügen",
     addToMyCommandsAria: "„{label}“ zu meinen Befehlen hinzufügen",
     noLibraryMatch: "Kein Befehl für „{query}“ gefunden.",
+    saveFromGroup: "Als Alias speichern",
+    saveFromGroupTitle: "Diesen Befehl zu meinen Befehlen hinzufügen",
+    saveFromGroupHint: "Der Alias wird im Klartext in der Konfiguration gespeichert: Trage niemals ein Passwort oder Token ein. Er erscheint hier unter „Meine Befehle“ und im Tab „Befehle“ jedes Servers.",
+    saveAlias: "Alias speichern",
+    savedFromGroup: "Alias „{label}“ zu meinen Befehlen hinzugefügt.",
+    alreadySaved: "Bereits in meinen Befehlen: „{label}“",
     examples: {
       uptime: "Betriebszeit und Systemlast",
       diskSpace: "Speicherplatz",

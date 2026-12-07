@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Run on servers: **Save as alias** stores the typed command as one of “My commands” with a label, without going through a server’s Commands tab. Same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); a command that is already saved is shown as such.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

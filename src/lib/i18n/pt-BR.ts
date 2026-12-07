@@ -659,6 +659,12 @@ export const ptBR: Dictionary = {
     addToMyCommands: "Adicionar aos meus comandos",
     addToMyCommandsAria: "Adicionar “{label}” aos meus comandos",
     noLibraryMatch: "Nenhum comando corresponde a “{query}”.",
+    saveFromGroup: "Salvar como alias",
+    saveFromGroupTitle: "Adicionar este comando aos meus comandos",
+    saveFromGroupHint: "O alias é salvo em texto simples na configuração: nunca coloque senha nem token. Ele aparecerá em “Meus comandos” aqui e na aba Comandos de cada servidor.",
+    saveAlias: "Salvar alias",
+    savedFromGroup: "Alias “{label}” adicionado aos meus comandos.",
+    alreadySaved: "Já está nos meus comandos: “{label}”",
     examples: {
       uptime: "Tempo de atividade e carga",
       diskSpace: "Espaço em disco",

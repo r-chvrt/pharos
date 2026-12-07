@@ -2,8 +2,8 @@
   import type { CommandAlias, SshServerConfig } from "../lib/types";
   import type { TabState } from "../lib/ssh";
   import { isPreview } from "../lib/docker";
-  import { getConfig, onConfigEvent } from "../lib/backend";
-  import { exampleCommands, filterAliases } from "../lib/aliases";
+  import { getConfig, onConfigEvent, saveCommandAliases } from "../lib/backend";
+  import { aliasErrorMessage, aliasForCommand, appendAlias, exampleCommands, filterAliases, MAX_ALIASES } from "../lib/aliases";
   import ServerTargetSelector from "./ServerTargetSelector.svelte";
   import MultiExecResults from "./MultiExecResults.svelte";
   import MultiExecHistory from "./MultiExecHistory.svelte";
@@ -83,6 +83,43 @@
   let useSudo = $state(false);
   let password = $state("");
   let sudoCheck = $state<{ serverId: string; available: boolean | null } | null>(null);
+
+  // Save the current command as one of "My commands", without leaving the group command view.
+  let aliasFormOpen = $state(false);
+  let aliasLabel = $state("");
+  let savingAlias = $state(false);
+  let aliasNotice = $state<{ ok: boolean; text: string } | null>(null);
+  let aliasLabelInput = $state<HTMLInputElement | null>(null);
+  const existingAlias = $derived(aliasForCommand(savedAliases, command));
+  const aliasesFull = $derived(savedAliases.length >= MAX_ALIASES);
+
+  function openAliasForm() {
+    aliasNotice = null;
+    aliasLabel = "";
+    aliasFormOpen = true;
+    queueMicrotask(() => aliasLabelInput?.focus());
+  }
+
+  async function saveAlias(event: SubmitEvent) {
+    event.preventDefault();
+    if (savingAlias) return;
+    const result = appendAlias(savedAliases, aliasLabel, command);
+    if (!result.ok) {
+      aliasNotice = { ok: false, text: aliasErrorMessage(result.problem) };
+      return;
+    }
+    savingAlias = true;
+    try {
+      const saved = await saveCommandAliases({ aliases: result.aliases });
+      if (aliasesProp === undefined) loadedAliases = saved.commandAliases;
+      aliasNotice = { ok: true, text: t("aliases.savedFromGroup", { label: aliasLabel.trim() }) };
+      aliasFormOpen = false;
+    } catch (err) {
+      aliasNotice = { ok: false, text: aliasErrorMessage(err) };
+    } finally {
+      savingAlias = false;
+    }
+  }
 
   const candidates = $derived(selectableServers(servers, allowRoot));
   const preview = isPreview();
@@ -282,9 +319,41 @@
           {/if}
         </div>
       {/if}
-      <button type="submit" class="btn-primary">{t("multiExec.reviewAndSend")}</button>
+      <div class="command-actions">
+        <button type="submit" class="btn-primary">{t("multiExec.reviewAndSend")}</button>
+        {#if existingAlias}
+          <span class="meta">{t("aliases.alreadySaved", { label: existingAlias.label })}</span>
+        {:else}
+          <button
+            type="button"
+            class="btn-ghost"
+            disabled={!command.trim() || aliasesFull || aliasFormOpen}
+            title={aliasesFull ? t("aliases.maxTitle", { max: MAX_ALIASES }) : t("aliases.saveFromGroupTitle")}
+            onclick={openAliasForm}
+          >{t("aliases.saveFromGroup")}</button>
+        {/if}
+      </div>
     </fieldset>
   </form>
+
+  {#if aliasFormOpen}
+    <form class="alias-save" onsubmit={saveAlias} aria-labelledby="multi-exec-alias-title">
+      <h2 id="multi-exec-alias-title">{t("aliases.newDialogTitle")}</h2>
+      <p class="meta">{t("aliases.saveFromGroupHint")}</p>
+      <code class="mono">{command.trim()}</code>
+      <label>
+        <span>{t("aliases.labelField")}</span>
+        <input bind:this={aliasLabelInput} bind:value={aliasLabel} placeholder={t("aliases.labelPlaceholder")} maxlength="60" autocomplete="off" />
+      </label>
+      <div class="actions">
+        <button type="submit" class="btn-primary" disabled={savingAlias}>{t("aliases.saveAlias")}</button>
+        <button type="button" class="btn-secondary" onclick={() => { aliasFormOpen = false; aliasNotice = null; }}>{t("common.cancel")}</button>
+      </div>
+    </form>
+  {/if}
+  {#if aliasNotice}
+    <p class={aliasNotice.ok ? "meta" : "error"} role={aliasNotice.ok ? "status" : "alert"}>{aliasNotice.text}</p>
+  {/if}
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -324,7 +393,11 @@
   .request { display: grid; gap: 12px; }
   fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
   .command { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-  .command button { grid-column: 2; justify-self: start; }
+  .command-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .alias-save { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
+  .alias-save h2 { margin: 0; font-size: var(--font-size-lg); }
+  .alias-save label { display: grid; gap: 4px; max-width: 360px; }
+  .alias-save .actions { display: flex; gap: 8px; }
   .mono { font-family: var(--font-mono); }
   .error { margin: 0; color: var(--crit); }
   .confirm { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; background: var(--surface); }

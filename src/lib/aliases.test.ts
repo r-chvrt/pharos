@@ -1,11 +1,14 @@
 import { beforeAll, expect, test } from "bun:test";
 import {
   aliasErrorMessage,
+  aliasForCommand,
   aliasListProblem,
   aliasProblem,
+  appendAlias,
   EXAMPLE_COMMAND_SPECS,
   exampleCommands,
   filterAliases,
+  MAX_ALIASES,
   newAliasId,
   sortAliases,
 } from "./aliases";
@@ -85,4 +88,29 @@ test("built-in example commands pass commandProblem and aliasProblem in fr, en a
     ]);
   }
   applyLanguage("fr");
+});
+
+test("appendAlias adds a trimmed alias with a fresh id", () => {
+  const result = appendAlias([alias], "  Disque ", "  df -h  ");
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.aliases).toHaveLength(2);
+  expect(result.aliases[0]).toEqual(alias);
+  expect(result.aliases[1]).toEqual({ id: result.id, label: "Disque", command: "df -h" });
+  expect(result.id).not.toBe(alias.id);
+});
+
+test("appendAlias applies the Commands tab rules", () => {
+  expect(appendAlias([], " ", "uptime")).toEqual({ ok: false, problem: "alias_label_empty" });
+  expect(appendAlias([], "x", "")).toEqual({ ok: false, problem: "alias_command_empty" });
+  expect(appendAlias([], "x", "sudo reboot")).toEqual({ ok: false, problem: "alias_command_sudo" });
+  expect(appendAlias([], "x", "a\nb")).toEqual({ ok: false, problem: "alias_command_multi_line" });
+  const full = Array.from({ length: MAX_ALIASES }, (_, i) => ({ id: `a${i}`, label: `A${i}`, command: "uptime" }));
+  expect(appendAlias(full, "x", "df -h")).toEqual({ ok: false, problem: "alias_too_many" });
+});
+
+test("aliasForCommand finds an alias running the same command", () => {
+  expect(aliasForCommand([alias], " uptime ")).toEqual(alias);
+  expect(aliasForCommand([alias], "df -h")).toBeNull();
+  expect(aliasForCommand([alias], "  ")).toBeNull();
 });

@@ -659,6 +659,12 @@ export const es: Dictionary = {
     addToMyCommands: "Añadir a mis comandos",
     addToMyCommandsAria: "Añadir «{label}» a mis comandos",
     noLibraryMatch: "Ningún comando coincide con «{query}».",
+    saveFromGroup: "Guardar como alias",
+    saveFromGroupTitle: "Añadir este comando a mis comandos",
+    saveFromGroupHint: "El alias se guarda en texto plano en la configuración: nunca pongas una contraseña ni un token. Aparecerá en «Mis comandos» aquí y en la pestaña Comandos de cada servidor.",
+    saveAlias: "Guardar alias",
+    savedFromGroup: "Alias «{label}» añadido a mis comandos.",
+    alreadySaved: "Ya está en mis comandos: «{label}»",
     examples: {
       uptime: "Tiempo activo y carga",
       diskSpace: "Espacio en disco",

@@ -106,3 +106,24 @@ export function newAliasId(aliases: readonly CommandAlias[] = []): string {
   } while (aliases.some((alias) => alias.id === id));
   return id;
 }
+
+/** Saved alias that already runs exactly this command, if any. */
+export function aliasForCommand(aliases: readonly CommandAlias[], command: string): CommandAlias | null {
+  const wanted = command.trim();
+  if (!wanted) return null;
+  return aliases.find((alias) => alias.command.trim() === wanted) ?? null;
+}
+
+export type AppendAliasResult =
+  | { ok: true; id: string; aliases: CommandAlias[] }
+  | { ok: false; problem: AliasProblemCode };
+
+/** Adds a new alias at the end of the list, with the same rules as the Commands tab. */
+export function appendAlias(aliases: readonly CommandAlias[], label: string, command: string): AppendAliasResult {
+  if (aliases.length >= MAX_ALIASES) return { ok: false, problem: "alias_too_many" };
+  const entry = { label: label.trim(), command: command.trim() };
+  const problem = aliasProblem(entry);
+  if (problem) return { ok: false, problem };
+  const id = newAliasId(aliases);
+  return { ok: true, id, aliases: [...aliases, { id, ...entry }] };
+}

@@ -659,6 +659,12 @@ export const nl: Dictionary = {
     addToMyCommands: "Toevoegen aan mijn commando’s",
     addToMyCommandsAria: "‘{label}’ toevoegen aan mijn commando’s",
     noLibraryMatch: "Geen commando gevonden voor ‘{query}’.",
+    saveFromGroup: "Opslaan als alias",
+    saveFromGroupTitle: "Deze opdracht toevoegen aan mijn opdrachten",
+    saveFromGroupHint: "De alias wordt als platte tekst in de configuratie opgeslagen: zet er nooit een wachtwoord of token in. Hij verschijnt hier onder ‘Mijn opdrachten’ en in het tabblad Opdrachten van elke server.",
+    saveAlias: "Alias opslaan",
+    savedFromGroup: "Alias ‘{label}’ toegevoegd aan mijn opdrachten.",
+    alreadySaved: "Al in mijn opdrachten: ‘{label}’",
     examples: {
       uptime: "Uptime en systeembelasting",
       diskSpace: "Schijfruimte",
