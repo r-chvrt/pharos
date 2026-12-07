@@ -11,6 +11,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 - Run on servers: **Save as alias** stores the typed command as one of “My commands” with a label, without going through a server’s Commands tab. Same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); a command that is already saved is shown as such.
 
+### Changed
+
+- Console sidebar: the status dot next to each server is removed; the colored connection bar (green connected, amber connecting, red otherwise) already shows the same state, expanded or collapsed. The title bar keeps its dot for the open session.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

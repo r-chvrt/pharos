@@ -595,7 +595,6 @@
               onclick={() => openSession(server)}
             >
               <span class="server-icon">{icons[server.id] ?? serverInitials(server.label)}</span>
-              <span class={`dot-ssh dot-badge dot-${tabStatus[server.id] ?? "idle"}`} aria-hidden="true"></span>
               {#if change}<span class="change-badge compact" aria-hidden="true">!</span>{/if}
             </button>
           {:else}
@@ -603,7 +602,6 @@
               <span class="server-icon" aria-hidden="true">{icons[server.id] ?? serverInitials(server.label)}</span>
               <span class="server-text">
                 <span class="server-name">
-                  <span class={`dot-ssh dot-${tabStatus[server.id] ?? "idle"}`} aria-hidden="true"></span>
                   {server.label}
                   {#if change}
                     <span
@@ -1233,13 +1231,6 @@
   }
   .server-chip .server-icon {
     background: transparent;
-  }
-  .dot-badge {
-    position: absolute;
-    right: -2px;
-    bottom: -2px;
-    border: 2px solid var(--surface-alt);
-    box-sizing: content-box;
   }
   .add-server {
     margin: 0 8px 8px;
