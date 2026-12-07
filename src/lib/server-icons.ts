@@ -1,6 +1,8 @@
 // Icon shown for each SSH server in the side bar. A display preference only, kept in
 // localStorage like the terminal settings: no backend field, no effect on the connection.
 
+import { dateLocale } from "./locale";
+
 export const SERVER_ICONS = ["🖥️", "🏠", "☁️", "🗄️", "🐳", "🔥", "⚡", "🛰️", "🌐", "🔒", "🧪", "📦"] as const;
 export type ServerIcon = (typeof SERVER_ICONS)[number];
 export type ServerIcons = Record<string, ServerIcon>;
@@ -40,5 +42,5 @@ export function serverInitials(label: string): string {
   const words = label.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
   const letters = words.length > 1 ? [...words[0]][0] + [...words[1]][0] : [...words[0]].slice(0, 2).join("");
-  return letters.toLocaleUpperCase("fr");
+  return letters.toLocaleUpperCase(dateLocale());
 }

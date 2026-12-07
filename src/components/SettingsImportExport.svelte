@@ -9,6 +9,7 @@
     type SettingsScope,
   } from "../lib/backend";
   import type { AppConfig } from "../lib/types";
+  import { t, tn } from "../lib/locale";
 
   interface Props {
     onConfigSaved: (next: AppConfig) => void;
@@ -35,7 +36,7 @@
     try {
       const savedPath = await exportSettings(exportScope, exportFormat);
       if (savedPath !== null) {
-        exportNotice = `Export enregistré : ${savedPath}`;
+        exportNotice = t("settings.importExport.exportSaved", { path: savedPath });
       }
     } catch (err) {
       exportError = settingsIoErrorMessage(err);
@@ -64,35 +65,33 @@
 
 <div class="section-block">
   <div class="section-head">
-    <h2>Import / Export</h2>
+    <h2>{t("settings.importExport.title")}</h2>
   </div>
 
-  <p class="hint">
-    Aucun secret ni clé SSH n'est exporté (mots de passe, passphrases et jetons restent dans le coffre système). Un import n'accorde jamais l'accès root ni l'envoi de fichiers SFTP.
-  </p>
+  <p class="hint">{t("settings.importExport.hint")}</p>
 
   <div class="io-grid">
     <fieldset class="io-card" disabled={exporting || importing}>
-      <legend>Exporter</legend>
+      <legend>{t("settings.importExport.exportLegend")}</legend>
       <label>
-        <span>Périmètre</span>
+        <span>{t("settings.importExport.scopeLabel")}</span>
         <select bind:value={exportScope}>
-          <option value="servers">Serveurs SSH uniquement</option>
-          <option value="app">Réglages de l'application</option>
-          <option value="all">Serveurs et réglages</option>
+          <option value="servers">{t("settings.importExport.scopeServers")}</option>
+          <option value="app">{t("settings.importExport.scopeApp")}</option>
+          <option value="all">{t("settings.importExport.scopeAll")}</option>
         </select>
       </label>
       <label>
-        <span>Format</span>
+        <span>{t("settings.importExport.formatLabel")}</span>
         <select bind:value={exportFormat}>
-          <option value="json">JSON (.json)</option>
-          <option value="yaml">YAML (.yaml)</option>
-          <option value="text">Texte brut (.txt)</option>
+          <option value="json">{t("settings.importExport.formatJson")}</option>
+          <option value="yaml">{t("settings.importExport.formatYaml")}</option>
+          <option value="text">{t("settings.importExport.formatText")}</option>
         </select>
       </label>
       <div class="form-actions">
         <button type="button" class="btn-secondary" onclick={handleExport}>
-          {exporting ? "Export…" : "Exporter…"}
+          {exporting ? t("settings.importExport.exporting") : t("settings.importExport.exportButton")}
         </button>
       </div>
       {#if exportNotice}
@@ -104,41 +103,41 @@
     </fieldset>
 
     <fieldset class="io-card" disabled={exporting || importing}>
-      <legend>Importer</legend>
+      <legend>{t("settings.importExport.importLegend")}</legend>
       <label>
-        <span>Périmètre</span>
+        <span>{t("settings.importExport.scopeLabel")}</span>
         <select bind:value={importScope}>
-          <option value="servers">Serveurs SSH uniquement</option>
-          <option value="app">Réglages de l'application</option>
-          <option value="all">Serveurs et réglages</option>
+          <option value="servers">{t("settings.importExport.scopeServers")}</option>
+          <option value="app">{t("settings.importExport.scopeApp")}</option>
+          <option value="all">{t("settings.importExport.scopeAll")}</option>
         </select>
       </label>
       <label>
-        <span>Mode</span>
+        <span>{t("settings.importExport.modeLabel")}</span>
         <select bind:value={importMode}>
-          <option value="merge">Fusionner avec l'existant</option>
-          <option value="replace">Remplacer</option>
+          <option value="merge">{t("settings.importExport.modeMerge")}</option>
+          <option value="replace">{t("settings.importExport.modeReplace")}</option>
         </select>
       </label>
       {#if importMode === "replace"}
-        <p class="banner" role="note">
-          Remplacer supprime aussi les serveurs, sources et alias absents du fichier. Exportez d'abord pour garder une copie.
-        </p>
+        <p class="banner" role="note">{t("settings.importExport.replaceWarning")}</p>
       {/if}
       <div class="form-actions">
         <button type="button" class="btn-secondary" onclick={handleImport}>
-          {importing ? "Import…" : "Importer…"}
+          {importing ? t("settings.importExport.importing") : t("settings.importExport.importButton")}
         </button>
       </div>
       {#if importReport}
         <div class="banner banner-ok" role="status">
           <p class="report-summary">
-            Import terminé : {importReport.servers} serveur(s), {importReport.sources} source(s), {importReport.aliases} alias.
+            {t("settings.importExport.importSummary", {
+              servers: tn("settings.importExport.serversCount", importReport.servers),
+              sources: tn("settings.importExport.sourcesCount", importReport.sources),
+              aliases: tn("settings.importExport.aliasesCount", importReport.aliases),
+            })}
           </p>
           {#if importReport.skippedRootServers.length > 0}
-            <p class="skipped-title">
-              Serveurs root ignorés (à ajouter manuellement sur ce poste) :
-            </p>
+            <p class="skipped-title">{t("settings.importExport.skippedRootTitle")}</p>
             <ul class="skipped-list">
               {#each importReport.skippedRootServers as name (name)}
                 <li>{name}</li>

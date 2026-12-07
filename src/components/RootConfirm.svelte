@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { countdownRemaining } from "../lib/ssh";
+  import { t } from "../lib/locale";
   import type { SshServerConfig } from "../lib/types";
 
   interface Props {
@@ -29,19 +30,16 @@
 
 <div class="backdrop">
   <div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="root-title" aria-describedby="root-text">
-    <h2 id="root-title"><span aria-hidden="true">⚠️</span> Connexion ROOT à {server.label}</h2>
+    <h2 id="root-title"><span aria-hidden="true">⚠️</span> {t("rootConfirm.title", { label: server.label })}</h2>
     <div id="root-text">
       <p><strong>{server.username}@{server.host}:{server.port}</strong></p>
-      <p>
-        Root peut tout modifier ou détruire sur ce serveur, sans confirmation. Utilise un compte normal dès que
-        possible.
-      </p>
-      <p class="muted">Cette connexion est inscrite dans le journal d'audit local.</p>
+      <p>{t("rootConfirm.warning")}</p>
+      <p class="muted">{t("rootConfirm.auditNote")}</p>
     </div>
     <div class="actions">
-      <button type="button" class="btn-secondary" bind:this={cancelButton} onclick={oncancel}>Annuler</button>
+      <button type="button" class="btn-secondary" bind:this={cancelButton} onclick={oncancel}>{t("common.cancel")}</button>
       <button type="button" class="danger-button" disabled={remaining > 0} onclick={onconfirm}>
-        {remaining > 0 ? `Patiente ${remaining} s…` : "Me connecter en root"}
+        {remaining > 0 ? t("rootConfirm.wait", { seconds: remaining }) : t("rootConfirm.confirm")}
       </button>
     </div>
   </div>

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { formatBytes } from "./format";
 import { isTauriRuntime } from "./backend";
+import { dateLocale, t } from "./locale";
 import type { SshServerConfig } from "./types";
 
 /** One row of the read-only container view. */
@@ -116,7 +117,7 @@ export function sortContainers(
         return (av - bv) * factor;
       }
     }
-    return a.name.localeCompare(b.name, "fr", { numeric: true, sensitivity: "base" }) * factor;
+    return a.name.localeCompare(b.name, dateLocale(), { numeric: true, sensitivity: "base" }) * factor;
   });
 }
 
@@ -144,10 +145,10 @@ export function sourceEmptyMessage(
   if (filteredCount > 0) return null;
   if (source.containers.length === 0) {
     return source.status === "partial"
-      ? "Aucune donnée de conteneur n'a pu être lue sur cette source."
-      : "cAdvisor répond mais ne voit aucun conteneur.";
+      ? t("docker.emptyPartial")
+      : t("docker.emptyNoContainer");
   }
-  return "Aucun conteneur ne correspond au filtre.";
+  return t("docker.emptyFiltered");
 }
 
 /** A failed limit query is unknown, not "no limit". */
@@ -156,7 +157,7 @@ export function memoryLimitLabel(
   limitQueryFailed: boolean,
 ): string {
   if (row.memoryLimitBytes !== null) return formatBytes(row.memoryLimitBytes);
-  return limitQueryFailed ? "—" : "sans limite";
+  return limitQueryFailed ? "—" : t("docker.noLimit");
 }
 
 export function containerMemoryPercent(row: DockerContainer): number | null {
@@ -200,11 +201,11 @@ export function plural(count: number, one: string, many: string): string {
 export function formatAge(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return "—";
   const age = Math.floor(seconds);
-  if (age < 5) return "à l'instant";
-  if (age < 60) return `il y a ${age} s`;
-  if (age < 3600) return `il y a ${Math.floor(age / 60)} min`;
-  if (age < 86_400) return `il y a ${Math.floor(age / 3600)} h`;
-  return `il y a ${Math.floor(age / 86_400)} j`;
+  if (age < 5) return t("docker.ageJustNow");
+  if (age < 60) return t("docker.ageSeconds", { count: age });
+  if (age < 3600) return t("docker.ageMinutes", { count: Math.floor(age / 60) });
+  if (age < 86_400) return t("docker.ageHours", { count: Math.floor(age / 3600) });
+  return t("docker.ageDays", { count: Math.floor(age / 86_400) });
 }
 
 /** CPU is not a percentage of the host: 250 % means 2.5 cores. */
@@ -216,11 +217,11 @@ export function formatCpu(value: number | null): string {
 export function stateLabel(state: DockerContainer["state"]): string {
   switch (state) {
     case "running":
-      return "actif";
+      return t("docker.stateRunning");
     case "stopped":
-      return "arrêté";
+      return t("docker.stateStopped");
     default:
-      return "inconnu";
+      return t("docker.stateUnknownShort");
   }
 }
 

@@ -1,6 +1,7 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { applyLanguage } from "./locale";
 import {
   breadcrumb,
   busyPaths,
@@ -28,10 +29,9 @@ import {
   parseRoots,
   validateRoots,
 } from "./ssh";
-import { applyLanguage } from "./locale";
 
-// These assertions check the French texts.
-beforeAll(() => applyLanguage("fr"));
+
+beforeEach(() => applyLanguage("fr"));
 
 function entry(name: string, extra: Partial<RemoteEntry> = {}): RemoteEntry {
   return {

@@ -30,5 +30,5 @@ test("discovery preserves custom aliases, hidden nodes, hideNetwork and missing 
 test("SettingsPanel exposes a per-node hideNetwork checkbox", () => {
   const panel = readFileSync(resolve(import.meta.dir, "../components/SettingsPanel.svelte"), "utf8");
   expect(panel).toContain("checked={Boolean(node.hideNetwork)}");
-  expect(panel).toContain("<span>Ignorer le réseau</span>");
+  expect(panel).toContain('<span>{t("settings.sources.hideNetwork")}</span>');
 });

@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { SshServerConfig } from "../lib/types";
   import type { DockerContainer } from "../lib/docker";
-  import { formatCpu, isPreview, plural } from "../lib/docker";
+  import { formatCpu, isPreview } from "../lib/docker";
   import { formatBytes } from "../lib/format";
+  import { dateLocale, t, tn } from "../lib/locale";
   import {
     countContainers,
     dockerErrorMessage,
@@ -65,7 +66,7 @@
       .filter((row) =>
         healthFilter === "unhealthy" ? row.health === "unhealthy" : healthFilter === "stopped" ? row.state !== "running" : true,
       )
-      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+      .sort((a, b) => a.name.localeCompare(b.name, dateLocale()));
   });
   const logLines = $derived(logs ? filterLogLines(logs.text, logQuery) : []);
 
@@ -131,55 +132,57 @@
     return () => clearInterval(id);
   });
 
-  const HEALTH_LABEL: Record<SshDockerContainer["health"], string> = {
-    healthy: "Sain",
-    unhealthy: "En échec",
-    starting: "Démarrage",
-    none: "Sans healthcheck",
-  };
+  function healthLabel(health: SshDockerContainer["health"]): string {
+    switch (health) {
+      case "healthy":
+        return t("docker.healthHealthy");
+      case "unhealthy":
+        return t("docker.healthUnhealthy");
+      case "starting":
+        return t("docker.healthStarting");
+      default:
+        return t("docker.healthNone");
+    }
+  }
 
   function stateTone(state: SshDockerContainer["state"]): string {
     return state === "running" ? "ok" : state === "restarting" || state === "paused" ? "warn" : "muted";
   }
 </script>
 
-<section class="server-docker" aria-label={`Conteneurs Docker de ${server.label} (lecture seule)`}>
+<section class="server-docker" aria-label={t("docker.serverViewAria", { label: server.label })}>
   <header class="toolbar">
     <div class="title">
-      <h1>Conteneurs</h1>
-      <span class="badge" title="Aucune action possible : ni démarrage, ni arrêt, ni redémarrage">Lecture seule</span>
+      <h1>{t("docker.title")}</h1>
+      <span class="badge" title={t("docker.readOnlyTitle")}>{t("common.readOnly")}</span>
       {#if preview}
-        <span class="badge demo" title="Valeurs inventées, affichées uniquement dans le navigateur">Démonstration</span>
+        <span class="badge demo" title={t("common.demoTitle")}>{t("common.demo")}</span>
       {/if}
     </div>
     {#if !rootNeedsConfirm}
-      <input type="search" placeholder="Filtrer par nom ou image…" bind:value={query} spellcheck="false" aria-label="Filtrer les conteneurs" />
-      <button type="button" class="btn-secondary" disabled={loading} onclick={refresh}>{loading ? "…" : "Rafraîchir"}</button>
+      <input type="search" placeholder={t("docker.filterPlaceholder")} bind:value={query} spellcheck="false" aria-label={t("docker.filterAria")} />
+      <button type="button" class="btn-secondary" disabled={loading} onclick={refresh}>{loading ? "…" : t("common.refresh")}</button>
     {/if}
   </header>
 
   {#if rootNeedsConfirm}
-    <div class="root-gate" role="region" aria-label="Confirmation Docker en session root">
-      <p class="banner root-warn" role="alert">
-        L'option « Autoriser Docker sur une session root » est active dans la configuration chargée. Elle donne un accès root au socket Docker de ce serveur (lecture seule dans cette vue). Aucune commande n'a encore été exécutée.
-      </p>
+    <div class="root-gate" role="region" aria-label={t("docker.rootGateAria")}>
+      <p class="banner root-warn" role="alert">{t("docker.rootGateWarning")}</p>
       {#if error}
         <p class="banner error" role="alert">{error}</p>
       {/if}
       <div class="root-gate-actions">
         <button type="button" class="btn-primary" disabled={confirmingRoot} onclick={handleConfirmRoot}>
-          {confirmingRoot ? "Confirmation…" : "Confirmer pour cette session"}
+          {confirmingRoot ? t("docker.rootGateConfirming") : t("docker.rootGateConfirm")}
         </button>
         <button type="button" class="btn-secondary" disabled={confirmingRoot} onclick={() => onRefuseRoot?.()}>
-          Refuser
+          {t("docker.rootGateRefuse")}
         </button>
       </div>
     </div>
   {:else}
     {#if server.username === "root"}
-      <p class="banner root-warn" role="status">
-        Session root : accès complet au Docker de ce serveur (lecture seule dans cette vue).
-      </p>
+      <p class="banner root-warn" role="status">{t("docker.rootSessionBanner")}</p>
     {/if}
 
     {#if error}
@@ -187,60 +190,60 @@
     {/if}
 
   {#if counts}
-    <div class="counters" role="group" aria-label="Résumé des conteneurs">
+    <div class="counters" role="group" aria-label={t("docker.summaryAria")}>
       <button type="button" class="counter" class:active={healthFilter === "all"} onclick={() => (healthFilter = "all")}>
-        <strong>{counts.total}</strong><span>{counts.total === 1 ? "conteneur" : "conteneurs"}</span>
+        <strong>{counts.total}</strong><span>{tn("docker.counterContainer", counts.total)}</span>
       </button>
-      <div class="counter ok"><strong>{counts.running}</strong><span>{counts.running === 1 ? "actif" : "actifs"}</span></div>
+      <div class="counter ok"><strong>{counts.running}</strong><span>{tn("docker.counterRunning", counts.running)}</span></div>
       <button type="button" class="counter muted-tone" class:active={healthFilter === "stopped"} onclick={() => (healthFilter = healthFilter === "stopped" ? "all" : "stopped")}>
-        <strong>{counts.stopped}</strong><span>{counts.stopped === 1 ? "arrêté" : "arrêtés"}</span>
+        <strong>{counts.stopped}</strong><span>{tn("docker.counterStopped", counts.stopped)}</span>
       </button>
-      <div class="counter ok"><strong>{counts.healthy}</strong><span>{counts.healthy === 1 ? "sain" : "sains"}</span></div>
+      <div class="counter ok"><strong>{counts.healthy}</strong><span>{tn("docker.counterHealthy", counts.healthy)}</span></div>
       <button type="button" class="counter crit" class:active={healthFilter === "unhealthy"} onclick={() => (healthFilter = healthFilter === "unhealthy" ? "all" : "unhealthy")}>
-        <strong>{counts.unhealthy}</strong><span>en échec</span>
+        <strong>{counts.unhealthy}</strong><span>{t("docker.counterUnhealthy")}</span>
       </button>
       {#if counts.starting > 0}
-        <div class="counter warn"><strong>{counts.starting}</strong><span>en démarrage</span></div>
+        <div class="counter warn"><strong>{counts.starting}</strong><span>{t("docker.counterStarting")}</span></div>
       {/if}
-      <div class="counter muted-tone"><strong>{counts.noHealthcheck}</strong><span>sans healthcheck</span></div>
+      <div class="counter muted-tone"><strong>{counts.noHealthcheck}</strong><span>{t("docker.counterNoHealthcheck")}</span></div>
     </div>
     <p class="meta" aria-live="polite">
-      {#if refreshedAt}Actualisé à {refreshedAt.toLocaleTimeString("fr-FR")} · toutes les {pollIntervalMs(refreshIntervalSec) / 1000} s{/if}
-      {#if metrics === null} · CPU et mémoire : renseigne le label Prometheus du serveur{/if}
+      {#if refreshedAt}{t("docker.serverRefreshed", { time: refreshedAt.toLocaleTimeString(dateLocale()), seconds: pollIntervalMs(refreshIntervalSec) / 1000 })}{/if}
+      {#if metrics === null}{t("docker.serverMetricsHint")}{/if}
     </p>
   {:else if !error}
-    <p class="meta">Lecture des conteneurs…</p>
+    <p class="meta">{t("docker.readingContainers")}</p>
   {/if}
 
   <div class="body" class:with-logs={selected !== null}>
     {#if containers}
       <div class="table-wrap">
         <table>
-          <caption class="visually-hidden">Conteneurs de {server.label}</caption>
+          <caption class="visually-hidden">{t("docker.serverTableCaption", { label: server.label })}</caption>
           <thead>
             <tr>
-              <th scope="col">Nom</th>
-              <th scope="col">Santé</th>
-              <th scope="col">État</th>
-              <th scope="col">Image</th>
-              <th scope="col" class="num">CPU</th>
-              <th scope="col" class="num">Mémoire</th>
-              <th scope="col"><span class="visually-hidden">Logs</span></th>
+              <th scope="col">{t("docker.colName")}</th>
+              <th scope="col">{t("docker.colHealth")}</th>
+              <th scope="col">{t("docker.colState")}</th>
+              <th scope="col">{t("docker.colImage")}</th>
+              <th scope="col" class="num">{t("docker.colCpu")}</th>
+              <th scope="col" class="num">{t("docker.colMemory")}</th>
+              <th scope="col"><span class="visually-hidden">{t("docker.colLogs")}</span></th>
             </tr>
           </thead>
           <tbody>
             {#each rows as row (row.id)}
               <tr class:selected={selected?.id === row.id}>
                 <th scope="row" class="name">{row.name}</th>
-                <td><span class={`pill health-${row.health}`}>{HEALTH_LABEL[row.health]}</span></td>
+                <td><span class={`pill health-${row.health}`}>{healthLabel(row.health)}</span></td>
                 <td><span class={`state ${stateTone(row.state)}`} title={row.status}>{row.status}</span></td>
                 <td class="image" title={row.image}>{row.image}</td>
                 <td class="num">{row.metrics ? formatCpu(row.metrics.cpuPercent) : "—"}</td>
                 <td class="num">{row.metrics?.memoryUsedBytes != null ? formatBytes(row.metrics.memoryUsedBytes) : "—"}</td>
-                <td><button type="button" class="btn-ghost" onclick={() => openLogs(row)} aria-label={`Logs de ${row.name}`}>Logs</button></td>
+                <td><button type="button" class="btn-ghost" onclick={() => openLogs(row)} aria-label={t("docker.logsAria", { name: row.name })}>{t("docker.colLogs")}</button></td>
               </tr>
             {:else}
-              <tr><td colspan="7" class="empty">Aucun conteneur ne correspond.</td></tr>
+              <tr><td colspan="7" class="empty">{t("docker.emptyServerFiltered")}</td></tr>
             {/each}
           </tbody>
         </table>
@@ -248,32 +251,32 @@
     {/if}
 
     {#if selected}
-      <aside class="logs" aria-label={`Logs de ${selected.name}`}>
+      <aside class="logs" aria-label={t("docker.logsAria", { name: selected.name })}>
         <header class="logs-head">
-          <strong>Logs · {selected.name}</strong>
-          <button type="button" class="btn-ghost" aria-label="Fermer les logs" onclick={() => (selected = null)}>×</button>
+          <strong>{t("docker.logsHeading", { name: selected.name })}</strong>
+          <button type="button" class="btn-ghost" aria-label={t("docker.closeLogsAria")} onclick={() => (selected = null)}>×</button>
         </header>
         <div class="logs-tools">
           <label>
-            Dernières lignes
+            {t("docker.lastLines")}
             <select bind:value={tail} onchange={loadLogs}>
               {#each LOG_TAIL_OPTIONS as n (n)}<option value={n}>{n}</option>{/each}
             </select>
           </label>
-          <input type="search" placeholder="Chercher dans les logs…" bind:value={logQuery} aria-label="Chercher dans les logs" />
-          <button type="button" class="btn-secondary" disabled={logsLoading} onclick={loadLogs}>{logsLoading ? "…" : "Recharger"}</button>
-          <button type="button" class="btn-ghost" disabled={logLines.length === 0} onclick={copyLogs}>{copied ? "Copié" : "Copier"}</button>
+          <input type="search" placeholder={t("docker.searchLogsPlaceholder")} bind:value={logQuery} aria-label={t("docker.searchLogsAria")} />
+          <button type="button" class="btn-secondary" disabled={logsLoading} onclick={loadLogs}>{logsLoading ? "…" : t("common.reload")}</button>
+          <button type="button" class="btn-ghost" disabled={logLines.length === 0} onclick={copyLogs}>{copied ? t("common.copied") : t("common.copy")}</button>
         </div>
         {#if logsError}
           <p class="banner error" role="alert">{logsError}</p>
         {:else if logs}
           {#if logs.truncated}
-            <p class="banner warn" role="status">Sortie tronquée à 1 Mio : réduis le nombre de lignes.</p>
+            <p class="banner warn" role="status">{t("docker.logsTruncated")}</p>
           {/if}
-          <pre class="log-text">{logLines.length ? logLines.join("\n") : logQuery ? "Aucune ligne ne correspond." : "Aucun log."}</pre>
-          <p class="meta">{plural(logLines.length, "ligne", "lignes")} affichée{logLines.length === 1 ? "" : "s"} · rechargement manuel</p>
+          <pre class="log-text">{logLines.length ? logLines.join("\n") : logQuery ? t("files.noMatchingLine") : t("docker.noLog")}</pre>
+          <p class="meta">{tn("docker.logsShown", logLines.length)}</p>
         {:else}
-          <p class="meta">Chargement des logs…</p>
+          <p class="meta">{t("docker.loadingLogs")}</p>
         {/if}
       </aside>
     {/if}

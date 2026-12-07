@@ -1,7 +1,7 @@
 <script lang="ts">
   import { errorText } from "../lib/errors";
   import type { MessageKey } from "../lib/i18n";
-  import { hasMessage, t, tn } from "../lib/locale";
+  import { dateLocale, hasMessage, t, tn } from "../lib/locale";
   import { onMount } from "svelte";
   import type { SshServerConfig } from "../lib/types";
   import { formatBytes, formatUptime } from "../lib/format";
@@ -17,7 +17,6 @@
     hostLabel,
     isPreview,
     memoryLimitLabel,
-    plural,
     sourceEmptyMessage,
     sortContainers,
     stateLabel,
@@ -97,7 +96,7 @@
 
   function clock(unix: number | null): string {
     if (unix === null) return "—";
-    return new Date(unix * 1000).toLocaleTimeString("fr-FR", {
+    return new Date(unix * 1000).toLocaleTimeString(dateLocale(), {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
@@ -116,40 +115,40 @@
   }
 </script>
 
-<section class="docker-view" aria-label="Conteneurs Docker (lecture seule)">
+<section class="docker-view" aria-label={t("docker.viewAria")}>
   <header class="toolbar">
     <div class="title">
-      <h1>Conteneurs</h1>
-      <span class="badge ro" title="Aucune action possible : ni démarrage, ni arrêt, ni redémarrage">
-        Lecture seule
+      <h1>{t("docker.title")}</h1>
+      <span class="badge ro" title={t("docker.readOnlyTitle")}>
+        {t("common.readOnly")}
       </span>
       {#if preview}
-        <span class="badge demo" title="Valeurs inventées, affichées uniquement dans le navigateur">
-          Démonstration
+        <span class="badge demo" title={t("common.demoTitle")}>
+          {t("common.demo")}
         </span>
       {/if}
     </div>
 
     <label class="filter">
-      <span class="visually-hidden">Filtrer les conteneurs</span>
-      <input type="search" placeholder="Filtrer par nom ou image…" bind:value={query} spellcheck="false" />
+      <span class="visually-hidden">{t("docker.filterAria")}</span>
+      <input type="search" placeholder={t("docker.filterPlaceholder")} bind:value={query} spellcheck="false" />
     </label>
 
     <button type="button" class="btn-secondary" disabled={loading} onclick={refresh}>
-      {loading ? "…" : "Rafraîchir"}
+      {loading ? "…" : t("common.refresh")}
     </button>
   </header>
 
   <p class="summary" aria-live="polite">
     {#if totals}
-      {plural(totals.total, "conteneur", "conteneurs")} · {totals.known === 0
-        ? "état inconnu"
-        : plural(totals.running, "actif", "actifs")} · CPU connu {formatCpu(totals.cpuPercent)}
+      {tn("docker.containerCount", totals.total)} · {totals.known === 0
+        ? t("docker.stateUnknown")
+        : tn("docker.runningCount", totals.running)} · {t("docker.knownCpu", { cpu: formatCpu(totals.cpuPercent) })}
     {:else}
-      Chargement des sources…
+      {t("docker.loadingSources")}
     {/if}
     {#if refreshedAt}
-      <span class="muted"> · actualisé à {clock(refreshedAt)}</span>
+      <span class="muted">{t("docker.refreshedAt", { time: clock(refreshedAt) })}</span>
     {/if}
   </p>
 
@@ -160,7 +159,7 @@
   {#if snapshot}
     {#if sources.length === 0}
       <p class="empty">
-        {server ? "Aucun cAdvisor associé à cet hôte." : "Aucune source Prometheus activée. Ajoute une source dans les réglages."}
+        {server ? t("docker.noCadvisorHost") : t("docker.noPrometheusSource")}
       </p>
     {:else}
       {#each sources as source (source.sourceId)}
@@ -173,31 +172,30 @@
               <span class="url">{source.url}</span>
             </div>
             {#if source.status === "ok"}
-              <span class="chip ok">{plural(source.containers.length, "conteneur", "conteneurs")}</span>
+              <span class="chip ok">{tn("docker.containerCount", source.containers.length)}</span>
             {:else if source.status === "partial"}
-              <span class="chip warn">Partiel</span>
+              <span class="chip warn">{t("docker.statusPartial")}</span>
             {:else if source.status === "noCadvisor"}
-              <span class="chip warn">cAdvisor non disponible</span>
+              <span class="chip warn">{t("docker.statusNoCadvisor")}</span>
             {:else}
-              <span class="chip crit">Erreur</span>
+              <span class="chip crit">{t("docker.statusError")}</span>
             {/if}
           </header>
 
           {#if source.status === "error"}
             <p class="banner error" role="alert">
-              {source.error ? errorText(source.error) : "Lecture impossible sur cette source."}
+              {source.error ? errorText(source.error) : t("docker.sourceReadFailed")}
             </p>
           {:else if source.status === "noCadvisor"}
             <p class="banner warn">
-              Cette source ne publie aucune métrique <code>container_*</code> : cAdvisor n'y est pas
-              installé ou n'est pas récolté. Aucun chiffre n'est affiché à la place.
+              {t("docker.noCadvisorBefore")}<code>container_*</code>{t("docker.noCadvisorAfter")}
             </p>
           {:else}
             {#if source.status === "partial"}
               <p class="banner warn" role="status">
-                Lecture partielle : {missingLabel(source)}. Les colonnes concernées affichent « — ».
+                {t("docker.partialBanner", { missing: missingLabel(source) })}
                 {#if source.error}
-                  <span class="detail">Dernière erreur : {errorText(source.error)}</span>
+                  <span class="detail">{t("docker.lastError", { error: errorText(source.error) })}</span>
                 {/if}
               </p>
             {/if}
@@ -206,34 +204,33 @@
             {:else}
               {#if list.length > RENDER_LIMIT}
                 <p class="banner warn" role="status">
-                  {RENDER_LIMIT} conteneurs sur {list.length} affichés (tri courant) : affine le filtre pour
-                  voir les autres.
+                  {t("docker.renderLimitBanner", { limit: RENDER_LIMIT, total: list.length })}
                 </p>
               {/if}
               <div class="table-wrap">
                 <table>
                   <caption class="visually-hidden">
-                    Conteneurs de {source.sourceName}, lecture seule
+                    {t("docker.tableCaption", { name: source.sourceName })}
                   </caption>
                   <thead>
                     <tr>
                       <th scope="col" aria-sort={ariaSort("name")}>
-                        <button type="button" onclick={() => sortBy("name")}>Conteneur{sortMark("name")}</button>
+                        <button type="button" onclick={() => sortBy("name")}>{t("docker.colContainer")}{sortMark("name")}</button>
                       </th>
-                      <th scope="col">Hôte</th>
-                      <th scope="col">Image</th>
-                      <th scope="col">État</th>
+                      <th scope="col">{t("docker.colHost")}</th>
+                      <th scope="col">{t("docker.colImage")}</th>
+                      <th scope="col">{t("docker.colState")}</th>
                       <th scope="col" class="num" aria-sort={ariaSort("cpu")}>
-                        <button type="button" onclick={() => sortBy("cpu")}>CPU{sortMark("cpu")}</button>
+                        <button type="button" onclick={() => sortBy("cpu")}>{t("docker.colCpu")}{sortMark("cpu")}</button>
                       </th>
                       <th scope="col" class="num" aria-sort={ariaSort("memory")}>
-                        <button type="button" onclick={() => sortBy("memory")}>Mémoire{sortMark("memory")}</button>
+                        <button type="button" onclick={() => sortBy("memory")}>{t("docker.colMemory")}{sortMark("memory")}</button>
                       </th>
                       <th scope="col" class="num" aria-sort={ariaSort("restarts")}>
-                        <button type="button" onclick={() => sortBy("restarts")}>Redémarrages{sortMark("restarts")}</button>
+                        <button type="button" onclick={() => sortBy("restarts")}>{t("docker.colRestarts")}{sortMark("restarts")}</button>
                       </th>
-                      <th scope="col" class="num">Uptime</th>
-                      <th scope="col" class="num">Dernier vu</th>
+                      <th scope="col" class="num">{t("docker.colUptime")}</th>
+                      <th scope="col" class="num">{t("docker.colLastSeen")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -273,14 +270,11 @@
       {/each}
     {/if}
   {:else if loading}
-    <p class="empty">Chargement…</p>
+    <p class="empty">{t("common.loading")}</p>
   {/if}
 
   <footer class="foot">
-    Métriques cAdvisor lues via Prometheus. Aucune action n'est possible ici (démarrer, arrêter,
-    redémarrer, journaux) et Pharos n'accède ni au socket Docker ni à une commande <code>docker</code>.
-    Les redémarrages ne sont affichés qu'à partir d'un exporteur qui les publie ; cAdvisor seul ne les
-    fournit pas.
+    {t("docker.footerBefore")}<code>docker</code>{t("docker.footerAfter")}
   </footer>
 </section>
 

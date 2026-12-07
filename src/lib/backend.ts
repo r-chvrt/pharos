@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./locale";
 import type {
   AppConfig,
   AuthType,
@@ -277,7 +278,7 @@ function buildMockFleet(cfg: AppConfig): FleetSnapshot {
   let summary = `Pharos — ${totalNodes}/${totalNodes} serveurs OK`;
   if (sources.length === 0) {
     status = "unknown";
-    summary = "Pharos — aucune source configurée";
+    summary = t("flyout.mockNoSource");
   } else if (offlineCount > 0) {
     status = "offline";
     summary = `Pharos — ${offlineCount} serveur(s) hors ligne`;
@@ -590,7 +591,7 @@ export function settingsIoErrorMessage(error: unknown): string {
 /** Returns the saved path, or null when the dialog was cancelled. */
 export async function exportSettings(scope: SettingsScope, format: SettingsFormat): Promise<string | null> {
   if (isTauriRuntime()) return invoke<string | null>("export_settings", { scope, format });
-  return `pharos-export.${format === "text" ? "txt" : format} (aperçu navigateur)`;
+  return t("settings.importExport.mockExportPath", { ext: format === "text" ? "txt" : format });
 }
 
 /** Returns null when the dialog was cancelled. */

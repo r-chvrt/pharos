@@ -2,6 +2,7 @@
   import type { SshServerConfig } from "../lib/types";
   import type { TabState } from "../lib/ssh";
   import { connectBlocker, selectableServers } from "../lib/multi-exec";
+  import { t } from "../lib/locale";
 
   interface Props {
     servers: SshServerConfig[];
@@ -15,7 +16,7 @@
     onChange: (next: string[]) => void;
   }
 
-  let { servers, tabStatus, selected, allowRoot = false, disabled = false, legend = "Serveurs", onChange }: Props = $props();
+  let { servers, tabStatus, selected, allowRoot = false, disabled = false, legend, onChange }: Props = $props();
 
   const candidates = $derived(selectableServers(servers, allowRoot));
   const connected = (id: string) => tabStatus[id] === "connected";
@@ -32,9 +33,9 @@
 </script>
 
 <fieldset {disabled}>
-  <legend>{legend}</legend>
+  <legend>{legend ?? t("multiExec.selectorLegend")}</legend>
   {#if candidates.length === 0}
-    <p class="meta">Aucun serveur éligible{allowRoot ? "." : " (les comptes root sont exclus)."}</p>
+    <p class="meta">{allowRoot ? t("multiExec.noEligibleServers") : t("multiExec.noEligibleServersNoRoot")}</p>
   {:else}
     <ul class="targets">
       {#each candidates as server (server.id)}
@@ -50,15 +51,15 @@
             <span class="name">{server.label}</span>
             <span class="target">{server.username}@{server.host}</span>
             {#if server.username === "root"}<span class="hint root">root</span>{/if}
-            {#if blocked}<span class="hint">{blocked}</span>{:else if connected(server.id)}<span class="hint">terminal ouvert</span>{/if}
+            {#if blocked}<span class="hint">{blocked}</span>{:else if connected(server.id)}<span class="hint">{t("multiExec.terminalOpen")}</span>{/if}
           </label>
         </li>
       {/each}
     </ul>
     <div class="selector-actions">
-      <button type="button" class="btn-ghost" onclick={selectAll}>Tout cocher</button>
+      <button type="button" class="btn-ghost" onclick={selectAll}>{t("multiExec.selectAll")}</button>
       {#if selected.length > 0}
-        <button type="button" class="btn-ghost" onclick={() => onChange([])}>Tout décocher</button>
+        <button type="button" class="btn-ghost" onclick={() => onChange([])}>{t("multiExec.deselectAll")}</button>
       {/if}
     </div>
   {/if}

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { SshServerConfig } from "../lib/types";
-  import { formatDuration, STATUS_LABELS, summarize, type ServerOutcome } from "../lib/multi-exec";
+  import { formatDuration, outcomeStatusLabel, summarize, type ServerOutcome } from "../lib/multi-exec";
   import { errorText } from "../lib/errors";
+  import { t } from "../lib/locale";
 
   interface Props {
     command: string;
@@ -27,22 +28,22 @@
   }
 </script>
 
-<section class="results" aria-label="Résultats">
+<section class="results" aria-label={t("multiExec.resultsAria")}>
   <h2 tabindex="-1" bind:this={headingEl} aria-live="polite"><code>{command}</code> · {summarize(outcomes)}</h2>
   {#each outcomes as outcome (outcome.serverId)}
     <details open={outcome.status !== "ok"}>
       <summary>
-        <span class={`status ${outcome.status}`}>{STATUS_LABELS[outcome.status]}</span>
+        <span class={`status ${outcome.status}`}>{outcomeStatusLabel(outcome.status)}</span>
         <span class="name">{labelOf(outcome.serverId)}</span>
-        {#if outcome.exitStatus !== null}<span class="meta">code {outcome.exitStatus}</span>{/if}
+        {#if outcome.exitStatus !== null}<span class="meta">{t("multiExec.exitCode", { code: outcome.exitStatus })}</span>{/if}
         <span class="meta">{formatDuration(outcome.durationMs)}</span>
       </summary>
       {#if outcome.output}
-        {#if outcome.truncated}<p class="meta">Sortie tronquée : dernières lignes seulement.</p>{/if}
+        {#if outcome.truncated}<p class="meta">{t("multiExec.outputTruncated")}</p>{/if}
         <pre class="mono">{shownOutput(outcome)}</pre>
-        <button type="button" class="btn-ghost" onclick={() => copy(outcome)}>Copier la sortie</button>
+        <button type="button" class="btn-ghost" onclick={() => copy(outcome)}>{t("multiExec.copyOutput")}</button>
       {:else}
-        <p class="meta">Aucune sortie.</p>
+        <p class="meta">{t("multiExec.noOutput")}</p>
       {/if}
     </details>
   {/each}

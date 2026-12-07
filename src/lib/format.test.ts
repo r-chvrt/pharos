@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { applyLanguage } from "./locale";
 import {
   buildSparklineGeometry,
   formatBytes,
@@ -7,6 +8,8 @@ import {
   formatUptime,
   statusLabel,
 } from "./format";
+
+beforeEach(() => applyLanguage("fr"));
 
 describe("formatters", () => {
   test("formatBytes handles edge cases and binary prefixes", () => {

@@ -3,6 +3,7 @@
     DEFAULT_TERMINAL_SETTINGS, TERMINAL_FONTS, TERMINAL_SCHEMES, parseTerminalSettings, readTerminalSettings,
     saveTerminalSettings, type TerminalSettings,
   } from "../lib/terminal-settings";
+  import { t } from "../lib/locale";
 
   let settings = $state<TerminalSettings>(readTerminalSettings());
   function update(patch: Partial<TerminalSettings>) {
@@ -12,38 +13,38 @@
 </script>
 
 <div class="section-block">
-  <div class="section-head"><h2>Terminal</h2></div>
-  <p class="hint">Ces réglages sont indépendants du thème de Pharos et s’appliquent aux terminaux ouverts.</p>
+  <div class="section-head"><h2>{t("terminal.settingsTitle")}</h2></div>
+  <p class="hint">{t("terminal.settingsHint")}</p>
 
   <div class="terminal-settings-grid">
-    <label>Jeu de couleurs
+    <label>{t("terminal.colorScheme")}
       <select value={settings.scheme} onchange={(e) => update({ scheme: e.currentTarget.value as TerminalSettings["scheme"] })}>
         {#each Object.entries(TERMINAL_SCHEMES) as [id, scheme] (id)}
           <option value={id}>{scheme.label}</option>
         {/each}
       </select>
     </label>
-    <label>Police
+    <label>{t("terminal.font")}
       <select value={settings.fontFamily} onchange={(e) => update({ fontFamily: e.currentTarget.value as TerminalSettings["fontFamily"] })}>
         {#each TERMINAL_FONTS as font (font)}
           <option value={font}>{font}</option>
         {/each}
       </select>
     </label>
-    <label>Taille de police
+    <label>{t("terminal.fontSize")}
       <input type="number" min="10" max="32" value={settings.fontSize} onchange={(e) => update({ fontSize: Number(e.currentTarget.value) })} />
     </label>
-    <label>Forme du curseur
+    <label>{t("terminal.cursorStyle")}
       <select value={settings.cursorStyle} onchange={(e) => update({ cursorStyle: e.currentTarget.value as TerminalSettings["cursorStyle"] })}>
-        <option value="block">Bloc</option><option value="bar">Barre</option><option value="underline">Souligné</option>
+        <option value="block">{t("terminal.cursorBlock")}</option><option value="bar">{t("terminal.cursorBar")}</option><option value="underline">{t("terminal.cursorUnderline")}</option>
       </select>
     </label>
-    <label>Historique (lignes)
+    <label>{t("terminal.scrollback")}
       <input type="number" min="100" max="50000" step="100" value={settings.scrollback} onchange={(e) => update({ scrollback: Number(e.currentTarget.value) })} />
     </label>
-    <label class="terminal-check"><input type="checkbox" checked={settings.cursorBlink} onchange={(e) => update({ cursorBlink: e.currentTarget.checked })} /> Curseur clignotant</label>
+    <label class="terminal-check"><input type="checkbox" checked={settings.cursorBlink} onchange={(e) => update({ cursorBlink: e.currentTarget.checked })} /> {t("terminal.cursorBlink")}</label>
   </div>
-  <button type="button" class="btn-ghost" onclick={() => update(DEFAULT_TERMINAL_SETTINGS)}>Réinitialiser le terminal</button>
+  <button type="button" class="btn-ghost" onclick={() => update(DEFAULT_TERMINAL_SETTINGS)}>{t("terminal.reset")}</button>
 </div>
 
 <style>

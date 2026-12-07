@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t } from "./locale";
 import type { AppConfig, SshAuthMethod, SshServerConfig, SshServerInput } from "./types";
 import { toCodedError } from "./errors";
 
@@ -78,15 +79,17 @@ export function reduceTab(tab: TabState, event: SessionEvent): TabState {
 export function statusLabel(tab: TabState): string {
   switch (tab.status) {
     case "idle":
-      return "Non connecté";
+      return t("terminal.status.idle");
     case "connecting":
-      return "Connexion…";
+      return t("terminal.status.connecting");
     case "connected":
-      return "Connecté";
+      return t("terminal.status.connected");
     case "closed":
-      return tab.exitStatus === null ? "Déconnecté" : `Session terminée (code ${tab.exitStatus})`;
+      return tab.exitStatus === null
+        ? t("terminal.status.disconnected")
+        : t("terminal.status.exited", { code: tab.exitStatus });
     case "error":
-      return "Erreur";
+      return t("terminal.status.error");
   }
 }
 
@@ -185,14 +188,14 @@ export function parseRoots(text: string): string[] {
 export function validateRoots(roots: string[]): string | null {
   for (const root of roots) {
     if (root === "~") continue;
-    if (!root.startsWith("/")) return `Racine « ${root} » : chemin absolu ou ~ attendu`;
-    if (root.split("/").includes("..")) return `Racine « ${root} » : « .. » interdit`;
+    if (!root.startsWith("/")) return t("servers.validation.rootPathAbsolute", { root });
+    if (root.split("/").includes("..")) return t("servers.validation.rootPathTraversal", { root });
     const normalized = `/${root.split("/").filter((p) => p && p !== ".").join("/")}`;
     if (normalized === "/" || normalized === "/root" || normalized.startsWith("/root/")) {
-      return `Racine « ${root} » interdite (/ et /root exclus)`;
+      return t("servers.validation.rootPathForbidden", { root });
     }
   }
-  return roots.length > 10 ? "10 racines maximum" : null;
+  return roots.length > 10 ? t("servers.validation.tooManyRoots") : null;
 }
 
 /**
@@ -226,27 +229,27 @@ export function chunkText(text: string, maxChars = 16 * 1024): string[] {
 
 /** Client-side checks mirroring the backend; the backend stays authoritative. */
 export function validateForm(form: ServerForm): string | null {
-  if (!form.label.trim()) return "Nom du serveur requis";
-  if (!/^[A-Za-z0-9.:_-]+$/.test(form.host.trim())) return "Hôte invalide (nom ou IP, sans espace ni @)";
+  if (!form.label.trim()) return t("servers.validation.labelRequired");
+  if (!/^[A-Za-z0-9.:_-]+$/.test(form.host.trim())) return t("servers.validation.hostInvalid");
   const prometheusLabel = form.prometheusLabel.trim();
   if (prometheusLabel.length > 128 || /[\x00-\x1f\x7f-\x9f]/.test(prometheusLabel)) {
-    return "Label Prometheus invalide (128 caractères max, sans contrôle)";
+    return t("servers.validation.prometheusLabelInvalid");
   }
   const port = Number(form.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return "Port invalide";
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return t("servers.validation.portInvalid");
   const user = form.username.trim();
-  if (!/^[a-z_][a-z0-9_.-]{0,31}$/.test(user)) return "Utilisateur invalide";
+  if (!/^[a-z_][a-z0-9_.-]{0,31}$/.test(user)) return t("servers.validation.userInvalid");
   if (user === ROOT_USER) {
-    if (!form.allowRoot) return "Connexion root refusée : utilise un compte non-root, ou active « Autoriser root »";
-    if (form.authMethod !== "key") return "Root : authentification par clé uniquement";
+    if (!form.allowRoot) return t("servers.validation.rootRefused");
+    if (form.authMethod !== "key") return t("servers.validation.rootKeyOnly");
   }
   const keepalive = Number(form.keepaliveSec);
   if (!Number.isInteger(keepalive) || (keepalive !== 0 && (keepalive < 10 || keepalive > 600))) {
-    return "Keepalive : 0 (désactivé) ou entre 10 et 600 secondes";
+    return t("servers.validation.keepaliveInvalid");
   }
-  if (form.authMethod === "key" && !form.keyPath) return "Choisis une clé du dossier .ssh";
+  if (form.authMethod === "key" && !form.keyPath) return t("servers.validation.keyRequired");
   const fp = form.hostKeyFingerprint.trim();
-  if (fp && !/^(SHA256:)?[A-Za-z0-9+/]{43}=?$/.test(fp)) return "Empreinte invalide (format SHA256:…)";
+  if (fp && !/^(SHA256:)?[A-Za-z0-9+/]{43}=?$/.test(fp)) return t("servers.validation.fingerprintInvalid");
   return validateRoots(parseRoots(form.sftpRoots));
 }
 
@@ -280,7 +283,7 @@ export function needsRootConfirmation(
 }
 
 export function secretLabel(method: SshAuthMethod): string {
-  return method === "key" ? "Passphrase de la clé (si elle en a une)" : "Mot de passe SSH";
+  return method === "key" ? t("servers.secretKeyPassphrase") : t("servers.secretSshPassword");
 }
 
 /** Thrown values from Tauri commands are either a string or an SshErrorView. */

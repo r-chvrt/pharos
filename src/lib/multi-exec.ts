@@ -6,6 +6,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "./backend";
 import { areaErrorText, errorText } from "./errors";
+import { dateLocale, t } from "./locale";
 import type { SshServerConfig } from "./types";
 
 export type OutcomeStatus = "ok" | "error" | "timeout" | "unavailable" | "root_refused" | "auth_failed";
@@ -25,6 +26,10 @@ export const MAX_TARGETS = 50;
 export const CONCURRENCY = 3;
 export const TIMEOUT_OPTIONS = [10, 30, 60, 120, 300] as const;
 export const DEFAULT_TIMEOUT = 30;
+
+export function outcomeStatusLabel(status: OutcomeStatus): string {
+  return t(`multiExec.status.${status}`);
+}
 
 export const STATUS_LABELS: Record<OutcomeStatus, string> = {
   ok: "OK",
@@ -96,10 +101,10 @@ export function multiExecErrorMessage(err: unknown): string {
  * or null when it can. Mirrors the checks of the terminal's first connection.
  */
 export function connectBlocker(server: SshServerConfig): string | null {
-  if (!server.hostKeyFingerprint) return "empreinte à confirmer : connecte le terminal une fois";
+  if (!server.hostKeyFingerprint) return t("multiExec.blocker.fingerprint");
   // Root keeps the terminal's 5 s confirmation unless the server skips it.
-  if (server.username === "root" && !server.skipRootConfirm) return "root : ouvre d'abord le terminal";
-  if (server.authMethod === "password" && !server.hasSecret) return "mot de passe non enregistré";
+  if (server.username === "root" && !server.skipRootConfirm) return t("multiExec.blocker.rootTerminal");
+  if (server.authMethod === "password" && !server.hasSecret) return t("multiExec.blocker.noPassword");
   return null;
 }
 
@@ -122,7 +127,12 @@ export function summarize(outcomes: ServerOutcome[]): string {
 }
 
 export function formatDuration(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+  if (ms < 1000) return `${ms} ms`;
+  const formatted = new Intl.NumberFormat(dateLocale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(ms / 1000);
+  return `${formatted} s`;
 }
 
 export const multiExecApi = {

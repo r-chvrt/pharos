@@ -7,9 +7,9 @@ describe("SettingsPanel organization", () => {
 
   test("moves Transfers into General and groups root options under Security", () => {
     expect(panel).not.toContain('{ id: "transfers"');
-    const generalIdx = panel.indexOf('<h2>Général & seuils</h2>');
-    const securityIdx = panel.indexOf('<legend>Sécurité — accès root</legend>');
-    const transfersIdx = panel.indexOf('<h2>Transferts</h2>');
+    const generalIdx = panel.indexOf('<h2>{t("settings.general.title")}</h2>');
+    const securityIdx = panel.indexOf('<legend>{t("settings.general.securityLegend")}</legend>');
+    const transfersIdx = panel.indexOf('<h2>{t("settings.general.transfersTitle")}</h2>');
     expect(generalIdx).toBeGreaterThan(-1);
     expect(securityIdx).toBeGreaterThan(generalIdx);
     expect(transfersIdx).toBeGreaterThan(securityIdx);
@@ -18,7 +18,7 @@ describe("SettingsPanel organization", () => {
   });
 
   test("disables widget sub-options when the widget is off", () => {
-    expect(panel).toContain("<span>Activer le widget</span>");
+    expect(panel).toContain('<span>{t("settings.widget.enable")}</span>');
     expect(panel).toContain('<fieldset class="widget-options" disabled={!config.widget.enabled}>');
   });
 });

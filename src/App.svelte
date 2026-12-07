@@ -12,7 +12,7 @@
   } from "./lib/backend";
   import { statusLabel } from "./lib/format";
   import type { AppConfig, FleetSnapshot } from "./lib/types";
-  import { applyLanguage } from "./lib/locale";
+  import { applyLanguage, dateLocale, t } from "./lib/locale";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);
@@ -62,7 +62,7 @@
 
   const lastUpdatedText = $derived.by(() => {
     if (!snapshot?.fetchedAtUnix) return "—";
-    return new Date(snapshot.fetchedAtUnix * 1000).toLocaleTimeString("fr-FR", {
+    return new Date(snapshot.fetchedAtUnix * 1000).toLocaleTimeString(dateLocale(), {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
@@ -83,8 +83,8 @@
     </div>
 
     <div class="topbar-actions">
-      <button type="button" class="btn-primary full-button" title="Ouvrir le client Pharos" onclick={() => void openFullWindow()}>
-        Ouvrir Pharos
+      <button type="button" class="btn-primary full-button" title={t("flyout.openPharosTitle")} onclick={() => void openFullWindow()}>
+        {t("flyout.openPharos")}
       </button>
     </div>
   </header>
@@ -97,9 +97,9 @@
     {#if snapshot && config}
       {#if snapshot.sources.length === 0}
         <div class="empty-state">
-          <p>Aucune source Prometheus active.</p>
+          <p>{t("flyout.noActiveSource")}</p>
           <button type="button" class="btn-primary" onclick={() => void openFullWindow()}>
-            Ouvrir les paramètres de Pharos
+            {t("flyout.openSettings")}
           </button>
         </div>
       {:else}
@@ -120,12 +120,12 @@
         {/each}
       {/if}
     {:else}
-      <p class="hint">Chargement des métriques…</p>
+      <p class="hint">{t("flyout.loadingMetrics")}</p>
     {/if}
   </div>
 
   <footer class="statusbar">
     <span>{snapshot?.summary ?? "Pharos"}</span>
-    <span>Màj {lastUpdatedText}</span>
+    <span>{t("flyout.updatedAt", { time: lastUpdatedText })}</span>
   </footer>
 </main>

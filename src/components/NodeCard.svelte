@@ -1,6 +1,7 @@
 <script lang="ts">
   import Sparkline from "./Sparkline.svelte";
   import { formatBytes, formatPercent, formatRate, formatUptime, statusLabel } from "../lib/format";
+  import { t } from "../lib/locale";
   import type { NodeMetrics, Thresholds } from "../lib/types";
 
   interface Props {
@@ -45,14 +46,14 @@
     <div class="node-head-right">
       <span class={`badge badge-${node.status}`}>{statusLabel(node.status)}</span>
       {#if node.up && node.uptimeSeconds !== null}
-        <span class="sub-meta" title="Disponibilité">↑ {formatUptime(node.uptimeSeconds)}</span>
+        <span class="sub-meta" title={t("flyout.uptimeTitle")}>↑ {formatUptime(node.uptimeSeconds)}</span>
       {/if}
     </div>
   </header>
 
   {#if !node.up}
     <p class="offline-note">
-      Serveur injoignable (<code>{node.instance}</code>). Vérifie <code>node_exporter</code> ou le tunnel.
+      {t("flyout.offlineBefore")}<code>{node.instance}</code>{t("flyout.offlineMiddle")}<code>node_exporter</code>{t("flyout.offlineAfter")}
     </p>
   {:else}
     <div class="metric-grid">
@@ -69,7 +70,7 @@
         </div>
         <Sparkline
           points={node.cpuHistory}
-          label={`Historique CPU de ${node.displayName}`}
+          label={t("flyout.cpuHistory", { name: node.displayName })}
           color={cpuTone}
         />
       </div>
@@ -87,7 +88,7 @@
         </div>
         <Sparkline
           points={node.memoryHistory}
-          label={`Historique RAM de ${node.displayName}`}
+          label={t("flyout.ramHistory", { name: node.displayName })}
           color={memTone}
         />
         {#if node.memoryUsedBytes !== null && node.memoryTotalBytes !== null}
@@ -99,8 +100,8 @@
     </div>
 
     <div class="meta-strip">
-      <span title="Charge système 1m / 5m / 15m">Load {loadText}</span>
-      <span title="Débit réseau entrant / sortant">
+      <span title={t("flyout.loadTitle")}>{t("flyout.loadLabel", { value: loadText })}</span>
+      <span title={t("flyout.networkTitle")}>
         ↓ {formatRate(node.netRxBytesPerSec)} · ↑ {formatRate(node.netTxBytesPerSec)}
       </span>
     </div>

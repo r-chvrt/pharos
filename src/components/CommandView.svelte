@@ -26,6 +26,7 @@
   } from "../lib/multi-exec";
   import ServerTargetSelector from "./ServerTargetSelector.svelte";
   import MultiExecResults from "./MultiExecResults.svelte";
+  import { t, tn } from "../lib/locale";
 
   interface Props {
     /** Active server tab (pre-selected when eligible). */
@@ -273,12 +274,12 @@
   function reviewSend(event: SubmitEvent) {
     event.preventDefault();
     if (!activeAlias) {
-      sendError = "Choisis un alias dans la liste.";
+      sendError = t("aliases.chooseAlias");
       return;
     }
     const problemCode = aliasProblem({ label: activeAlias.label, command: activeAlias.command });
-    sendError = problemCode ? aliasErrorMessage(problemCode) : (targets.length === 0 ? "Choisis au moins un serveur." : null);
-    if (!sendError && targets.length > MAX_TARGETS) sendError = `${MAX_TARGETS} serveurs au plus par envoi.`;
+    sendError = problemCode ? aliasErrorMessage(problemCode) : (targets.length === 0 ? t("multiExec.chooseServer") : null);
+    if (!sendError && targets.length > MAX_TARGETS) sendError = t("multiExec.tooManyTargets", { max: MAX_TARGETS });
     reviewedKey = requestKey;
     confirmingSend = !sendError;
   }
@@ -287,7 +288,7 @@
     if (!activeAlias) return;
     if (requestKey !== reviewedKey) {
       confirmingSend = false;
-      sendError = "La demande a changé depuis la vérification : vérifie à nouveau.";
+      sendError = t("multiExec.requestChanged");
       return;
     }
     confirmingSend = false;
@@ -311,14 +312,14 @@
 
 <section class="command-view" aria-labelledby="command-view-title" bind:this={sectionEl}>
   <header class="toolbar">
-    <h1 id="command-view-title">Commandes</h1>
+    <h1 id="command-view-title">{t("aliases.title")}</h1>
     {#if aliases.length > 0}
       <input
         type="search"
         bind:value={query}
-        placeholder="Filtrer les alias…"
+        placeholder={t("aliases.filterPlaceholder")}
         spellcheck="false"
-        aria-label="Filtrer les alias"
+        aria-label={t("aliases.filterAria")}
       />
     {/if}
     <button
@@ -326,34 +327,34 @@
       class="btn-primary"
       bind:this={newAliasBtn}
       disabled={atLimit}
-      title={atLimit ? `${MAX_ALIASES} alias au plus` : "Ajouter un alias de commande"}
+      title={atLimit ? t("aliases.maxTitle", { max: MAX_ALIASES }) : t("aliases.newTitle")}
       onclick={(e) => openCreate(e.currentTarget)}
-    >+ Nouvel alias</button>
+    >{t("aliases.newButton")}</button>
   </header>
 
   <p class="meta">
-    Ces commandes sont enregistrées en clair dans la configuration : n'y mets jamais de mot de passe ni de jeton.
-    Un alias est une commande d'une seule ligne, envoyée via le moteur multi-serveurs ({CONCURRENCY} serveurs à la fois{allowRoot ? "" : ", hors comptes root"}).
-    {#if preview}<strong>Aperçu navigateur : résultats de démonstration.</strong>{/if}
+    {t("aliases.intro", {
+      concurrency: CONCURRENCY,
+      rootNote: allowRoot ? "" : t("aliases.introNoRoot"),
+    })}
+    {#if preview} <strong>{t("common.browserPreviewDemo")}</strong>{/if}
   </p>
 
   {#if aliases.length === 0}
     <div class="empty-state">
-      <h2>Aucun alias enregistré</h2>
-      <p class="meta">
-        Crée des commandes favorites (une seule ligne, sans secret) pour les envoyer rapidement à un ou plusieurs serveurs avec confirmation préalable.
-      </p>
+      <h2>{t("aliases.emptyTitle")}</h2>
+      <p class="meta">{t("aliases.emptyHint")}</p>
       <button type="button" class="btn-primary" onclick={(e) => openCreate(e.currentTarget)}>
-        Créer un premier alias
+        {t("aliases.createFirst")}
       </button>
     </div>
   {:else}
     <div class="layout">
       <div class="alias-list-panel">
         {#if visibleAliases.length === 0}
-          <p class="meta">Aucun alias ne correspond à « {query.trim()} ».</p>
+          <p class="meta">{t("aliases.noMatch", { query: query.trim() })}</p>
         {:else}
-          <ul class="alias-list" aria-label="Alias enregistrés">
+          <ul class="alias-list" aria-label={t("aliases.listAria")}>
             {#each visibleAliases as alias (alias.id)}
               {@const isSelected = activeAliasId === alias.id}
               <li class:selected={isSelected}>
@@ -375,15 +376,15 @@
                   <button
                     type="button"
                     class="btn-ghost"
-                    aria-label={`Modifier ${alias.label}`}
+                    aria-label={t("aliases.editAria", { label: alias.label })}
                     onclick={(e) => openEdit(alias, e.currentTarget)}
-                  >Modifier</button>
+                  >{t("common.edit")}</button>
                   <button
                     type="button"
                     class="btn-ghost danger"
-                    aria-label={`Supprimer ${alias.label}`}
+                    aria-label={t("aliases.deleteAria", { label: alias.label })}
                     onclick={(e) => openDelete(alias, e.currentTarget)}
-                  >Supprimer</button>
+                  >{t("common.delete")}</button>
                 </div>
               </li>
             {/each}
@@ -393,7 +394,7 @@
 
       <div class="runner-panel">
         {#if !activeAlias}
-          <p class="meta">Sélectionne un alias dans la liste pour choisir les serveurs et lancer l'envoi.</p>
+          <p class="meta">{t("aliases.selectHint")}</p>
         {:else}
           <div class="selected-preview">
             <h2>{activeAlias.label}</h2>
@@ -411,13 +412,13 @@
             />
 
             <div class="send-controls">
-              <label for="alias-timeout">Délai par serveur</label>
+              <label for="alias-timeout">{t("multiExec.timeoutLabel")}</label>
               <select id="alias-timeout" bind:value={timeoutSec} disabled={running}>
                 {#each TIMEOUT_OPTIONS as option (option)}
-                  <option value={option}>{option} s</option>
+                  <option value={option}>{t("common.seconds", { count: option })}</option>
                 {/each}
               </select>
-              <button type="submit" class="btn-primary" disabled={running}>Vérifier et envoyer…</button>
+              <button type="submit" class="btn-primary" disabled={running}>{t("multiExec.reviewAndSend")}</button>
             </div>
           </form>
 
@@ -434,7 +435,7 @@
               onkeydown={onConfirmKeydown}
             >
               <p id="alias-send-confirm">
-                Lancer <strong>{activeAlias.label}</strong> (<code>{activeAlias.command}</code>) sur {targets.length} serveur{targets.length > 1 ? "s" : ""} ?
+                {t("aliases.confirmBefore")}<strong>{activeAlias.label}</strong> (<code>{activeAlias.command}</code>){tn("multiExec.confirmOnCount", targets.length)}
               </p>
               <ul>
                 {#each targets as srv (srv.id)}
@@ -442,24 +443,22 @@
                 {/each}
               </ul>
               {#if targets.some((s) => s.username === "root")}
-                <p class="root-warning"><strong>Compte root</strong> sur {targets.filter((s) => s.username === "root").map((s) => s.label).join(", ")} : la commande y aura tous les droits.</p>
+                <p class="root-warning"><strong>{t("multiExec.rootWarningBefore")}</strong>{t("multiExec.rootWarningAfter", { servers: targets.filter((s) => s.username === "root").map((s) => s.label).join(", ") })}</p>
               {/if}
-              <p class="meta">
-                Si le délai expire, Pharos cesse d'attendre mais la commande peut continuer sur le serveur.
-              </p>
+              <p class="meta">{t("multiExec.timeoutNote")}</p>
               <div class="actions">
                 <button type="button" class="btn-primary" bind:this={confirmSendBtn} onclick={executeSend}>
-                  Confirmer l'envoi
+                  {t("multiExec.confirmSend")}
                 </button>
                 <button type="button" class="btn-secondary" onclick={() => (confirmingSend = false)}>
-                  Annuler
+                  {t("common.cancel")}
                 </button>
               </div>
             </div>
           {/if}
 
           {#if running}
-            <p class="meta" role="status" aria-live="polite">Envoi en cours…</p>
+            <p class="meta" role="status" aria-live="polite">{t("multiExec.sending")}</p>
           {/if}
 
           {#if results}
@@ -481,24 +480,24 @@
       if (!savingAlias) closeEditor();
     }}
   >
-    <h2 id="alias-dialog-title">{dialogMode === "edit" ? "Modifier l'alias" : "Nouvel alias"}</h2>
+    <h2 id="alias-dialog-title">{dialogMode === "edit" ? t("aliases.editDialogTitle") : t("aliases.newDialogTitle")}</h2>
     <p class="meta">
-      Stocké en clair dans <code>config.json</code> : n'y mets jamais de mot de passe ni de jeton. Commande d'une seule ligne, sans <code>sudo</code>.
+      {t("aliases.dialogHintBefore")}<code>config.json</code>{t("aliases.dialogHintMiddle")}<code>sudo</code>{t("aliases.dialogHintAfter")}
     </p>
     <form class="modal-form" onsubmit={submitAlias}>
-      <label for="alias-label-input">Libellé</label>
+      <label for="alias-label-input">{t("aliases.labelField")}</label>
       <input
         id="alias-label-input"
         bind:this={labelInput}
         bind:value={formLabel}
         maxlength={MAX_ALIAS_LABEL_LEN}
         autocomplete="off"
-        placeholder="Ex. Espace disque"
+        placeholder={t("aliases.labelPlaceholder")}
         aria-invalid={labelProblem ? "true" : undefined}
       />
       {#if labelProblem}<p class="error" role="alert">{labelProblem}</p>{/if}
 
-      <label for="alias-cmd-input">Commande (une ligne)</label>
+      <label for="alias-cmd-input">{t("aliases.commandField")}</label>
       <input
         id="alias-cmd-input"
         class="mono"
@@ -517,10 +516,10 @@
 
       <div class="actions">
         <button type="submit" class="btn-primary" disabled={savingAlias}>
-          {savingAlias ? "Enregistrement…" : "Enregistrer"}
+          {savingAlias ? t("common.saving") : t("common.save")}
         </button>
         <button type="button" class="btn-secondary" disabled={savingAlias} onclick={() => closeEditor()}>
-          Annuler
+          {t("common.cancel")}
         </button>
       </div>
     </form>
@@ -538,15 +537,15 @@
       if (!deleting) closeDelete();
     }}
   >
-    <h2 id="alias-delete-title">Supprimer l'alias « {deleteTarget.label} » ?</h2>
-    <p class="meta">Commande : <code>{deleteTarget.command}</code></p>
+    <h2 id="alias-delete-title">{t("aliases.deleteTitle", { label: deleteTarget.label })}</h2>
+    <p class="meta">{t("aliases.deleteCommandPrefix")} <code>{deleteTarget.command}</code></p>
     {#if deleteError}<p class="error" role="alert">{deleteError}</p>{/if}
     <div class="actions">
       <button type="button" class="btn-secondary" bind:this={cancelDeleteBtn} disabled={deleting} onclick={() => closeDelete()}>
-        Annuler
+        {t("common.cancel")}
       </button>
       <button type="button" class="btn-primary" disabled={deleting} onclick={confirmDelete}>
-        {deleting ? "Suppression…" : "Supprimer"}
+        {deleting ? t("common.deleting") : t("common.delete")}
       </button>
     </div>
   </dialog>

@@ -6,25 +6,27 @@
     type FontChoice,
     type SizeChoice,
   } from "../lib/typography";
+  import { t } from "../lib/locale";
+  import type { MessageKey } from "../lib/i18n";
 
-  const OPTIONS: { id: ThemeChoice; label: string; swatches: string[] }[] = [
-    { id: "system", label: "Système", swatches: ["light", "dark"] },
-    { id: "light", label: "Clair", swatches: ["light"] },
-    { id: "dark", label: "Sombre", swatches: ["dark"] },
-    { id: "midnight", label: "Midnight", swatches: ["midnight"] },
+  const OPTIONS: { id: ThemeChoice; labelKey: MessageKey; swatches: string[] }[] = [
+    { id: "system", labelKey: "settings.appearance.themeSystem", swatches: ["light", "dark"] },
+    { id: "light", labelKey: "settings.appearance.themeLight", swatches: ["light"] },
+    { id: "dark", labelKey: "settings.appearance.themeDark", swatches: ["dark"] },
+    { id: "midnight", labelKey: "settings.appearance.themeMidnight", swatches: ["midnight"] },
   ];
 
-  const FONTS: { id: FontChoice; label: string; note: string }[] = [
-    { id: "manrope", label: "Manrope", note: "Par défaut" },
-    { id: "inter", label: "Inter", note: "Neutre" },
-    { id: "system", label: "Système", note: "Police du système" },
+  const FONTS: { id: FontChoice; label?: string; labelKey?: MessageKey; noteKey: MessageKey }[] = [
+    { id: "manrope", label: "Manrope", noteKey: "settings.appearance.fontDefaultNote" },
+    { id: "inter", label: "Inter", noteKey: "settings.appearance.fontNeutralNote" },
+    { id: "system", labelKey: "settings.appearance.fontSystem", noteKey: "settings.appearance.fontSystemNote" },
   ];
 
-  const SIZES: { id: SizeChoice; label: string }[] = [
-    { id: "compact", label: "Petit" },
-    { id: "normal", label: "Normal" },
-    { id: "large", label: "Grand" },
-    { id: "xlarge", label: "Très grand" },
+  const SIZES: { id: SizeChoice; labelKey: MessageKey }[] = [
+    { id: "compact", labelKey: "settings.appearance.sizeCompact" },
+    { id: "normal", labelKey: "settings.appearance.sizeNormal" },
+    { id: "large", labelKey: "settings.appearance.sizeLarge" },
+    { id: "xlarge", labelKey: "settings.appearance.sizeXlarge" },
   ];
 
   const theme = appearance();
@@ -48,11 +50,11 @@
 
 <div class="section-block">
   <div class="section-head">
-    <h2>Apparence</h2>
+    <h2>{t("settings.appearance.title")}</h2>
   </div>
 
   <fieldset>
-    <legend class="sub-title">Thème</legend>
+    <legend class="sub-title">{t("settings.appearance.themeLegend")}</legend>
     <div class="options">
       {#each OPTIONS as option (option.id)}
         <label class="option" class:selected={choice === option.id}>
@@ -69,7 +71,7 @@
               checked={choice === option.id}
               onchange={() => theme.set(option.id)}
             />
-            {option.label}
+            {t(option.labelKey)}
           </span>
         </label>
       {/each}
@@ -77,7 +79,7 @@
   </fieldset>
 
   <fieldset>
-    <legend class="sub-title">Police</legend>
+    <legend class="sub-title">{t("settings.appearance.fontLegend")}</legend>
     <div class="fonts">
       {#each FONTS as option (option.id)}
         <label class="font-option" class:selected={font === option.id}>
@@ -98,8 +100,8 @@
               checked={font === option.id}
               onchange={() => text.setFont(option.id)}
             />
-            <strong>{option.label}</strong>
-            <small>{option.note}</small>
+            <strong>{option.labelKey ? t(option.labelKey) : option.label}</strong>
+            <small>{t(option.noteKey)}</small>
           </span>
         </label>
       {/each}
@@ -107,8 +109,8 @@
   </fieldset>
 
   <fieldset>
-    <legend class="sub-title">Taille du texte</legend>
-    <div class="sizes" role="radiogroup" aria-label="Taille du texte">
+    <legend class="sub-title">{t("settings.appearance.sizeLegend")}</legend>
+    <div class="sizes" role="radiogroup" aria-label={t("settings.appearance.sizeLegend")}>
       {#each SIZES as option (option.id)}
         <button
           type="button"
@@ -128,27 +130,24 @@
                   : "19px"}
             aria-hidden="true">Aa</span
           >
-          {option.label}
+          {t(option.labelKey)}
         </button>
       {/each}
     </div>
   </fieldset>
 
   <div class="preview">
-    <span class="sub-title">Aperçu</span>
+    <span class="sub-title">{t("settings.appearance.preview")}</span>
     <div class="preview-row">
-      <span class="badge badge-ok">OK</span>
-      <span class="badge badge-warning">Alerte</span>
-      <span class="badge badge-critical">Critique</span>
-      <span class="hint">Texte secondaire</span>
+      <span class="badge badge-ok">{t("common.status.ok")}</span>
+      <span class="badge badge-warning">{t("settings.appearance.previewWarning")}</span>
+      <span class="badge badge-critical">{t("settings.appearance.previewCritical")}</span>
+      <span class="hint">{t("settings.appearance.previewSecondary")}</span>
     </div>
     <code>ssh admin@arcturus — 0O 1lI {"{}"} =&gt;</code>
   </div>
 
-  <p class="hint">
-    Thème, police et taille du texte : réglages partagés par le client complet, le compagnon et le widget. Les couleurs
-    et la police du terminal se règlent séparément.
-  </p>
+  <p class="hint">{t("settings.appearance.hint")}</p>
 </div>
 
 <style>

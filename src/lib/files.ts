@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { errorText, toCodedError } from "./errors";
+import { dateLocale, t } from "./locale";
 
 export const SFTP_EVENT = "pharos://sftp";
 
@@ -69,9 +70,10 @@ export function isPreviewablePath(path: string): boolean {
 
 export function filterPreviewLines(text: string, query: string): string[] {
   const lines = text.replace(/\n$/, "").split("\n");
-  const needle = query.trim().toLocaleLowerCase("fr");
+  const loc = dateLocale();
+  const needle = query.trim().toLocaleLowerCase(loc);
   if (!needle) return lines;
-  return lines.filter((line) => line.toLocaleLowerCase("fr").includes(needle));
+  return lines.filter((line) => line.toLocaleLowerCase(loc).includes(needle));
 }
 
 export interface FsErrorView {
@@ -104,7 +106,7 @@ export function sortEntries(entries: RemoteEntry[], key: SortKey, ascending: boo
     let cmp = 0;
     if (key === "size") cmp = (a.size ?? -1) - (b.size ?? -1);
     else if (key === "modified") cmp = (a.modified ?? -1) - (b.modified ?? -1);
-    if (cmp === 0) cmp = a.name.localeCompare(b.name, "fr", { numeric: true, sensitivity: "base" });
+    if (cmp === 0) cmp = a.name.localeCompare(b.name, dateLocale(), { numeric: true, sensitivity: "base" });
     return cmp * factor;
   });
 }
@@ -146,7 +148,7 @@ export function typeLetter(e: RemoteEntry): string {
 
 export function formatDate(unix: number | null): string {
   if (unix === null) return "—";
-  return new Date(unix * 1000).toLocaleString("fr-FR", {
+  return new Date(unix * 1000).toLocaleString(dateLocale(), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -204,16 +206,18 @@ export function pruneStarted(
 export function downloadLabel(d: DownloadEvent): string {
   switch (d.state) {
     case "queued":
-      return "En attente";
+      return t("files.transferQueued");
     case "running": {
       const pct = progressPercent(d);
-      const verb = d.direction === "up" ? "Envoi" : "Téléchargement";
-      return pct === null ? `${verb}…` : `${verb} ${pct} %`;
+      const verb = d.direction === "up" ? t("files.uploadDirection") : t("files.downloadDirection");
+      return pct === null
+        ? t("files.transferRunning", { verb })
+        : t("files.transferRunningPercent", { verb, percent: pct });
     }
     case "done":
-      return "Terminé";
+      return t("files.transferDone");
     case "cancelled":
-      return "Annulé";
+      return t("files.transferCancelled");
     case "error":
       return d.error ? errorText(d.error) : errorText("transfer_failed");
   }

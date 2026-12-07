@@ -15,7 +15,7 @@
     type WidgetNodeEntry,
   } from "../lib/widget";
   import type { AppConfig, FleetSnapshot, HealthStatus, Thresholds } from "../lib/types";
-  import { applyLanguage } from "../lib/locale";
+  import { applyLanguage, t } from "../lib/locale";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);
@@ -73,7 +73,7 @@
   } {
     const primary = pickPrimaryDisk(entry.node.disks);
     if (!primary) {
-      return { text: "DSK —", tone: "", title: "Aucun disque remonté" };
+      return { text: "DSK —", tone: "", title: t("widget.noDiskReported") };
     }
     const title = entry.node.disks
       .map((d) => `${d.mount}: ${Math.round(d.percent)}%`)
@@ -144,7 +144,8 @@
         type="button"
         class="widget-icon-btn"
         aria-pressed={isLocked}
-        title={isLocked ? "Déverrouiller la position" : "Verrouiller la position"}
+        title={isLocked ? t("widget.unlockPosition") : t("widget.lockPosition")}
+        aria-label={isLocked ? t("widget.unlockPosition") : t("widget.lockPosition")}
         onclick={toggleLock}
       >
         {isLocked ? "🔒" : "🔓"}
@@ -152,7 +153,8 @@
       <button
         type="button"
         class="widget-icon-btn"
-        title="Ouvrir Pharos"
+        title={t("widget.openPharos")}
+        aria-label={t("widget.openPharos")}
         onclick={() => openFullWindow()}
       >
         ↗
@@ -160,7 +162,8 @@
       <button
         type="button"
         class="widget-icon-btn"
-        title="Ouvrir les paramètres de Pharos"
+        title={t("widget.openSettings")}
+        aria-label={t("widget.openSettings")}
         onclick={() => openFullWindow()}
       >
         ⚙
@@ -169,11 +172,11 @@
   </header>
 
   {#if !config}
-    <p class="widget-empty">Chargement…</p>
+    <p class="widget-empty">{t("common.loading")}</p>
   {:else if nodes.length === 0}
     <div class="widget-empty">
-      <span>Aucun serveur sélectionné</span>
-      <button type="button" class="btn-ghost" onclick={() => openFullWindow()}>Configurer</button>
+      <span>{t("widget.noServerSelected")}</span>
+      <button type="button" class="btn-ghost" onclick={() => openFullWindow()}>{t("widget.configure")}</button>
     </div>
   {:else}
     <ul class="widget-list" data-tauri-drag-region={!isLocked ? "" : undefined}>

@@ -6,7 +6,7 @@
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
   import { INITIAL_TAB, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
-  import { applyLanguage } from "../lib/locale";
+  import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
   import SshServerForm from "./SshServerForm.svelte";
   import TerminalView from "./TerminalView.svelte";
@@ -325,11 +325,11 @@
     <span class="titlebar-brand">
       <span class="titlebar-logo" aria-hidden="true">◆</span>
       <span>Pharos</span>
-      <span class="titlebar-sub">Console serveurs</span>
+      <span class="titlebar-sub">{t("full.subtitle")}</span>
     </span>
     {#if showSession && activeServer}
       {@const target = `${activeServer.username}@${activeServer.host}:${activeServer.port}`}
-      {@const label = connection.status === "connected" ? `Connecté à ${activeServer.label}` : activeServer.label}
+      {@const label = connection.status === "connected" ? t("full.connectedTo", { label: activeServer.label }) : activeServer.label}
       <div class="session-identity" role="status" title={`${label} — ${target}${connection.status === "connected" ? "" : ` — ${statusLabel(connection)}`}`}>
         <span class={`dot-ssh dot-${connection.status}`} aria-hidden="true"></span>
         <strong class="session-name">{label}</strong>
@@ -340,13 +340,13 @@
       </div>
     {/if}
     <div class="titlebar-controls">
-      <button type="button" aria-label="Réduire" title="Réduire" onclick={minimizeWindow}>
+      <button type="button" aria-label={t("full.minimize")} title={t("full.minimize")} onclick={minimizeWindow}>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" /></svg>
       </button>
       <button
         type="button"
-        aria-label={maximized ? "Restaurer" : "Agrandir"}
-        title={maximized ? "Restaurer" : "Agrandir"}
+        aria-label={maximized ? t("full.restore") : t("full.maximize")}
+        title={maximized ? t("full.restore") : t("full.maximize")}
         onclick={toggleMaximize}
       >
         {#if maximized}
@@ -358,34 +358,34 @@
           <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3h6v6H3z" /></svg>
         {/if}
       </button>
-      <button type="button" class="close" aria-label="Fermer" title="Fermer" onclick={closeWindow}>
+      <button type="button" class="close" aria-label={t("full.close")} title={t("full.close")} onclick={closeWindow}>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
       </button>
     </div>
   </header>
 
   <div class="full-shell">
-  <aside class="sidebar" class:collapsed aria-label="Navigation">
+  <aside class="sidebar" class:collapsed aria-label={t("full.navigation")}>
     <header class="sidebar-head">
-      {#if !collapsed}<strong>Serveurs</strong>{/if}
+      {#if !collapsed}<strong>{t("full.servers")}</strong>{/if}
       <button
         type="button"
         class="btn-ghost icon-button"
         aria-expanded={!collapsed}
-        aria-label={collapsed ? "Déplier la barre latérale" : "Réduire la barre latérale"}
-        title={collapsed ? "Déplier" : "Réduire"}
+        aria-label={collapsed ? t("full.expandSidebar") : t("full.collapseSidebar")}
+        title={collapsed ? t("full.expand") : t("full.collapse")}
         onclick={toggleSidebar}
       >
         {collapsed ? "»" : "«"}
       </button>
     </header>
     {#if !isTauriRuntime() && !collapsed}
-      <p class="muted">Terminal disponible uniquement dans l'application Pharos.</p>
+      <p class="muted">{t("full.browserOnlyNote")}</p>
     {/if}
     <ul class="server-list">
       {#each servers as server (server.id)}
         {@const current = showSession && activeServerId === server.id}
-        {@const action = openServerIds.includes(server.id) ? "Afficher" : "Connecter"}
+        {@const action = openServerIds.includes(server.id) ? t("full.showServer") : t("full.connectServer")}
         {@const status = statusLabel(terminalStates[server.id] ?? INITIAL_TAB)}
         <li class:active={current} class:root={server.username === "root"}>
           {#if collapsed}
@@ -420,33 +420,33 @@
                 aria-current={current ? "page" : undefined}
                 onclick={() => openSession(server)}
               >{action}</button>
-              <button type="button" class="btn-ghost" onclick={() => editServer(server)} title="Réglages SSH" aria-label={`Réglages SSH de ${server.label}`}>⚙</button>
+              <button type="button" class="btn-ghost" onclick={() => editServer(server)} title={t("full.sshSettingsTitle")} aria-label={t("full.sshSettingsAria", { label: server.label })}>⚙</button>
             </div>
           {/if}
         </li>
       {:else}
-        {#if !collapsed}<li class="muted">Aucun serveur SSH configuré.</li>{/if}
+        {#if !collapsed}<li class="muted">{t("full.noSshServer")}</li>{/if}
       {/each}
     </ul>
     <button
       type="button"
       class="btn-ghost add-server"
-      aria-label="Ajouter un serveur SSH"
-      title="Ajouter un serveur SSH"
+      aria-label={t("full.addServerAria")}
+      title={t("full.addServerAria")}
       onclick={() => editServer(null)}
     >
-      {collapsed ? "+" : "+ Ajouter un serveur"}
+      {collapsed ? "+" : t("full.addServer")}
     </button>
 
     <button
       type="button"
       class="btn-ghost add-server"
       aria-current={showMultiExec ? "page" : undefined}
-      aria-label="Commande groupée sur plusieurs serveurs"
-      title="Commande groupée sur plusieurs serveurs"
+      aria-label={t("full.multiExecAria")}
+      title={t("full.multiExecAria")}
       onclick={openMultiExec}
     >
-      {collapsed ? "⇶" : "⇶ Commande groupée"}
+      {collapsed ? "⇶" : t("full.multiExec")}
     </button>
 
     <footer class="sidebar-footer">
@@ -454,12 +454,12 @@
         type="button"
         class="btn-ghost settings-link"
         aria-current={showSettings ? "page" : undefined}
-        aria-label="Paramètres"
-        title="Paramètres"
+        aria-label={t("full.settings")}
+        title={t("full.settings")}
         onclick={openSettings}
       >
         <span aria-hidden="true">⚙</span>
-        {#if !collapsed}<span>Paramètres</span>{/if}
+        {#if !collapsed}<span>{t("full.settings")}</span>{/if}
       </button>
     </footer>
   </aside>
@@ -470,10 +470,10 @@
         <div class="settings-page">
           <header class="settings-heading">
             <div>
-              <h1>Paramètres</h1>
-              <p class="muted">Configuration de Pharos, de son apparence et de ses métriques.</p>
+              <h1>{t("full.settings")}</h1>
+              <p class="muted">{t("full.settingsSubtitle")}</p>
             </div>
-            <button type="button" class="btn-secondary" onclick={() => (showSettings = false)}>Retour au client</button>
+            <button type="button" class="btn-secondary" onclick={() => (showSettings = false)}>{t("common.backToClient")}</button>
           </header>
           <SettingsPanel
             {config}
@@ -484,7 +484,7 @@
           />
         </div>
       {:else}
-        <p class="muted">Chargement des paramètres…</p>
+        <p class="muted">{t("full.loadingSettings")}</p>
       {/if}
     {/if}
     {#if showMultiExec}
@@ -494,23 +494,23 @@
     {#if showSession}
       {@const live = connection.status === "connected" || connection.status === "connecting"}
       <div class="session-tools">
-        <div class="tool-tabs" role="tablist" aria-label="Outils du serveur">
-          {@render toolTab("terminal", "Terminal")}
-          {@render toolTab("files", "Fichiers")}
-          {@render toolTab("commands", "Commande")}
+        <div class="tool-tabs" role="tablist" aria-label={t("full.serverTools")}>
+          {@render toolTab("terminal", t("full.tabTerminal"))}
+          {@render toolTab("files", t("full.tabFiles"))}
+          {@render toolTab("commands", t("full.tabCommands"))}
           {#if dockerAllowed(servers.find((s) => s.id === activeServerId))}
-            {@render toolTab("docker", "Docker")}
+            {@render toolTab("docker", t("full.tabDocker"))}
           {/if}
         </div>
-        <div class="terminal-actions" role="group" aria-label="Actions du terminal">
-          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(-1)} aria-label="Réduire la police du terminal" title="Réduire la police">A−</button>
-          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(1)} aria-label="Agrandir la police du terminal" title="Agrandir la police">A+</button>
-          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.clear()} aria-label="Effacer l’écran du terminal" title="Effacer l’écran du terminal">Effacer</button>
+        <div class="terminal-actions" role="group" aria-label={t("full.terminalActions")}>
+          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(-1)} aria-label={t("full.decreaseFont")} title={t("full.decreaseFontTitle")}>A−</button>
+          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(1)} aria-label={t("full.increaseFont")} title={t("full.increaseFontTitle")}>A+</button>
+          <button type="button" class="btn-ghost" onclick={() => activeTerminal?.clear()} aria-label={t("full.clearTerminalTitle")} title={t("full.clearTerminalTitle")}>{t("full.clearTerminal")}</button>
           <button
             type="button"
             class={live ? "btn-ghost" : "btn-primary"}
             onclick={() => live ? activeTerminal?.disconnect() : activeTerminal?.connect()}
-          >{live ? "Déconnecter" : "Reconnecter"}</button>
+          >{live ? t("full.disconnect") : t("full.reconnect")}</button>
         </div>
       </div>
     {/if}
@@ -565,8 +565,8 @@
 
     {#if !activeServer && editing === null}
       <div class="empty">
-        <p>Choisis un serveur à gauche puis « Connecter ».</p>
-        <p class="muted">Le compagnon de la barre des tâches continue de fonctionner normalement.</p>
+        <p>{t("full.emptyTitle")}</p>
+        <p class="muted">{t("full.emptyHint")}</p>
       </div>
     {/if}
     </div>
@@ -600,20 +600,18 @@
 {#if hostKeyPrompt && promptServer}
   <div class="modal-backdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hostkey-title">
-      <h2 id="hostkey-title">Première connexion à {promptServer.label}</h2>
-      <p>Le serveur {promptServer.host}:{promptServer.port} présente l'empreinte :</p>
+      <h2 id="hostkey-title">{t("full.hostKeyTitle", { label: promptServer.label })}</h2>
+      <p>{t("full.hostKeyPresented", { host: promptServer.host, port: promptServer.port })}</p>
       <p><code class="fingerprint">{hostKeyPrompt.fingerprint}</code></p>
-      <p class="muted">
-        Compare-la avec celle fournie par l'administrateur. Une fois épinglée, toute empreinte différente sera refusée.
-      </p>
+      <p class="muted">{t("full.hostKeyHint")}</p>
       {#if promptError}
         <p class="error" role="alert">{promptError}</p>
       {/if}
       <div class="modal-actions">
         <button type="button" class="btn-secondary" onclick={() => (hostKeyPrompt = null)}>
-          Annuler (ne pas se connecter)
+          {t("full.hostKeyCancel")}
         </button>
-        <button type="button" class="btn-primary" onclick={trustAndReconnect}>Elle correspond : épingler et connecter</button>
+        <button type="button" class="btn-primary" onclick={trustAndReconnect}>{t("full.hostKeyTrust")}</button>
       </div>
     </div>
   </div>
@@ -622,12 +620,12 @@
 {#if closePrompt}
   <div class="modal-backdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="close-title">
-      <h2 id="close-title">Fermer Pharos</h2>
-      <p>Tu peux garder le compagnon actif ou quitter complètement l’application.</p>
+      <h2 id="close-title">{t("full.closeTitle")}</h2>
+      <p>{t("full.closeBody")}</p>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick={() => (closePrompt = false)}>Continuer</button>
-        <button type="button" class="btn-secondary" onclick={reduceToCompanion}>Réduire en mode compagnon</button>
-        <button type="button" class="btn-primary" onclick={quitApplication}>Quitter Pharos</button>
+        <button type="button" class="btn-secondary" onclick={() => (closePrompt = false)}>{t("full.closeContinue")}</button>
+        <button type="button" class="btn-secondary" onclick={reduceToCompanion}>{t("full.closeToCompanion")}</button>
+        <button type="button" class="btn-primary" onclick={quitApplication}>{t("full.closeQuit")}</button>
       </div>
     </div>
   </div>

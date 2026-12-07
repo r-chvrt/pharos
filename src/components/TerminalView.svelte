@@ -19,6 +19,7 @@
   } from "../lib/ssh";
   import type { SshServerConfig } from "../lib/types";
   import { TERMINAL_SCHEMES, TERMINAL_SETTINGS_EVENT, readTerminalSettings, saveTerminalSettings, terminalFontStack, terminalTheme, type TerminalSettings } from "../lib/terminal-settings";
+  import { t } from "../lib/locale";
 
   interface Props {
     server: SshServerConfig;
@@ -93,7 +94,7 @@
     if (event.type === "state" && event.state === "closed") {
       sessionId = null;
       onsession?.(server.id, null);
-      term?.write("\r\n\x1b[2m— session fermée —\x1b[0m\r\n");
+      term?.write(`\r\n\x1b[2m${t("terminal.sessionClosed")}\x1b[0m\r\n`);
     }
   }
 
@@ -263,15 +264,12 @@
   });
 </script>
 
-<section class="terminal-pane" class:hidden={!active} aria-label={`Terminal ${server.label}`}>
+<section class="terminal-pane" class:hidden={!active} aria-label={t("terminal.paneAria", { label: server.label })}>
   {#if tab.error}
     <div class="term-alert" role="alert">
       <strong>{errorText(tab.error)}</strong>
       {#if tab.error.code === "host_key_mismatch"}
-        <p>
-          Quelqu'un peut se faire passer pour ce serveur. Vérifie l'empreinte avec l'administrateur avant de
-          modifier celle qui est épinglée dans les réglages.
-        </p>
+        <p>{t("terminal.hostKeyMismatchHint")}</p>
       {/if}
     </div>
   {/if}

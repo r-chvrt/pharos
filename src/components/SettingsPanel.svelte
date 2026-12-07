@@ -20,7 +20,8 @@
   import AppearanceSettings from "./AppearanceSettings.svelte";
   import SettingsImportExport from "./SettingsImportExport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
-  import { t } from "../lib/locale";
+  import { t, tn } from "../lib/locale";
+  import type { MessageKey } from "../lib/i18n";
   import type {
     AppConfig,
     AuthType,
@@ -48,14 +49,14 @@
 
   let { config, snapshot, onConfigSaved, onDockerRootConfirmed, onEditServer }: Props = $props();
 
-  const CATEGORIES = [
-    { id: "servers", label: "Serveurs SSH" },
-    { id: "sources", label: "Sources Prometheus" },
-    { id: "widget", label: "Widget" },
-    { id: "appearance", label: "Apparence" },
-    { id: "terminal", label: "Terminal" },
-    { id: "general", label: "Général" },
-  ] as const;
+  const CATEGORIES: readonly { id: "servers" | "sources" | "widget" | "appearance" | "terminal" | "general"; labelKey: MessageKey }[] = [
+    { id: "servers", labelKey: "settings.tabs.servers" },
+    { id: "sources", labelKey: "settings.tabs.sources" },
+    { id: "widget", labelKey: "settings.tabs.widget" },
+    { id: "appearance", labelKey: "settings.tabs.appearance" },
+    { id: "terminal", labelKey: "settings.tabs.terminal" },
+    { id: "general", labelKey: "settings.tabs.general" },
+  ];
   type Category = (typeof CATEGORIES)[number]["id"];
 
   // Without a metrics source, Pharos shows nothing: open on the sources first.
@@ -176,7 +177,7 @@
     try {
       const nextCfg = await resetWidgetPosition();
       onConfigSaved(nextCfg);
-      widgetNotice = "Position du widget réinitialisée.";
+      widgetNotice = t("settings.widget.positionReset");
     } catch (err) {
       widgetNotice = errorText(err);
     }
@@ -367,7 +368,7 @@
         onDockerRootConfirmed?.(nextCfg.dockerAllowRoot);
         dockerAllowRootTouched = false;
       }
-      generalNotice = "Paramètres enregistrés.";
+      generalNotice = t("settings.general.saved");
     } catch (err) {
       generalNotice = errorText(err);
     } finally {
@@ -376,8 +377,8 @@
   }
 </script>
 
-<section class="settings-view" aria-label="Paramètres Pharos">
-  <div class="category-tabs" role="tablist" aria-label="Catégories de paramètres">
+<section class="settings-view" aria-label={t("settings.viewAria")}>
+  <div class="category-tabs" role="tablist" aria-label={t("settings.categoriesAria")}>
     {#each CATEGORIES as item, index (item.id)}
       <button
         type="button"
@@ -390,7 +391,7 @@
         onclick={() => selectCategory(item.id)}
         onkeydown={(e) => onCategoryKey(e, index)}
       >
-        {item.label}
+        {t(item.labelKey)}
       </button>
     {/each}
   </div>
@@ -399,11 +400,11 @@
   {#if category === "servers"}
   <div class="section-block">
     <div class="section-head">
-      <h2>Serveurs SSH</h2>
-      <button type="button" class="btn-ghost" onclick={() => onEditServer(null)}>+ Ajouter</button>
+      <h2>{t("settings.servers.title")}</h2>
+      <button type="button" class="btn-ghost" onclick={() => onEditServer(null)}>{t("settings.servers.addButton")}</button>
     </div>
     {#if config.sshServers.length === 0}
-      <p class="hint">Aucun serveur SSH configuré.</p>
+      <p class="hint">{t("settings.servers.empty")}</p>
     {:else}
       <ul class="source-list">
         {#each config.sshServers as server (server.id)}
@@ -416,23 +417,23 @@
               </span>
             </span>
             <div class="source-actions">
-              <button type="button" class="btn-ghost" onclick={() => onEditServer(server)}>Modifier</button>
+              <button type="button" class="btn-ghost" onclick={() => onEditServer(server)}>{t("common.edit")}</button>
             </div>
           </li>
         {/each}
       </ul>
     {/if}
-    <p class="hint">L'icône, l'empreinte et le label Prometheus se règlent dans la fiche de chaque serveur.</p>
+    <p class="hint">{t("settings.servers.hint")}</p>
   </div>
   {:else if category === "sources"}
   <div class="section-block">
     <div class="section-head">
-      <h2>Sources Prometheus</h2>
-      <button type="button" class="btn-ghost" onclick={startNewSource}>+ Nouvelle</button>
+      <h2>{t("settings.sources.title")}</h2>
+      <button type="button" class="btn-ghost" onclick={startNewSource}>{t("settings.sources.newButton")}</button>
     </div>
 
     {#if config.sources.length === 0}
-      <p class="hint">Aucune source configurée. Ajoute ton serveur Prometheus LAN ci-dessous.</p>
+      <p class="hint">{t("settings.sources.empty")}</p>
     {:else}
       <ul class="source-list">
         {#each config.sources as src (src.id)}
@@ -450,15 +451,15 @@
             </label>
             <div class="source-actions">
               <button type="button" class="btn-ghost" onclick={() => startEditSource(src)}>
-                Éditer
+                {t("settings.sources.editShort")}
               </button>
               <button
                 type="button"
                 class="btn-ghost danger"
                 onclick={() => handleDeleteSource(src.id)}
-                aria-label={`Supprimer ${src.name}`}
+                aria-label={t("settings.sources.deleteAria", { name: src.name })}
               >
-                Suppr.
+                {t("settings.sources.deleteShort")}
               </button>
             </div>
           </li>
@@ -467,15 +468,15 @@
     {/if}
 
     <form class="source-form" onsubmit={handleSaveSource}>
-      <h3>{editingId ? "Modifier la source" : "Ajouter une source"}</h3>
+      <h3>{editingId ? t("settings.sources.editFormTitle") : t("settings.sources.addFormTitle")}</h3>
 
       <div class="field-row">
         <label>
-          <span>Nom</span>
+          <span>{t("settings.sources.nameLabel")}</span>
           <input type="text" bind:value={formName} placeholder="Prometheus LAN" required />
         </label>
         <label>
-          <span>URL Prometheus</span>
+          <span>{t("settings.sources.urlLabel")}</span>
           <input
             type="url"
             bind:value={formUrl}
@@ -487,17 +488,17 @@
 
       <div class="field-row">
         <label>
-          <span>Authentification</span>
+          <span>{t("settings.sources.authLabel")}</span>
           <select bind:value={formAuthType}>
-            <option value="none">Aucune (LAN)</option>
-            <option value="bearer">Jeton Bearer</option>
-            <option value="basic">HTTP Basic</option>
+            <option value="none">{t("settings.sources.authNone")}</option>
+            <option value="bearer">{t("settings.sources.authBearer")}</option>
+            <option value="basic">{t("settings.sources.authBasic")}</option>
           </select>
         </label>
 
         {#if formAuthType === "basic"}
           <label>
-            <span>Utilisateur</span>
+            <span>{t("settings.sources.usernameLabel")}</span>
             <input type="text" bind:value={formUsername} autocomplete="off" required />
           </label>
         {/if}
@@ -506,15 +507,15 @@
       {#if formAuthType !== "none"}
         <div class="field-row">
           <label class="full">
-            <span>{formAuthType === "bearer" ? "Jeton Bearer" : "Mot de passe"}</span>
+            <span>{formAuthType === "bearer" ? t("settings.sources.authBearer") : t("settings.sources.passwordLabel")}</span>
             <input
               type="password"
               bind:value={formSecret}
               placeholder={canKeepStoredSecret
-                ? "Enregistré dans le coffre du système (laisser vide pour conserver)"
+                ? t("settings.sources.secretKeepPlaceholder")
                 : formHasSecret
-                  ? "Nouveau secret requis (URL ou type modifié)"
-                  : "Saisir le secret"}
+                  ? t("settings.sources.secretChangedPlaceholder")
+                  : t("settings.sources.secretEnterPlaceholder")}
               autocomplete="new-password"
             />
           </label>
@@ -522,17 +523,17 @@
         {#if canKeepStoredSecret}
           <label class="checkbox-inline">
             <input type="checkbox" bind:checked={formClearSecret} />
-            <span>Effacer le secret enregistré</span>
+            <span>{t("settings.sources.clearSecret")}</span>
           </label>
         {/if}
       {/if}
 
       <div class="form-actions">
         <button type="button" class="btn-secondary" onclick={handleTest} disabled={testing}>
-          {testing ? "Test en cours…" : "Tester & découvrir"}
+          {testing ? t("settings.sources.testing") : t("settings.sources.testAndDiscover")}
         </button>
         <button type="submit" class="btn-primary" disabled={savingSource}>
-          {savingSource ? "Enregistrement…" : "Enregistrer la source"}
+          {savingSource ? t("common.saving") : t("settings.sources.saveSource")}
         </button>
       </div>
 
@@ -543,18 +544,18 @@
       {#if testResult}
         {#if testResult.ok}
           <p class="banner banner-ok">
-            Connecté ({testResult.latencyMs} ms) — {testResult.nodes.length} serveur(s) trouvé(s).
+            {tn("settings.sources.connectedNodes", testResult.nodes.length, { latency: testResult.latencyMs })}
           </p>
         {:else}
           <p class="banner banner-error" role="alert">
-            Échec : {testResult.error ? errorText(testResult.error) : "source injoignable"}
+            {t("settings.sources.testFailed", { error: testResult.error ? errorText(testResult.error) : t("settings.sources.unreachableFallback") })}
           </p>
         {/if}
       {/if}
 
       {#if formNodes.length > 0}
         <div class="nodes-editor">
-          <span class="sub-title">Serveurs à afficher</span>
+          <span class="sub-title">{t("settings.sources.nodesTitle")}</span>
           {#each formNodes as node, idx (node.instance)}
             <div class="node-edit-row">
               <label class="checkbox-inline">
@@ -569,7 +570,7 @@
               </label>
               <input
                 type="text"
-                placeholder="Alias (optionnel)"
+                placeholder={t("settings.sources.aliasPlaceholder")}
                 value={node.alias ?? ""}
                 oninput={(e) => {
                   const val = (e.currentTarget as HTMLInputElement).value;
@@ -578,7 +579,7 @@
               />
               <label
                 class="checkbox-inline hide-network-toggle"
-                title="Masquer les débits réseau de ce nœud (utile si l'exporteur remonte les interfaces des conteneurs)"
+                title={t("settings.sources.hideNetworkTitle")}
               >
                 <input
                   type="checkbox"
@@ -587,7 +588,7 @@
                     formNodes[idx].hideNetwork = (e.currentTarget as HTMLInputElement).checked;
                   }}
                 />
-                <span>Ignorer le réseau</span>
+                <span>{t("settings.sources.hideNetwork")}</span>
               </label>
             </div>
           {/each}
@@ -598,9 +599,9 @@
   {:else if category === "widget"}
   <div class="section-block">
     <div class="section-head">
-      <h2>Widget bureau</h2>
+      <h2>{t("settings.widget.title")}</h2>
       <span class={config.widget.enabled ? "badge badge-ok" : "badge"}>
-        {config.widget.enabled ? "Actif" : "Désactivé"}
+        {config.widget.enabled ? t("settings.widget.active") : t("settings.widget.disabled")}
       </span>
     </div>
 
@@ -611,20 +612,20 @@
         onchange={(e) =>
           updateWidget({ enabled: (e.currentTarget as HTMLInputElement).checked })}
       />
-      <span>Activer le widget</span>
+      <span>{t("settings.widget.enable")}</span>
     </label>
 
     <fieldset class="widget-options" disabled={!config.widget.enabled}>
     <div class="widget-mode-group">
-      <span class="sub-title">Affichage du widget</span>
-      <div class="segmented" role="group" aria-label="Mode du widget">
+      <span class="sub-title">{t("settings.widget.displayTitle")}</span>
+      <div class="segmented" role="group" aria-label={t("settings.widget.modeAria")}>
         <button
           type="button"
           class:active={config.widget.mode === "light"}
           aria-pressed={config.widget.mode === "light"}
           onclick={() => updateWidget({ mode: "light" as WidgetMode })}
         >
-          Très light (OK / WARNING / KO)
+          {t("settings.widget.modeLight")}
         </button>
         <button
           type="button"
@@ -632,14 +633,14 @@
           aria-pressed={config.widget.mode === "metrics"}
           onclick={() => updateWidget({ mode: "metrics" as WidgetMode })}
         >
-          Métriques (CPU / RAM / Disque)
+          {t("settings.widget.modeMetrics")}
         </button>
       </div>
     </div>
 
     {#if config.widget.mode === "metrics"}
       <div class="widget-checks-row">
-        <span class="sub-title">Métriques affichées</span>
+        <span class="sub-title">{t("settings.widget.metricsTitle")}</span>
         <div class="checkbox-row">
           <label class="checkbox-inline">
             <input
@@ -666,16 +667,16 @@
               onchange={(e) =>
                 updateWidget({ showDisk: (e.currentTarget as HTMLInputElement).checked })}
             />
-            <span>Disque</span>
+            <span>{t("settings.widget.disk")}</span>
           </label>
         </div>
       </div>
     {/if}
 
     <div class="widget-checks-row">
-      <span class="sub-title">Serveurs dans le widget</span>
+      <span class="sub-title">{t("settings.widget.serversTitle")}</span>
       {#if selectableWidgetNodes.length === 0}
-        <p class="hint">Aucun serveur actif découvert pour le moment.</p>
+        <p class="hint">{t("settings.widget.noServers")}</p>
       {:else}
         <div class="widget-server-checks">
           {#each selectableWidgetNodes as srv (srv.key)}
@@ -706,7 +707,7 @@
           onchange={(e) =>
             updateWidget({ alwaysOnTop: (e.currentTarget as HTMLInputElement).checked })}
         />
-        <span>Toujours au premier plan</span>
+        <span>{t("settings.widget.alwaysOnTop")}</span>
       </label>
       <label class="checkbox-inline">
         <input
@@ -715,13 +716,13 @@
           onchange={(e) =>
             updateWidget({ locked: (e.currentTarget as HTMLInputElement).checked })}
         />
-        <span>Verrouiller la position</span>
+        <span>{t("settings.widget.lockPosition")}</span>
       </label>
     </div>
 
     <div class="form-actions">
       <button type="button" class="btn-secondary" onclick={handleResetWidgetPosition}>
-        Réinitialiser la position
+        {t("settings.widget.resetPosition")}
       </button>
     </div>
     </fieldset>
@@ -738,7 +739,7 @@
   {:else}
   <form class="section-block" onsubmit={handleSaveGeneral}>
     <div class="section-head">
-      <h2>Général & seuils</h2>
+      <h2>{t("settings.general.title")}</h2>
     </div>
 
     <div class="field-row">
@@ -757,53 +758,53 @@
 
     <div class="field-row">
       <label>
-        <span>Rafraîchissement (s)</span>
+        <span>{t("settings.general.refreshInterval")}</span>
         <input type="number" min="5" max="300" bind:value={refreshSec} />
       </label>
       <label>
-        <span>Fenêtre par défaut</span>
+        <span>{t("settings.general.defaultRange")}</span>
         <select bind:value={defaultRange}>
-          <option value="15m">15 min</option>
-          <option value="1h">1 heure</option>
-          <option value="6h">6 heures</option>
+          <option value="15m">{t("settings.general.range15m")}</option>
+          <option value="1h">{t("settings.general.range1h")}</option>
+          <option value="6h">{t("settings.general.range6h")}</option>
         </select>
       </label>
     </div>
 
     <div class="thresholds-grid">
       <label>
-        <span>CPU alerte %</span>
+        <span>{t("settings.general.cpuWarn")}</span>
         <input type="number" min="1" max="99" bind:value={cpuWarn} />
       </label>
       <label>
-        <span>CPU critique %</span>
+        <span>{t("settings.general.cpuCrit")}</span>
         <input type="number" min="1" max="100" bind:value={cpuCrit} />
       </label>
       <label>
-        <span>RAM alerte %</span>
+        <span>{t("settings.general.ramWarn")}</span>
         <input type="number" min="1" max="99" bind:value={memWarn} />
       </label>
       <label>
-        <span>RAM critique %</span>
+        <span>{t("settings.general.ramCrit")}</span>
         <input type="number" min="1" max="100" bind:value={memCrit} />
       </label>
       <label>
-        <span>Disque alerte %</span>
+        <span>{t("settings.general.diskWarn")}</span>
         <input type="number" min="1" max="99" bind:value={diskWarn} />
       </label>
       <label>
-        <span>Disque critique %</span>
+        <span>{t("settings.general.diskCrit")}</span>
         <input type="number" min="1" max="100" bind:value={diskCrit} />
       </label>
     </div>
 
     <label class="checkbox-inline">
       <input type="checkbox" checked={autostart} onchange={handleToggleAutostart} />
-      <span>Lancer Pharos à l'ouverture de session</span>
+      <span>{t("settings.general.autostart")}</span>
     </label>
 
     <fieldset class="security-group">
-      <legend>Sécurité — accès root</legend>
+      <legend>{t("settings.general.securityLegend")}</legend>
       <div class="docker-root-setting">
         <label class="checkbox-inline">
           <input
@@ -814,11 +815,9 @@
               dockerAllowRootTouched = true;
             }}
           />
-          <span>Autoriser Docker sur une session root</span>
+          <span>{t("settings.general.dockerAllowRoot")}</span>
         </label>
-        <p class="hint">
-          Donne un accès root au socket Docker, donc un contrôle total du serveur. Désactivé par défaut : aucune commande Docker n'est exécutée en root sans cette case.
-        </p>
+        <p class="hint">{t("settings.general.dockerAllowRootHint")}</p>
       </div>
 
       <div class="docker-root-setting">
@@ -831,17 +830,15 @@
               multiExecAllowRootTouched = true;
             }}
           />
-          <span>Autoriser les commandes groupées et les alias sur les serveurs root</span>
+          <span>{t("settings.general.multiExecAllowRoot")}</span>
         </label>
-        <p class="hint">
-          Seuls les serveurs root déjà autorisés (« Autoriser root », clé SSH, empreinte épinglée) apparaissent, jamais cochés d'office. Chaque envoi reste confirmé et inscrit au journal d'audit, sans la commande. Sans terminal root ouvert, il faut l'option qui saute la confirmation de 5 s. Désactivé par défaut.
-        </p>
+        <p class="hint">{t("settings.general.multiExecAllowRootHint")}</p>
       </div>
     </fieldset>
 
     <div class="form-actions">
       <button type="submit" class="btn-primary" disabled={savingGeneral}>
-        {savingGeneral ? "Sauvegarde…" : "Appliquer"}
+        {savingGeneral ? t("common.applying") : t("common.apply")}
       </button>
     </div>
 
@@ -851,16 +848,16 @@
   </form>
 
   <div class="section-block">
-    <div class="section-head"><h2>Transferts</h2></div>
+    <div class="section-head"><h2>{t("settings.general.transfersTitle")}</h2></div>
     <label class="inline-field">
-      <span>Transferts simultanés</span>
+      <span>{t("settings.general.simultaneousTransfers")}</span>
       <select value={config.transferConcurrency} onchange={(e) => setConcurrency(Number(e.currentTarget.value))}>
         {#each Array.from({ length: MAX_TRANSFER_CONCURRENCY }, (_, i) => i + 1) as n (n)}
           <option value={n}>{n}</option>
         {/each}
       </select>
     </label>
-    <p class="hint">Nombre de fichiers SFTP envoyés ou téléchargés en même temps, tous serveurs confondus.</p>
+    <p class="hint">{t("settings.general.transfersHint")}</p>
     {#if transferNotice}
       <p class="banner banner-error" role="alert">{transferNotice}</p>
     {/if}

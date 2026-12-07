@@ -10,6 +10,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 ### Added
 
 - Interface language setting in Settings › General: system language (default), French, English or Spanish. The notification area menu follows it.
+- Full French and English translations for all screens (main console, flyout, widget, settings, files, Docker, multi-server commands, and aliases) with locale-aware date and number formatting.
 
 ### Changed
 

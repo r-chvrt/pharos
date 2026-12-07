@@ -1,22 +1,29 @@
+import { t } from "./locale";
 import type { HealthStatus, SparkPoint } from "./types";
 
-const SIZE_UNITS = ["o", "Kio", "Mio", "Gio", "Tio"] as const;
+const SIZE_UNIT_KEYS = [
+  "common.units.byte",
+  "common.units.kib",
+  "common.units.mib",
+  "common.units.gib",
+  "common.units.tib",
+] as const;
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) {
     return "—";
   }
   if (bytes < 1024) {
-    return `${Math.round(bytes)} o`;
+    return `${Math.round(bytes)} ${t(SIZE_UNIT_KEYS[0])}`;
   }
   let val = bytes;
   let unitIdx = 0;
-  while (val >= 1024 && unitIdx < SIZE_UNITS.length - 1) {
+  while (val >= 1024 && unitIdx < SIZE_UNIT_KEYS.length - 1) {
     val /= 1024;
     unitIdx += 1;
   }
   const precision = val >= 100 ? 0 : 1;
-  return `${val.toFixed(precision)} ${SIZE_UNITS[unitIdx]}`;
+  return `${val.toFixed(precision)} ${t(SIZE_UNIT_KEYS[unitIdx])}`;
 }
 
 export function formatRate(bytesPerSec: number | null | undefined): string {
@@ -35,7 +42,7 @@ export function formatUptime(seconds: number | null | undefined): string {
   const hours = Math.floor((total % 86400) / 3600);
   const mins = Math.floor((total % 3600) / 60);
 
-  if (days > 0) return `${days}j ${hours}h`;
+  if (days > 0) return `${days}${t("common.units.dayShort")} ${hours}h`;
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
 }
@@ -51,15 +58,15 @@ export function formatPercent(value: number | null | undefined): string {
 export function statusLabel(status: HealthStatus): string {
   switch (status) {
     case "ok":
-      return "OK";
+      return t("common.status.ok");
     case "warning":
-      return "Attention";
+      return t("common.status.warning");
     case "critical":
-      return "Critique";
+      return t("common.status.critical");
     case "offline":
-      return "Hors ligne";
+      return t("common.status.offline");
     default:
-      return "Inconnu";
+      return t("common.status.unknown");
   }
 }
 

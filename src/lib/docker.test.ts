@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { applyLanguage } from "./locale";
 import {
   containerMemoryPercent,
   dockerApi,
@@ -22,6 +23,8 @@ import {
   type DockerContainer,
   type DockerSourceSnapshot,
 } from "./docker";
+
+beforeEach(() => applyLanguage("fr"));
 
 function row(name: string, extra: Partial<DockerContainer> = {}): DockerContainer {
   return {

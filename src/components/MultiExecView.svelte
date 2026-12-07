@@ -4,6 +4,7 @@
   import { isPreview } from "../lib/docker";
   import ServerTargetSelector from "./ServerTargetSelector.svelte";
   import MultiExecResults from "./MultiExecResults.svelte";
+  import { t, tn } from "../lib/locale";
   import {
     commandProblem,
     connectBlocker,
@@ -87,9 +88,9 @@
 
   function review(event: SubmitEvent) {
     event.preventDefault();
-    error = problem ?? (targets.length === 0 ? "Choisis au moins un serveur." : null);
-    if (!error && targets.length > MAX_TARGETS) error = `${MAX_TARGETS} serveurs au plus par envoi.`;
-    if (!error && useSudo && !password) error = "Saisis le mot de passe sudo.";
+    error = problem ?? (targets.length === 0 ? t("multiExec.chooseServer") : null);
+    if (!error && targets.length > MAX_TARGETS) error = t("multiExec.tooManyTargets", { max: MAX_TARGETS });
+    if (!error && useSudo && !password) error = t("multiExec.enterSudoPassword");
     reviewed = requestKey;
     confirming = !error;
   }
@@ -97,7 +98,7 @@
   async function send() {
     if (requestKey !== reviewed) {
       confirming = false;
-      error = "La demande a changé depuis la vérification : vérifie à nouveau.";
+      error = t("multiExec.requestChanged");
       return;
     }
     confirming = false;
@@ -126,21 +127,22 @@
 
 <section class="multi-exec" aria-labelledby="multi-exec-title">
   <header class="toolbar">
-    <h1 id="multi-exec-title">Commande groupée</h1>
-    <button type="button" class="btn-secondary" onclick={onclose}>Retour au client</button>
+    <h1 id="multi-exec-title">{t("multiExec.title")}</h1>
+    <button type="button" class="btn-secondary" onclick={onclose}>{t("common.backToClient")}</button>
   </header>
   <p class="meta">
-    Une commande d'une ligne, envoyée aux serveurs cochés ({CONCURRENCY} à la fois), avec les droits du compte SSH.
-    Un terminal ouvert prête sa connexion ; sinon Pharos se connecte pour la commande puis se déconnecte. {allowRoot ? "Comptes root seulement s'ils sont autorisés (Paramètres)" : "Pas de compte root"} ; sudo seulement sur un serveur à la fois, si le compte est dans le groupe sudo ou wheel.
-    La commande et sa sortie s'affichent en clair : n'y mets pas de secret.
-    {#if preview}<strong>Aperçu navigateur : résultats de démonstration.</strong>{/if}
+    {t("multiExec.intro", {
+      concurrency: CONCURRENCY,
+      rootRule: allowRoot ? t("multiExec.rootAllowedNote") : t("multiExec.rootExcludedNote"),
+    })}
+    {#if preview} <strong>{t("common.browserPreviewDemo")}</strong>{/if}
   </p>
 
   <form class="request" onsubmit={review}>
     <ServerTargetSelector {servers} {tabStatus} {selected} {allowRoot} disabled={running} onChange={(next) => (selected = next)} />
 
     <fieldset disabled={running} class="command">
-      <label for="multi-exec-command">Commande</label>
+      <label for="multi-exec-command">{t("multiExec.commandLabel")}</label>
       <input
         id="multi-exec-command"
         class="mono"
@@ -151,27 +153,27 @@
         placeholder="uptime"
         oninput={() => (confirming = false)}
       />
-      <label for="multi-exec-timeout">Délai par serveur</label>
+      <label for="multi-exec-timeout">{t("multiExec.timeoutLabel")}</label>
       <select id="multi-exec-timeout" bind:value={timeoutSec}>
         {#each TIMEOUT_OPTIONS as option (option)}
-          <option value={option}>{option} s</option>
+          <option value={option}>{t("common.seconds", { count: option })}</option>
         {/each}
       </select>
       {#if sudoServer}
         <span></span>
         <div class="sudo">
           {#if sudoOffered}
-            <label><input type="checkbox" bind:checked={useSudo} /> Exécuter avec sudo sur {sudoServer.label}</label>
+            <label><input type="checkbox" bind:checked={useSudo} /> {t("multiExec.useSudoOn", { label: sudoServer.label })}</label>
             {#if useSudo}
-              <label for="multi-exec-password">Mot de passe sudo (demandé à chaque fois, jamais enregistré)</label>
+              <label for="multi-exec-password">{t("multiExec.sudoPasswordLabel")}</label>
               <input id="multi-exec-password" type="password" bind:value={password} autocomplete="off" spellcheck="false" />
             {/if}
           {:else if sudoCheck?.available === null}
-            <span class="meta">Vérification du groupe sudo…</span>
+            <span class="meta">{t("multiExec.checkingSudo")}</span>
           {/if}
         </div>
       {/if}
-      <button type="submit" class="btn-primary">Vérifier et envoyer…</button>
+      <button type="submit" class="btn-primary">{t("multiExec.reviewAndSend")}</button>
     </fieldset>
   </form>
 
@@ -180,26 +182,23 @@
   {#if confirming}
     <div class="confirm" role="alertdialog" aria-labelledby="multi-exec-confirm">
       <p id="multi-exec-confirm">
-        Lancer <code>{command.trim()}</code>{#if useSudo && sudoOffered}{" "}<strong>avec sudo (root)</strong>{/if}
-        sur {targets.length} serveur{targets.length > 1 ? "s" : ""} ?
+        {t("multiExec.confirmRunBefore")}<code>{command.trim()}</code>{#if useSudo && sudoOffered}{" "}<strong>{t("multiExec.confirmWithSudo")}</strong>{/if}{tn("multiExec.confirmOnCount", targets.length)}
       </p>
       <ul>
         {#each targets as server (server.id)}<li>{server.label} — {server.username}@{server.host}</li>{/each}
       </ul>
       {#if targets.some((s) => s.username === "root")}
-        <p class="root-warning"><strong>Compte root</strong> sur {targets.filter((s) => s.username === "root").map((s) => s.label).join(", ")} : la commande y aura tous les droits.</p>
+        <p class="root-warning"><strong>{t("multiExec.rootWarningBefore")}</strong>{t("multiExec.rootWarningAfter", { servers: targets.filter((s) => s.username === "root").map((s) => s.label).join(", ") })}</p>
       {/if}
-      <p class="meta">
-        Si le délai expire, Pharos cesse d'attendre mais la commande peut continuer sur le serveur.
-      </p>
+      <p class="meta">{t("multiExec.timeoutNote")}</p>
       <div class="actions">
-        <button type="button" class="btn-primary" bind:this={confirmButton} onclick={send}>Confirmer l'envoi</button>
-        <button type="button" class="btn-secondary" onclick={() => (confirming = false)}>Annuler</button>
+        <button type="button" class="btn-primary" bind:this={confirmButton} onclick={send}>{t("multiExec.confirmSend")}</button>
+        <button type="button" class="btn-secondary" onclick={() => (confirming = false)}>{t("common.cancel")}</button>
       </div>
     </div>
   {/if}
 
-  {#if running}<p class="meta" role="status">Envoi en cours…</p>{/if}
+  {#if running}<p class="meta" role="status">{t("multiExec.sending")}</p>{/if}
 
   {#if results}
     <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} />

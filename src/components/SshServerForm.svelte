@@ -15,6 +15,7 @@
   } from "../lib/ssh";
   import type { AppConfig, SshServerConfig } from "../lib/types";
   import { SERVER_ICONS, readServerIcons, saveServerIcon, serverInitials, type ServerIcon } from "../lib/server-icons";
+  import { t } from "../lib/locale";
 
   interface Props {
     server: SshServerConfig | null;
@@ -103,36 +104,36 @@
     void save();
   }}
 >
-  <h2>{server ? `Modifier ${server.label}` : "Nouveau serveur SSH"}</h2>
+  <h2>{server ? t("servers.editTitle", { label: server.label }) : t("servers.newTitle")}</h2>
 
   <div class="grid">
     <label>
-      Nom
+      {t("servers.name")}
       <input bind:value={form.label} placeholder="Zephyr" maxlength="64" required />
     </label>
     <label>
-      Hôte
+      {t("servers.host")}
       <input bind:value={form.host} placeholder="203.0.113.10" required />
     </label>
     <label>
-      Port
+      {t("servers.port")}
       <input bind:value={form.port} inputmode="numeric" required />
     </label>
     <label>
-      Utilisateur
+      {t("servers.username")}
       <input bind:value={form.username} placeholder="deploy" autocomplete="off" required />
     </label>
   </div>
 
   <fieldset>
-    <legend>Icône dans la barre latérale</legend>
-    <div class="icon-picker" role="radiogroup" aria-label="Icône du serveur">
+    <legend>{t("servers.sidebarIconLegend")}</legend>
+    <div class="icon-picker" role="radiogroup" aria-label={t("servers.serverIconAria")}>
       <button
         type="button"
         role="radio"
         aria-checked={icon === null}
         class:selected={icon === null}
-        title="Initiales du nom"
+        title={t("servers.initialsTitle")}
         onclick={() => (icon = null)}
       >
         {serverInitials(form.label)}
@@ -149,35 +150,35 @@
         </button>
       {/each}
     </div>
-    <p class="hint">Affichage seulement, enregistré sur ce PC avec le serveur.</p>
+    <p class="hint">{t("servers.sidebarIconHint")}</p>
   </fieldset>
 
   <fieldset>
-    <legend>Authentification</legend>
+    <legend>{t("servers.authLegend")}</legend>
     <label class="inline">
-      <input type="radio" bind:group={form.authMethod} value="key" /> Clé SSH
+      <input type="radio" bind:group={form.authMethod} value="key" /> {t("servers.authKey")}
     </label>
     <label class="inline">
-      <input type="radio" bind:group={form.authMethod} value="password" /> Mot de passe (si le serveur l'accepte)
+      <input type="radio" bind:group={form.authMethod} value="password" /> {t("servers.authPassword")}
     </label>
 
     {#if form.authMethod === "key"}
       <label>
-        Clé privée dans {keys.dir ?? "le dossier .ssh"}
+        {t("servers.privateKeyIn", { dir: keys.dir ?? t("servers.sshFolderFallback") })}
         <select bind:value={form.keyPath} required>
-          <option value="" disabled>Choisir une clé…</option>
+          <option value="" disabled>{t("servers.chooseKey")}</option>
           {#if form.keyPath && !keys.keys.some((k) => k.name === form.keyPath)}
-            <option value={form.keyPath}>{form.keyPath} (introuvable dans .ssh)</option>
+            <option value={form.keyPath}>{t("servers.keyMissing", { name: form.keyPath })}</option>
           {/if}
           {#each keys.keys as key (key.name)}
-            <option value={key.name}>{key.name}{key.hasPublicKey ? "" : " (sans .pub)"}</option>
+            <option value={key.name}>{key.hasPublicKey ? key.name : t("servers.keyNoPub", { name: key.name })}</option>
           {/each}
         </select>
       </label>
       {#if keys.keys.length === 0}
-        <p class="hint">Aucune clé privée trouvée. Crée-en une avec <code>ssh-keygen -t ed25519</code>.</p>
+        <p class="hint">{t("servers.noKeyFoundBefore")}<code>ssh-keygen -t ed25519</code>{t("servers.noKeyFoundAfter")}</p>
       {/if}
-      <p class="hint">La clé reste dans ce dossier : Pharos n'en garde que le nom.</p>
+      <p class="hint">{t("servers.keyStaysInFolder")}</p>
     {/if}
 
     <label>
@@ -186,15 +187,15 @@
         type="password"
         bind:value={form.secret}
         autocomplete="new-password"
-        placeholder={server?.hasSecret ? "Enregistré — laisser vide pour conserver" : ""}
+        placeholder={server?.hasSecret ? t("servers.secretStoredPlaceholder") : ""}
       />
     </label>
     {#if server?.hasSecret}
       <label class="inline">
-        <input type="checkbox" bind:checked={form.clearSecret} /> Effacer le secret enregistré
+        <input type="checkbox" bind:checked={form.clearSecret} /> {t("servers.clearSecret")}
       </label>
     {/if}
-    <p class="hint">Stocké dans le coffre du système (Gestionnaire d'identifiants sous Windows, trousseau sous Linux), jamais dans la configuration.</p>
+    <p class="hint">{t("servers.secretVaultHint")}</p>
   </fieldset>
 
   {#if form.username.trim() === "root"}
@@ -208,20 +209,15 @@
             if (!form.allowRoot) form.skipRootConfirm = false;
           }}
         />
-        <strong>Autoriser la connexion root</strong>
+        <strong>{t("servers.allowRoot")}</strong>
       </label>
-      <p>
-        Clé SSH uniquement, empreinte d'hôte saisie à l'avance, confirmation de 5 secondes à chaque connexion, journal
-        d'audit. Aucun mot de passe root n'est enregistré.
-      </p>
+      <p>{t("servers.allowRootHint")}</p>
       {#if form.allowRoot}
         <label class="inline">
           <input type="checkbox" bind:checked={form.skipRootConfirm} />
-          Ne plus demander de confirmation root
+          {t("servers.skipRootConfirm")}
         </label>
-        <p class="hint">
-          La clé SSH, l'empreinte épinglée et le journal d'audit restent obligatoires.
-        </p>
+        <p class="hint">{t("servers.skipRootConfirmHint")}</p>
       {/if}
     </div>
   {/if}
@@ -229,41 +225,37 @@
   {#if form.username.trim() !== "root"}
     <label class="inline">
       <input type="checkbox" bind:checked={form.allowWrites} />
-      Autoriser l'envoi de fichiers (dans les racines SFTP)
+      {t("servers.allowWrites")}
     </label>
-    <p class="hint">
-      Envoi seulement : ni suppression, ni renommage, ni création de dossier, ni droits. Remplacer un fichier demande
-      une confirmation. Après activation, reconnecte le terminal.
-    </p>
+    <p class="hint">{t("servers.allowWritesHint")}</p>
   {/if}
 
   <label>
-    Keepalive (secondes, 0 = désactivé)
+    {t("servers.keepalive")}
     <input bind:value={form.keepaliveSec} inputmode="numeric" />
   </label>
 
   <label>
-    Empreinte de l'hôte (SHA256, fournie par l'administrateur)
+    {t("servers.hostKeyFingerprint")}
     <input bind:value={form.hostKeyFingerprint} placeholder="SHA256:…" autocomplete="off" spellcheck="false" />
   </label>
-  <p class="hint">Vide : elle sera affichée à la première connexion pour confirmation.</p>
+  <p class="hint">{t("servers.hostKeyEmptyHint")}</p>
   {#if server?.hostKeyFingerprint && fingerprintAfterEdit(server, form) === "" && form.hostKeyFingerprint}
-    <p class="hint warn">Hôte ou port modifié : l'empreinte épinglée sera retirée à l'enregistrement.</p>
+    <p class="hint warn">{t("servers.hostKeyDropWarn")}</p>
   {/if}
 
   <label>
-    Label Prometheus
+    {t("servers.prometheusLabel")}
     <input bind:value={form.prometheusLabel} maxlength="128" autocomplete="off" spellcheck="false" />
   </label>
-  <p class="hint">Vide : onglet Docker masqué. Sinon, valeur exacte du label <code>instance</code> ou <code>server</code>.</p>
+  <p class="hint">{t("servers.prometheusHintBefore")}<code>instance</code>{t("servers.prometheusHintMiddle")}<code>server</code>{t("servers.prometheusHintAfter")}</p>
 
   <label>
-    Racines SFTP (lecture seule, une par ligne)
+    {t("servers.sftpRoots")}
     <textarea bind:value={form.sftpRoots} rows="3" spellcheck="false"></textarea>
   </label>
   <p class="hint">
-    <code>~</code> = dossier personnel. Ajouter une racine élargit ce qui est consultable ; <code>/</code> et
-    <code>/root</code> sont refusés.
+    <code>~</code>{t("servers.sftpRootsHintBefore")}<code>/</code>{t("servers.sftpRootsHintMiddle")}<code>/root</code>{t("servers.sftpRootsHintAfter")}
   </p>
 
   {#if error}
@@ -272,13 +264,13 @@
 
   {#if testResult}
     {#if testResult.ok}
-      <p class="form-ok" role="status">Connexion réussie · {testResult.fingerprint}</p>
+      <p class="form-ok" role="status">{t("servers.testOk", { fingerprint: testResult.fingerprint ?? "" })}</p>
     {:else if testResult.error?.code === "host_key_unknown" && testResult.error.fingerprint}
       <div class="form-warn" role="alert">
-        <p>Empreinte présentée : <code>{testResult.error.fingerprint}</code></p>
-        <p>Compare-la avec celle fournie par l'administrateur avant de l'épingler.</p>
+        <p>{t("servers.testFingerprintPresented")} <code>{testResult.error.fingerprint}</code></p>
+        <p>{t("servers.testFingerprintHint")}</p>
         <button type="button" class="btn-secondary" onclick={() => trustFromTest(testResult!.error!.fingerprint!)}>
-          Elle correspond : épingler
+          {t("servers.testFingerprintTrust")}
         </button>
       </div>
     {:else}
@@ -289,21 +281,21 @@
   <div class="actions">
     {#if server}
       <button type="button" class="btn-ghost danger" onclick={remove}>
-        {confirmDelete ? "Confirmer la suppression (serveur + secret)" : "Supprimer"}
+        {confirmDelete ? t("servers.confirmDelete") : t("common.delete")}
       </button>
       <button
         type="button"
         class="btn-secondary"
         onclick={testConnection}
         disabled={testing || server.username === "root"}
-        title={server.username === "root" ? "Pas de test en root : utilise Connecter" : undefined}
+        title={server.username === "root" ? t("servers.noRootTestTitle") : undefined}
       >
-        {testing ? "Test…" : "Tester la connexion"}
+        {testing ? t("servers.testing") : t("servers.testConnection")}
       </button>
     {/if}
     <span class="spacer"></span>
-    <button type="button" class="btn-ghost" onclick={oncancel}>Fermer</button>
-    <button type="submit" class="btn-primary" disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</button>
+    <button type="button" class="btn-ghost" onclick={oncancel}>{t("common.close")}</button>
+    <button type="submit" class="btn-primary" disabled={saving}>{saving ? t("common.saving") : t("common.save")}</button>
   </div>
 </form>
 

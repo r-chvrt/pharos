@@ -2,6 +2,7 @@
   import { errorText } from "../lib/errors";
   import { onDestroy, onMount, tick } from "svelte";
   import { formatBytes } from "../lib/format";
+  import { t } from "../lib/locale";
   import {
     breadcrumb,
     busyPaths,
@@ -151,7 +152,7 @@
 
   function previewErrorMessage(err: FsErrorView): string {
     if (err.code === "not_text") {
-      return "Ce fichier n'est pas du texte lisible : contenu binaire ou encodage autre qu'UTF-8.";
+      return t("files.notTextError");
     }
     return errorText(err);
   }
@@ -200,9 +201,9 @@
     if (!preview) return;
     try {
       await navigator.clipboard.writeText(preview.text);
-      copyNotice = "Copié";
+      copyNotice = t("common.copied");
     } catch {
-      copyNotice = "Copie impossible";
+      copyNotice = t("common.copyFailed");
     }
     if (copyTimer) clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copyNotice = null), 1500);
@@ -248,24 +249,24 @@
   }
 </script>
 
-<section class="files-pane" class:hidden={!active} aria-label="Fichiers">
+<section class="files-pane" class:hidden={!active} aria-label={t("files.paneAria")}>
   {#if sessionId === null}
     <div class="files-empty">
-      <p>Connecte le terminal pour parcourir les fichiers : le SFTP passe par la même connexion SSH.</p>
+      <p>{t("files.connectHint")}</p>
     </div>
   {:else}
     <div class="files-toolbar">
       <div class="file-access-controls">
         {#if canUpload}
-          <span class="ro-badge" title="Envoi de fichiers autorisé ; ni suppression, ni renommage, ni droits">
-            Envoi autorisé
+          <span class="ro-badge" title={t("files.uploadAllowedTitle")}>
+            {t("files.uploadAllowed")}
           </span>
         {:else}
-          <span class="ro-badge" title="Aucune écriture possible sur le serveur">Lecture seule</span>
+          <span class="ro-badge" title={t("files.readOnlyTitle")}>{t("common.readOnly")}</span>
         {/if}
         {#if roots.length > 1}
           <label class="root-select">
-            Racine
+            {t("files.rootLabel")}
             <select value={root?.path ?? ""} onchange={(e) => selectRoot(e.currentTarget.value)}>
               {#each roots as r (r.path)}
                 <option value={r.path}>{r.path}</option>
@@ -274,7 +275,7 @@
           </label>
         {/if}
       </div>
-      <nav class="crumbs" aria-label="Fil d'Ariane">
+      <nav class="crumbs" aria-label={t("files.breadcrumbAria")}>
         {#each crumbs as crumb, i (crumb.path)}
           {#if i > 0}<span class="sep">/</span>{/if}
           <button type="button" class="btn-ghost" onclick={() => open(crumb.path)}>{crumb.label}</button>
@@ -283,11 +284,11 @@
       <span class="spacer"></span>
       {#if canUpload}
         <button type="button" class="btn-primary" disabled={!listing || picking} onclick={sendFiles}>
-          Envoyer des fichiers…
+          {t("files.uploadButton")}
         </button>
       {/if}
       <button type="button" class="btn-secondary" disabled={loading || !listing} onclick={() => listing && open(listing.path)}>
-        {loading ? "…" : "Rafraîchir"}
+        {loading ? "…" : t("common.refresh")}
       </button>
     </div>
 
@@ -296,8 +297,7 @@
     {/if}
     {#if listing?.truncated}
       <p class="files-truncated" role="status">
-        Dossier très grand : seules les {listing.entries.length} premières entrées (par nom) sur {listing.total} sont
-        affichées. Utilise le terminal pour les autres.
+        {t("files.truncatedDir", { shown: listing.entries.length, total: listing.total })}
       </p>
     {/if}
 
@@ -306,11 +306,11 @@
       <table class="files-table">
         <thead>
           <tr>
-            <th><button type="button" onclick={() => sortBy("name")}>Nom{sortMark("name")}</button></th>
-            <th class="num"><button type="button" onclick={() => sortBy("size")}>Taille{sortMark("size")}</button></th>
-            <th><button type="button" onclick={() => sortBy("modified")}>Modifié{sortMark("modified")}</button></th>
-            <th>Droits</th>
-            <th><span class="visually-hidden">Actions</span></th>
+            <th><button type="button" onclick={() => sortBy("name")}>{t("files.colName")}{sortMark("name")}</button></th>
+            <th class="num"><button type="button" onclick={() => sortBy("size")}>{t("files.colSize")}{sortMark("size")}</button></th>
+            <th><button type="button" onclick={() => sortBy("modified")}>{t("files.colModified")}{sortMark("modified")}</button></th>
+            <th>{t("files.colPermissions")}</th>
+            <th><span class="visually-hidden">{t("files.colActions")}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -323,7 +323,7 @@
                   <button
                     type="button"
                     class="link"
-                    title={`Aperçu de ${entry.name}`}
+                    title={t("files.previewTitle", { name: entry.name })}
                     onclick={() => openPreview(entry)}
                   >
                     📄 {entry.name}
@@ -333,7 +333,7 @@
                 {/if}
                 {#if entry.kind === "symlink"}
                   <span class="link-target" class:outside={entry.linkAllowed === false}>
-                    → {entry.linkTarget ?? "cible introuvable"}{entry.linkAllowed === false ? " (hors racine)" : ""}
+                    → {entry.linkTarget ?? t("files.missingLinkTarget")}{entry.linkAllowed === false ? t("files.outsideRoot") : ""}
                   </span>
                 {/if}
               </td>
@@ -346,17 +346,17 @@
                     type="button"
                     class="btn-ghost"
                     disabled={busy.has(entry.path)}
-                    title={busy.has(entry.path) ? "Téléchargement en cours" : undefined}
+                    title={busy.has(entry.path) ? t("files.downloadingTitle") : undefined}
                     onclick={() => download(entry)}
                   >
-                    {busy.has(entry.path) ? "En cours…" : "Télécharger"}
+                    {busy.has(entry.path) ? t("files.inProgress") : t("files.download")}
                   </button>
                 {/if}
               </td>
             </tr>
           {:else}
             {#if listing && !loading}
-              <tr><td colspan="5" class="muted">Dossier vide</td></tr>
+              <tr><td colspan="5" class="muted">{t("files.emptyDir")}</td></tr>
             {/if}
           {/each}
         </tbody>
@@ -368,7 +368,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <aside
         class="preview-panel"
-        aria-label={`Aperçu de ${previewEntry.name}`}
+        aria-label={t("files.previewAria", { name: previewEntry.name })}
         tabindex="-1"
         bind:this={previewPanel}
         onkeydown={onPreviewKey}
@@ -377,15 +377,15 @@
           <div class="preview-title">
             <h3>{previewEntry.name}</h3>
             <span class="preview-meta">
-              {previewSize === null ? "Taille inconnue" : formatBytes(previewSize)}
-              {#if preview?.truncated} · tronqué{/if}
+              {previewSize === null ? t("files.unknownSize") : formatBytes(previewSize)}
+              {#if preview?.truncated}{t("files.truncatedShort")}{/if}
             </span>
           </div>
           <button
             type="button"
             class="btn-ghost preview-close"
-            aria-label="Fermer l'aperçu"
-            title="Fermer (Échap)"
+            aria-label={t("files.closePreviewAria")}
+            title={t("files.closePreviewTitle")}
             onclick={closePreview}
           >
             ×
@@ -395,27 +395,27 @@
         <div class="preview-tools">
           <input
             type="search"
-            placeholder="Rechercher…"
-            aria-label="Rechercher dans l'aperçu"
+            placeholder={t("files.searchPlaceholder")}
+            aria-label={t("files.searchAria")}
             bind:value={previewQuery}
           />
-          <button type="button" class="btn-secondary" disabled={!preview} onclick={copyPreview}>Copier</button>
+          <button type="button" class="btn-secondary" disabled={!preview} onclick={copyPreview}>{t("common.copy")}</button>
           {#if copyNotice}
             <span class="preview-notice" role="status">{copyNotice}</span>
           {/if}
         </div>
 
         {#if preview?.truncated}
-          <p class="preview-truncated" role="status">Aperçu tronqué à 1 Mio</p>
+          <p class="preview-truncated" role="status">{t("files.previewTruncated")}</p>
         {/if}
 
         {#if previewLoading}
-          <p class="preview-state">Chargement…</p>
+          <p class="preview-state">{t("common.loading")}</p>
         {:else if previewError}
           <p class="files-error" role="alert">{previewErrorMessage(previewError)}</p>
         {:else if preview}
           {#if previewLines.length === 0 && previewQuery.trim()}
-            <p class="preview-state">Aucune ligne ne correspond.</p>
+            <p class="preview-state">{t("files.noMatchingLine")}</p>
           {:else}
             <pre class="preview-text">{previewText}</pre>
           {/if}
@@ -425,16 +425,16 @@
     </div>
 
     {#if myDownloads.length > 0}
-      <ul class="downloads" aria-label="Transferts">
+      <ul class="downloads" aria-label={t("files.transfersAria")}>
         {#each myDownloads as d (d.downloadId)}
           <li class={`dl dl-${d.state}`}>
-            <span class="dl-name"><span aria-label={d.direction === "up" ? "Envoi" : "Téléchargement"}>{d.direction === "up" ? "↑" : "↓"}</span> {d.name}</span>
+            <span class="dl-name"><span aria-label={d.direction === "up" ? t("files.uploadDirection") : t("files.downloadDirection")}>{d.direction === "up" ? "↑" : "↓"}</span> {d.name}</span>
             {#if d.state === "running"}
               <progress max="100" value={progressPercent(d) ?? undefined}></progress>
             {/if}
             <span class="dl-label">{downloadLabel(d)}</span>
             {#if !isFinished(d)}
-              <button type="button" class="btn-ghost danger" onclick={() => filesApi.cancel(d.downloadId)}>Annuler</button>
+              <button type="button" class="btn-ghost danger" onclick={() => filesApi.cancel(d.downloadId)}>{t("common.cancel")}</button>
             {/if}
           </li>
         {/each}

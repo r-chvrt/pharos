@@ -6,6 +6,7 @@ import { applyLanguage } from "./locale";
 
 // These assertions check the French texts.
 beforeAll(() => applyLanguage("fr"));
+import { fr } from "./i18n/fr";
 
 test("settings import and export errors become sentences", () => {
   expect(settingsIoErrorMessage("import_unreadable")).toContain("illisible");
@@ -32,7 +33,9 @@ test("SettingsImportExport wires exportSettings, importSettings, skippedRootServ
   expect(view).toContain("exportSettings(exportScope, exportFormat)");
   expect(view).toContain("importSettings(importScope, importMode)");
   expect(view).toContain("skippedRootServers");
-  expect(view).toContain("Aucun secret ni clé SSH");
-  expect(view).toContain("Remplacer supprime aussi");
+  expect(view).toContain('t("settings.importExport.hint")');
+  expect(fr.settings.importExport.hint).toContain("Aucun secret ni clé SSH");
+  expect(view).toContain('t("settings.importExport.replaceWarning")');
+  expect(fr.settings.importExport.replaceWarning).toContain("Remplacer supprime aussi");
   expect(panel).toContain("<SettingsImportExport {onConfigSaved} />");
 });

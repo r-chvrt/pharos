@@ -27,9 +27,9 @@ describe("CommandView integration, dialogs and accessibility", () => {
   const resultsView = readFileSync(resolve(import.meta.dir, "../components/MultiExecResults.svelte"), "utf8");
 
   test("FullApp mounts the Commande tab between Fichiers and Docker", () => {
-    const filesIdx = fullApp.indexOf('toolTab("files", "Fichiers")');
-    const commandsIdx = fullApp.indexOf('toolTab("commands", "Commande")');
-    const dockerIdx = fullApp.indexOf('toolTab("docker", "Docker")');
+    const filesIdx = fullApp.indexOf('toolTab("files", t("full.tabFiles"))');
+    const commandsIdx = fullApp.indexOf('toolTab("commands", t("full.tabCommands"))');
+    const dockerIdx = fullApp.indexOf('toolTab("docker", t("full.tabDocker"))');
     expect(filesIdx).toBeGreaterThan(-1);
     expect(commandsIdx).toBeGreaterThan(filesIdx);
     expect(dockerIdx).toBeGreaterThan(commandsIdx);
@@ -57,6 +57,6 @@ describe("CommandView integration, dialogs and accessibility", () => {
     expect(commandView).toContain("returnEl?.isConnected");
     expect(commandView).toContain("newAliasBtn?.focus()");
     expect(commandView).toContain("config.json");
-    expect(commandView).toContain("Aucun alias enregistré");
+    expect(commandView).toContain('t("aliases.emptyTitle")');
   });
 });

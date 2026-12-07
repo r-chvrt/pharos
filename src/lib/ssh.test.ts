@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { applyLanguage } from "./locale";
 import {
   INITIAL_TAB,
   base64ToBytes,
@@ -17,6 +18,8 @@ import {
   type TabState,
 } from "./ssh";
 import type { SshServerConfig } from "./types";
+
+beforeEach(() => applyLanguage("fr"));
 
 const base = { sessionId: 1, serverId: "zephyr" };
 
