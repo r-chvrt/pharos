@@ -16,16 +16,26 @@
   import type { AppConfig, SshServerConfig } from "../lib/types";
   import { SERVER_ICONS, readServerIcons, saveServerIcon, serverInitials, type ServerIcon } from "../lib/server-icons";
   import { t } from "../lib/locale";
+  import { serverForNode } from "../lib/widget";
 
   interface Props {
     server: SshServerConfig | null;
     onsaved: (config: AppConfig, serverId: string | null) => void;
     oncancel: () => void;
+    /** Nodes of the current snapshot, offered as probe values. */
+    probeNodes?: { instance: string; hostname?: string; label: string }[];
   }
 
-  let { server, onsaved, oncancel }: Props = $props();
+  let { server, onsaved, oncancel, probeNodes = [] }: Props = $props();
+
 
   let form = $state<ServerForm>(emptyForm());
+
+  // Nodes the collector knows, to pick the probe and show which one the sheet points at.
+  const probeOptions = $derived([...new Set(probeNodes.flatMap((n) => [n.hostname, n.instance]).filter((v): v is string => !!v))]);
+  const probeMatch = $derived(
+    form.prometheusLabel.trim() ? probeNodes.find((n) => serverForNode([{ prometheusLabel: form.prometheusLabel }], n)) : undefined,
+  );
   let keys = $state<SshKeyListing>({ dir: null, keys: [] });
   let error = $state<string | null>(null);
   let saving = $state(false);
@@ -246,9 +256,15 @@
 
   <label>
     {t("servers.prometheusLabel")}
-    <input bind:value={form.prometheusLabel} maxlength="128" autocomplete="off" spellcheck="false" />
+    <input bind:value={form.prometheusLabel} list="ssh-probe-options" maxlength="128" autocomplete="off" spellcheck="false" />
+    <datalist id="ssh-probe-options">
+      {#each probeOptions as option (option)}<option value={option}></option>{/each}
+    </datalist>
   </label>
-  <p class="hint">{t("servers.prometheusHintBefore")}<code>instance</code>{t("servers.prometheusHintMiddle")}<code>server</code>{t("servers.prometheusHintAfter")}</p>
+  <p class="hint">
+    {#if probeMatch}{t("servers.probeLinked", { name: probeMatch.label })}{:else if form.prometheusLabel.trim() && probeNodes.length > 0}{t("servers.probeUnknown")}{/if}
+    {t("servers.prometheusHintBefore")}<code>instance</code>{t("servers.prometheusHintMiddle")}<code>server</code>{t("servers.prometheusHintAfter")}
+  </p>
 
   <label>
     {t("servers.sftpRoots")}

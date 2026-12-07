@@ -516,7 +516,12 @@
     {/if}
 
     {#if editing !== null}
-      <SshServerForm server={editing === "new" ? null : editing} onsaved={onSaved} oncancel={() => (editing = null)} />
+      <SshServerForm
+        server={editing === "new" ? null : editing}
+        onsaved={onSaved}
+        oncancel={() => (editing = null)}
+        probeNodes={snapshot?.sources.flatMap((s) => s.nodes.map((n) => ({ instance: n.instance, hostname: n.hostname, label: n.displayName }))) ?? []}
+      />
     {/if}
 
     <div class={["tool-panel", { hidden: !showSession }]} role="tabpanel" id="server-tool-panel" aria-labelledby={showSession ? `tool-${selectedTool}` : undefined}>

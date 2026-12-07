@@ -13,7 +13,7 @@
     testSource,
     upsertSource,
   } from "../lib/backend";
-  import { collectSelectableWidgetNodes } from "../lib/widget";
+  import { collectSelectableWidgetNodes, nodeAlertsOn, serverForNode, withNodeAlerts } from "../lib/widget";
   import { MAX_TRANSFER_CONCURRENCY, sshApi } from "../lib/ssh";
   import { dockerAllowRootPatch } from "../lib/docker-ssh";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
@@ -49,18 +49,17 @@
 
   let { config, snapshot, onConfigSaved, onDockerRootConfirmed, onEditServer }: Props = $props();
 
-  const CATEGORIES: readonly { id: "servers" | "sources" | "widget" | "appearance" | "terminal" | "general"; labelKey: MessageKey }[] = [
-    { id: "servers", labelKey: "settings.tabs.servers" },
-    { id: "sources", labelKey: "settings.tabs.sources" },
-    { id: "widget", labelKey: "settings.tabs.widget" },
-    { id: "appearance", labelKey: "settings.tabs.appearance" },
-    { id: "terminal", labelKey: "settings.tabs.terminal" },
+  // General (language, look, security, backup) first; then what Pharos watches and connects to.
+  const CATEGORIES: readonly { id: "general" | "servers" | "monitoring" | "terminal"; labelKey: MessageKey }[] = [
     { id: "general", labelKey: "settings.tabs.general" },
+    { id: "servers", labelKey: "settings.tabs.servers" },
+    { id: "monitoring", labelKey: "settings.tabs.monitoring" },
+    { id: "terminal", labelKey: "settings.tabs.terminal" },
   ];
   type Category = (typeof CATEGORIES)[number]["id"];
 
   // Without a metrics source, Pharos shows nothing: open on the sources first.
-  let category = $state<Category>(untrack(() => (config.sources.length === 0 ? "sources" : "servers")));
+  let category = $state<Category>(untrack(() => (config.sources.length === 0 ? "monitoring" : "servers")));
   let icons = $state(readServerIcons());
   let transferNotice = $state<string | null>(null);
 
@@ -130,8 +129,12 @@
   let multiExecAllowRoot = $state(false);
   let multiExecAllowRootTouched = $state(false);
   let autostart = $state(false);
-  let savingGeneral = $state(false);
+  let savingMonitoring = $state(false);
+  let monitoringNotice = $state<string | null>(null);
+  let savingSecurity = $state(false);
+  let securityNotice = $state<string | null>(null);
   let generalNotice = $state<string | null>(null);
+  let nodesNotice = $state<string | null>(null);
   let widgetNotice = $state<string | null>(null);
 
   const selectableWidgetNodes = $derived(collectSelectableWidgetNodes(config, snapshot));
@@ -341,24 +344,46 @@
     }
   }
 
-  async function handleSaveGeneral(event: SubmitEvent) {
+  /** Monitoring: collection and alert thresholds. */
+  async function handleSaveMonitoring(event: SubmitEvent) {
     event.preventDefault();
-    savingGeneral = true;
-    generalNotice = null;
+    savingMonitoring = true;
+    monitoringNotice = null;
+    try {
+      onConfigSaved(
+        await saveGeneralSettings({
+          refreshIntervalSec: Number(refreshSec),
+          timeRange: defaultRange,
+          thresholds: {
+            cpuWarn: Number(cpuWarn),
+            cpuCrit: Number(cpuCrit),
+            memoryWarn: Number(memWarn),
+            memoryCrit: Number(memCrit),
+            diskWarn: Number(diskWarn),
+            diskCrit: Number(diskCrit),
+          },
+        }),
+      );
+      monitoringNotice = t("settings.general.saved");
+    } catch (err) {
+      monitoringNotice = errorText(err);
+    } finally {
+      savingMonitoring = false;
+    }
+  }
+
+  /** Security: the root switches only, sent when touched; the rest is resent as saved. */
+  async function handleSaveSecurity(event: SubmitEvent) {
+    event.preventDefault();
+    savingSecurity = true;
+    securityNotice = null;
     const dockerRootPatch = dockerAllowRootPatch(dockerAllowRoot, dockerAllowRootTouched);
     const multiExecRootPatch = dockerAllowRootPatch(multiExecAllowRoot, multiExecAllowRootTouched);
     try {
       const nextCfg = await saveGeneralSettings({
-        refreshIntervalSec: Number(refreshSec),
-        timeRange: defaultRange,
-        thresholds: {
-          cpuWarn: Number(cpuWarn),
-          cpuCrit: Number(cpuCrit),
-          memoryWarn: Number(memWarn),
-          memoryCrit: Number(memCrit),
-          diskWarn: Number(diskWarn),
-          diskCrit: Number(diskCrit),
-        },
+        refreshIntervalSec: config.refreshIntervalSec,
+        timeRange: config.timeRange,
+        thresholds: config.thresholds,
         ...(dockerRootPatch !== undefined ? { dockerAllowRoot: dockerRootPatch } : {}),
         ...(multiExecRootPatch !== undefined ? { multiExecAllowRoot: multiExecRootPatch } : {}),
       });
@@ -368,13 +393,38 @@
         onDockerRootConfirmed?.(nextCfg.dockerAllowRoot);
         dockerAllowRootTouched = false;
       }
-      generalNotice = t("settings.general.saved");
+      securityNotice = t("settings.general.saved");
     } catch (err) {
-      generalNotice = errorText(err);
+      securityNotice = errorText(err);
     } finally {
-      savingGeneral = false;
+      savingSecurity = false;
     }
   }
+
+  /** Alerts per node, saved in its source (stored secret kept: same URL and auth). */
+  async function setNodeAlerts(sourceId: string, instance: string, alerts: boolean) {
+    nodesNotice = null;
+    const src = config.sources.find((s) => s.id === sourceId);
+    if (!src) return;
+    try {
+      onConfigSaved(
+        await upsertSource({
+          id: src.id,
+          name: src.name,
+          url: src.url,
+          enabled: src.enabled,
+          authType: src.authType,
+          username: src.username,
+          secret: null,
+          clearSecret: false,
+          nodes: withNodeAlerts(src.nodes, instance, alerts),
+        }),
+      );
+    } catch (err) {
+      nodesNotice = errorText(err);
+    }
+  }
+
 </script>
 
 <section class="settings-view" aria-label={t("settings.viewAria")}>
@@ -425,13 +475,14 @@
     {/if}
     <p class="hint">{t("settings.servers.hint")}</p>
   </div>
-  {:else if category === "sources"}
+  {:else if category === "monitoring"}
   <div class="section-block">
     <div class="section-head">
-      <h2>{t("settings.sources.title")}</h2>
+      <h2>{t("settings.monitoring.collectorTitle")}</h2>
       <button type="button" class="btn-ghost" onclick={startNewSource}>{t("settings.sources.newButton")}</button>
     </div>
 
+    <p class="hint">{t("settings.monitoring.collectorHint")}</p>
     {#if config.sources.length === 0}
       <p class="hint">{t("settings.sources.empty")}</p>
     {:else}
@@ -596,7 +647,62 @@
       {/if}
     </form>
   </div>
-  {:else if category === "widget"}
+  <form class="section-block" onsubmit={handleSaveMonitoring}>
+    <div class="section-head"><h2>{t("settings.monitoring.collectTitle")}</h2></div>
+    <div class="field-row">
+      <label>
+        <span>{t("settings.general.refreshInterval")}</span>
+        <input type="number" min="5" max="300" bind:value={refreshSec} />
+      </label>
+      <label>
+        <span>{t("settings.general.defaultRange")}</span>
+        <select bind:value={defaultRange}>
+          <option value="15m">{t("settings.general.range15m")}</option>
+          <option value="1h">{t("settings.general.range1h")}</option>
+          <option value="6h">{t("settings.general.range6h")}</option>
+        </select>
+      </label>
+    </div>
+
+    <span class="sub-title">{t("settings.monitoring.thresholdsTitle")}</span>
+    <div class="thresholds-grid">
+      <label>
+        <span>{t("settings.general.cpuWarn")}</span>
+        <input type="number" min="1" max="99" bind:value={cpuWarn} />
+      </label>
+      <label>
+        <span>{t("settings.general.cpuCrit")}</span>
+        <input type="number" min="1" max="100" bind:value={cpuCrit} />
+      </label>
+      <label>
+        <span>{t("settings.general.ramWarn")}</span>
+        <input type="number" min="1" max="99" bind:value={memWarn} />
+      </label>
+      <label>
+        <span>{t("settings.general.ramCrit")}</span>
+        <input type="number" min="1" max="100" bind:value={memCrit} />
+      </label>
+      <label>
+        <span>{t("settings.general.diskWarn")}</span>
+        <input type="number" min="1" max="99" bind:value={diskWarn} />
+      </label>
+      <label>
+        <span>{t("settings.general.diskCrit")}</span>
+        <input type="number" min="1" max="100" bind:value={diskCrit} />
+      </label>
+    </div>
+    <p class="hint">{t("settings.monitoring.thresholdsHint")}</p>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" disabled={savingMonitoring}>
+        {savingMonitoring ? t("common.applying") : t("common.apply")}
+      </button>
+    </div>
+    {#if monitoringNotice}
+      <p class="banner banner-ok">{monitoringNotice}</p>
+    {/if}
+  </form>
+
   <div class="section-block">
     <div class="section-head">
       <h2>{t("settings.widget.title")}</h2>
@@ -673,32 +779,6 @@
       </div>
     {/if}
 
-    <div class="widget-checks-row">
-      <span class="sub-title">{t("settings.widget.serversTitle")}</span>
-      {#if selectableWidgetNodes.length === 0}
-        <p class="hint">{t("settings.widget.noServers")}</p>
-      {:else}
-        <div class="widget-server-checks">
-          {#each selectableWidgetNodes as srv (srv.key)}
-            <label class="checkbox-inline">
-              <input
-                type="checkbox"
-                checked={isWidgetNodeChecked(srv.key)}
-                onchange={(e) =>
-                  toggleWidgetNode(srv.key, (e.currentTarget as HTMLInputElement).checked)}
-              />
-              <span>
-                {srv.label}
-                {#if multipleSources}
-                  <small class="sub-meta">({srv.sourceName})</small>
-                {/if}
-              </span>
-            </label>
-          {/each}
-        </div>
-      {/if}
-    </div>
-
     <div class="checkbox-row">
       <label class="checkbox-inline">
         <input
@@ -732,12 +812,75 @@
     {/if}
   </div>
 
-  {:else if category === "appearance"}
-  <AppearanceSettings />
+  <div class="section-block">
+    <div class="section-head"><h2>{t("settings.monitoring.nodesTitle")}</h2></div>
+    <p class="hint">{t("settings.monitoring.nodesHint")}</p>
+    {#if selectableWidgetNodes.length === 0}
+      <p class="hint">{t("settings.widget.noServers")}</p>
+    {:else}
+      <table class="nodes-table">
+        <thead>
+          <tr>
+            <th scope="col">{t("settings.monitoring.nodeColumn")}</th>
+            <th scope="col">{t("settings.monitoring.sshColumn")}</th>
+            <th scope="col">{t("settings.monitoring.widgetColumn")}</th>
+            <th scope="col">{t("settings.monitoring.alertsColumn")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each selectableWidgetNodes as node (node.key)}
+            {@const linked = serverForNode(config.sshServers, node)}
+            <tr>
+              <th scope="row">
+                <span class="node-name">{node.label}</span>
+                <small class="sub-meta">{node.instance}{#if multipleSources} · {node.sourceName}{/if}</small>
+              </th>
+              <td>{#if linked}{linked.label}{:else}<span class="sub-meta">{t("settings.monitoring.noSshServer")}</span>{/if}</td>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={t("settings.monitoring.widgetAria", { name: node.label })}
+                  checked={isWidgetNodeChecked(node.key)}
+                  onchange={(e) => toggleWidgetNode(node.key, (e.currentTarget as HTMLInputElement).checked)}
+                />
+              </td>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={t("settings.monitoring.alertsAria", { name: node.label })}
+                  checked={nodeAlertsOn(config, node.sourceId, node.instance)}
+                  onchange={(e) => setNodeAlerts(node.sourceId, node.instance, (e.currentTarget as HTMLInputElement).checked)}
+                />
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+    {#if nodesNotice}
+      <p class="banner banner-error" role="alert">{nodesNotice}</p>
+    {/if}
+  </div>
   {:else if category === "terminal"}
   <TerminalSettings />
+
+  <div class="section-block">
+    <div class="section-head"><h2>{t("settings.general.transfersTitle")}</h2></div>
+    <label class="inline-field">
+      <span>{t("settings.general.simultaneousTransfers")}</span>
+      <select value={config.transferConcurrency} onchange={(e) => setConcurrency(Number(e.currentTarget.value))}>
+        {#each Array.from({ length: MAX_TRANSFER_CONCURRENCY }, (_, i) => i + 1) as n (n)}
+          <option value={n}>{n}</option>
+        {/each}
+      </select>
+    </label>
+    <p class="hint">{t("settings.general.transfersHint")}</p>
+    {#if transferNotice}
+      <p class="banner banner-error" role="alert">{transferNotice}</p>
+    {/if}
+  </div>
   {:else}
-  <form class="section-block" onsubmit={handleSaveGeneral}>
+  <div class="section-block">
     <div class="section-head">
       <h2>{t("settings.general.title")}</h2>
     </div>
@@ -756,112 +899,59 @@
       </label>
     </div>
 
-    <div class="field-row">
-      <label>
-        <span>{t("settings.general.refreshInterval")}</span>
-        <input type="number" min="5" max="300" bind:value={refreshSec} />
-      </label>
-      <label>
-        <span>{t("settings.general.defaultRange")}</span>
-        <select bind:value={defaultRange}>
-          <option value="15m">{t("settings.general.range15m")}</option>
-          <option value="1h">{t("settings.general.range1h")}</option>
-          <option value="6h">{t("settings.general.range6h")}</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="thresholds-grid">
-      <label>
-        <span>{t("settings.general.cpuWarn")}</span>
-        <input type="number" min="1" max="99" bind:value={cpuWarn} />
-      </label>
-      <label>
-        <span>{t("settings.general.cpuCrit")}</span>
-        <input type="number" min="1" max="100" bind:value={cpuCrit} />
-      </label>
-      <label>
-        <span>{t("settings.general.ramWarn")}</span>
-        <input type="number" min="1" max="99" bind:value={memWarn} />
-      </label>
-      <label>
-        <span>{t("settings.general.ramCrit")}</span>
-        <input type="number" min="1" max="100" bind:value={memCrit} />
-      </label>
-      <label>
-        <span>{t("settings.general.diskWarn")}</span>
-        <input type="number" min="1" max="99" bind:value={diskWarn} />
-      </label>
-      <label>
-        <span>{t("settings.general.diskCrit")}</span>
-        <input type="number" min="1" max="100" bind:value={diskCrit} />
-      </label>
-    </div>
-
     <label class="checkbox-inline">
       <input type="checkbox" checked={autostart} onchange={handleToggleAutostart} />
       <span>{t("settings.general.autostart")}</span>
     </label>
 
-    <fieldset class="security-group">
-      <legend>{t("settings.general.securityLegend")}</legend>
-      <div class="docker-root-setting">
-        <label class="checkbox-inline">
-          <input
-            type="checkbox"
-            checked={dockerAllowRoot}
-            onchange={(e) => {
-              dockerAllowRoot = (e.currentTarget as HTMLInputElement).checked;
-              dockerAllowRootTouched = true;
-            }}
-          />
-          <span>{t("settings.general.dockerAllowRoot")}</span>
-        </label>
-        <p class="hint">{t("settings.general.dockerAllowRootHint")}</p>
-      </div>
-
-      <div class="docker-root-setting">
-        <label class="checkbox-inline">
-          <input
-            type="checkbox"
-            checked={multiExecAllowRoot}
-            onchange={(e) => {
-              multiExecAllowRoot = (e.currentTarget as HTMLInputElement).checked;
-              multiExecAllowRootTouched = true;
-            }}
-          />
-          <span>{t("settings.general.multiExecAllowRoot")}</span>
-        </label>
-        <p class="hint">{t("settings.general.multiExecAllowRootHint")}</p>
-      </div>
-    </fieldset>
-
-    <div class="form-actions">
-      <button type="submit" class="btn-primary" disabled={savingGeneral}>
-        {savingGeneral ? t("common.applying") : t("common.apply")}
-      </button>
-    </div>
-
     {#if generalNotice}
-      <p class="banner banner-ok">{generalNotice}</p>
-    {/if}
-  </form>
-
-  <div class="section-block">
-    <div class="section-head"><h2>{t("settings.general.transfersTitle")}</h2></div>
-    <label class="inline-field">
-      <span>{t("settings.general.simultaneousTransfers")}</span>
-      <select value={config.transferConcurrency} onchange={(e) => setConcurrency(Number(e.currentTarget.value))}>
-        {#each Array.from({ length: MAX_TRANSFER_CONCURRENCY }, (_, i) => i + 1) as n (n)}
-          <option value={n}>{n}</option>
-        {/each}
-      </select>
-    </label>
-    <p class="hint">{t("settings.general.transfersHint")}</p>
-    {#if transferNotice}
-      <p class="banner banner-error" role="alert">{transferNotice}</p>
+      <p class="banner banner-error" role="alert">{generalNotice}</p>
     {/if}
   </div>
+
+  <AppearanceSettings />
+
+  <form class="section-block" onsubmit={handleSaveSecurity}>
+    <div class="section-head"><h2>{t("settings.security.title")}</h2></div>
+    <div class="docker-root-setting">
+      <label class="checkbox-inline">
+        <input
+          type="checkbox"
+          checked={dockerAllowRoot}
+          onchange={(e) => {
+            dockerAllowRoot = (e.currentTarget as HTMLInputElement).checked;
+            dockerAllowRootTouched = true;
+          }}
+        />
+        <span>{t("settings.general.dockerAllowRoot")}</span>
+      </label>
+      <p class="hint">{t("settings.general.dockerAllowRootHint")}</p>
+    </div>
+
+    <div class="docker-root-setting">
+      <label class="checkbox-inline">
+        <input
+          type="checkbox"
+          checked={multiExecAllowRoot}
+          onchange={(e) => {
+            multiExecAllowRoot = (e.currentTarget as HTMLInputElement).checked;
+            multiExecAllowRootTouched = true;
+          }}
+        />
+        <span>{t("settings.general.multiExecAllowRoot")}</span>
+      </label>
+      <p class="hint">{t("settings.general.multiExecAllowRootHint")}</p>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" disabled={savingSecurity}>
+        {savingSecurity ? t("common.applying") : t("common.apply")}
+      </button>
+    </div>
+    {#if securityNotice}
+      <p class="banner banner-ok">{securityNotice}</p>
+    {/if}
+  </form>
 
   <SettingsImportExport {onConfigSaved} />
   {/if}
@@ -910,20 +1000,32 @@
   .widget-options:disabled {
     opacity: 0.5;
   }
-  .security-group {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .security-group legend {
-    padding: 0 6px;
+  .nodes-table {
+    width: 100%;
+    border-collapse: collapse;
     font-size: var(--font-size-sm);
+  }
+  .nodes-table th,
+  .nodes-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+  }
+  .nodes-table thead th {
+    color: var(--muted);
     font-weight: 600;
-    color: var(--text);
+  }
+  .nodes-table th[scope="row"] {
+    font-weight: 500;
+  }
+  .nodes-table th[scope="row"] .sub-meta {
+    display: block;
+  }
+  .nodes-table td:nth-child(n + 3),
+  .nodes-table thead th:nth-child(n + 3) {
+    text-align: center;
+    width: 5.5rem;
   }
   .server-row {
     display: flex;

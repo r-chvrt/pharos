@@ -132,7 +132,8 @@ fn fleet_summary(sources: &[SourceSnapshot]) -> (HealthStatus, FleetSummary) {
         if source.error.is_some() {
             source_errors += 1;
         }
-        for node in &source.nodes {
+        // A node with alerts turned off never changes the overall status.
+        for node in source.nodes.iter().filter(|n| !n.alerts_muted) {
             total_nodes += 1;
             match node.status {
                 HealthStatus::Ok => ok_nodes += 1,
@@ -208,6 +209,7 @@ mod tests {
             }],
             cpu_history: Vec::new(),
             memory_history: Vec::new(),
+            alerts_muted: false,
         }
     }
 
@@ -261,8 +263,15 @@ mod tests {
         assert_eq!(st, HealthStatus::Warning);
         assert_eq!(msg, "Pharos — 1 alerte");
         assert_eq!(
-            evaluate_fleet_health(&[snap], Locale::Es).1,
+            evaluate_fleet_health(std::slice::from_ref(&snap), Locale::Es).1,
             "Pharos — 1 alerta"
         );
+
+        // Alerts turned off on the warning node: it no longer counts.
+        let mut muted = snap;
+        muted.nodes[1].alerts_muted = true;
+        let (st, msg) = evaluate_fleet_health(&[muted], Locale::En);
+        assert_eq!(st, HealthStatus::Ok);
+        assert_eq!(msg, "Pharos — 1/1 servers OK");
     }
 }

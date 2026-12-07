@@ -13,6 +13,7 @@ import type {
   SourceSaveInput,
   SourceSnapshot,
   SourceTestResult,
+  SshServerConfig,
   SparkPoint,
   Thresholds,
   TimeRange,
@@ -39,6 +40,26 @@ const DEFAULT_WIDGET_CONFIG: WidgetConfig = {
   x: null,
   y: null,
 };
+
+function demoServer(id: string, label: string, host: string, username: string, probe: string): SshServerConfig {
+  return {
+    id,
+    label,
+    host,
+    prometheusLabel: probe,
+    port: 22,
+    username,
+    authMethod: "key",
+    keyPath: null,
+    hostKeyFingerprint: null,
+    hasSecret: false,
+    sftpRoots: [],
+    keepaliveSec: 30,
+    allowRoot: false,
+    skipRootConfirm: false,
+    allowWrites: false,
+  };
+}
 
 const DEFAULT_MOCK_CONFIG: AppConfig = {
   sources: [
@@ -68,7 +89,11 @@ const DEFAULT_MOCK_CONFIG: AppConfig = {
     diskCrit: 90,
   },
   widget: DEFAULT_WIDGET_CONFIG,
-  sshServers: [],
+  // Labeled preview data (documentation addresses), linked to the demo nodes by their probe.
+  sshServers: [
+    demoServer("demo-arcturus", "arcturus", "192.0.2.10", "deploy", "arcturus:9100"),
+    demoServer("demo-zephyr", "Zephyr", "192.0.2.11", "alice", "srv-alpha:9100"),
+  ],
   transferConcurrency: 1,
   dockerAllowRoot: false,
   multiExecAllowRoot: false,
@@ -231,6 +256,7 @@ function buildMockSourceSnapshot(source: SourceConfig, cfg: AppConfig): SourceSn
       baseNode.displayName = disp.alias;
     }
     baseNode.status = evaluateMockNodeStatus(baseNode, cfg.thresholds);
+    baseNode.alertsMuted = disp?.alerts === false;
     return baseNode;
   });
 
@@ -260,19 +286,12 @@ function buildMockSourceSnapshot(source: SourceConfig, cfg: AppConfig): SourceSn
 function buildMockFleet(cfg: AppConfig): FleetSnapshot {
   const enabled = cfg.sources.filter((s) => s.enabled);
   const sources = enabled.map((s) => buildMockSourceSnapshot(s, cfg));
-  const totalNodes = sources.reduce((acc, s) => acc + s.nodes.length, 0);
-  const warnCount = sources.reduce(
-    (acc, s) => acc + s.nodes.filter((n) => n.status === "warning").length,
-    0,
-  );
-  const critCount = sources.reduce(
-    (acc, s) => acc + s.nodes.filter((n) => n.status === "critical").length,
-    0,
-  );
-  const offlineCount = sources.reduce(
-    (acc, s) => acc + s.nodes.filter((n) => n.status === "offline").length,
-    0,
-  );
+  // Like the backend: a node with alerts turned off never changes the overall status.
+  const counted = sources.flatMap((s) => s.nodes).filter((n) => !n.alertsMuted);
+  const totalNodes = counted.length;
+  const warnCount = counted.filter((n) => n.status === "warning").length;
+  const critCount = counted.filter((n) => n.status === "critical").length;
+  const offlineCount = counted.filter((n) => n.status === "offline").length;
 
   let status: HealthStatus = "ok";
   let summary = `Pharos — ${totalNodes}/${totalNodes} serveurs OK`;

@@ -48,6 +48,10 @@ pub struct NodeDisplayConfig {
     /// container interfaces instead of the host's).
     #[serde(default)]
     pub hide_network: bool,
+    /// Counted in the overall status (tray, flyout, widget). Off: the node
+    /// still shows its metrics but never raises an alert.
+    #[serde(default = "default_true")]
+    pub alerts: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -320,6 +324,9 @@ pub struct NodeMetrics {
     pub disks: Vec<DiskMetrics>,
     pub cpu_history: Vec<SparkPoint>,
     pub memory_history: Vec<SparkPoint>,
+    /// Alerts turned off for this node: left out of the overall status.
+    #[serde(default)]
+    pub alerts_muted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

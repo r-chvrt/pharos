@@ -25,6 +25,8 @@ export interface NodeDisplayConfig {
   hidden: boolean;
   /** Drop this node's network rates (exporter reporting container interfaces). */
   hideNetwork?: boolean;
+  /** Counted in the overall status; absent means on. */
+  alerts?: boolean;
 }
 
 export interface SourceConfig {
@@ -157,6 +159,8 @@ export interface NodeMetrics {
   disks: DiskMetrics[];
   cpuHistory: SparkPoint[];
   memoryHistory: SparkPoint[];
+  /** Alerts turned off for this node: left out of the overall status. */
+  alertsMuted?: boolean;
 }
 
 export interface SourceSnapshot {

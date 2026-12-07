@@ -5,6 +5,9 @@ import {
   lightStatusLabel,
   pickPrimaryDisk,
   widgetNodeKey,
+  nodeAlertsOn,
+  serverForNode,
+  withNodeAlerts,
 } from "./widget";
 import type { AppConfig, FleetSnapshot, NodeMetrics, WidgetConfig } from "./types";
 
@@ -166,6 +169,36 @@ describe("widget helpers", () => {
     expect(selectable.map((s) => [s.key, s.label])).toEqual([
       ["lan:arcturus", "Arcturus"],
       ["lan:offline-node:9100", "Backup"],
+    ]);
+  });
+});
+
+describe("servers and alerts in Monitoring", () => {
+  const servers = [
+    { id: "a", prometheusLabel: "srv-alpha:9100" },
+    { id: "b", prometheusLabel: "beta" },
+    { id: "c", prometheusLabel: null },
+  ];
+
+  test("links a node to the SSH server whose probe names it", () => {
+    expect(serverForNode(servers, { instance: "srv-alpha:9100" })?.id).toBe("a");
+    expect(serverForNode(servers, { instance: "beta:9100" })?.id).toBe("b");
+    expect(serverForNode(servers, { instance: "10.0.0.5:9100", hostname: "beta" })?.id).toBe("b");
+    expect(serverForNode(servers, { instance: "gamma:9100", hostname: "gamma" })).toBeNull();
+  });
+
+  test("alerts are on by default and set per node", () => {
+    const nodes = [{ instance: "a:9100", alias: "A", hidden: false }];
+    const config = { sources: [{ id: "lan", nodes }] } as unknown as Pick<AppConfig, "sources">;
+    expect(nodeAlertsOn(config, "lan", "a:9100")).toBe(true);
+    expect(nodeAlertsOn(config, "lan", "discovered:9100")).toBe(true);
+
+    const muted = withNodeAlerts(nodes, "a:9100", false);
+    expect(muted).toEqual([{ instance: "a:9100", alias: "A", hidden: false, alerts: false }]);
+    expect(nodes[0]).not.toHaveProperty("alerts");
+    expect(withNodeAlerts(nodes, "b:9100", false)).toEqual([
+      { instance: "a:9100", alias: "A", hidden: false },
+      { instance: "b:9100", alias: null, hidden: false, alerts: false },
     ]);
   });
 });

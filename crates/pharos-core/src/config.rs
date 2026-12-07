@@ -353,6 +353,7 @@ fn sanitize_nodes(nodes: Vec<NodeDisplayConfig>) -> Vec<NodeDisplayConfig> {
             alias,
             hidden: node.hidden,
             hide_network: node.hide_network,
+            alerts: node.alerts,
         });
     }
     out
@@ -671,6 +672,7 @@ mod tests {
                     alias: Some("Arcturus".to_string()),
                     hidden: false,
                     hide_network: false,
+                    alerts: true,
                 }],
             },
             &store,
@@ -864,6 +866,13 @@ mod tests {
             label: "État".into(),
             command: "uptime".into(),
         }
+    }
+
+    #[test]
+    fn node_alerts_default_to_on_in_legacy_config() {
+        let node: NodeDisplayConfig =
+            serde_json::from_str(r#"{"instance":"a:9100","alias":null,"hidden":false}"#).unwrap();
+        assert!(node.alerts);
     }
 
     #[test]

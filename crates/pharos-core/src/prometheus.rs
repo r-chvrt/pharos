@@ -423,6 +423,7 @@ impl PrometheusClient {
                 disks: disks_map.get(&instance).cloned().unwrap_or_default(),
                 cpu_history: cpu_hist_map.get(&instance).cloned().unwrap_or_default(),
                 memory_history: mem_hist_map.get(&instance).cloned().unwrap_or_default(),
+                alerts_muted: display_cfg.is_some_and(|c| !c.alerts),
             };
             node.status = evaluate_node_health(&node, thresholds);
             nodes.push(node);
@@ -841,18 +842,21 @@ mod tests {
                     alias: Some("Arcturus Home".to_string()),
                     hidden: false,
                     hide_network: false,
+                    alerts: true,
                 },
                 NodeDisplayConfig {
                     instance: "srv-alpha:9100".to_string(),
                     alias: None,
                     hidden: false,
                     hide_network: false,
+                    alerts: true,
                 },
                 NodeDisplayConfig {
                     instance: "secret-hidden:9100".to_string(),
                     alias: None,
                     hidden: true,
                     hide_network: false,
+                    alerts: true,
                 },
             ],
         };
@@ -997,6 +1001,7 @@ mod tests {
             alias: Some("My server".into()),
             hidden: false,
             hide_network: true,
+            alerts: true,
         });
         let snapshot = client
             .fetch_source(

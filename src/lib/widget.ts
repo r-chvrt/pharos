@@ -3,7 +3,9 @@ import type {
   DiskMetrics,
   FleetSnapshot,
   HealthStatus,
+  NodeDisplayConfig,
   NodeMetrics,
+  SshServerConfig,
   WidgetConfig,
 } from "./types";
 
@@ -20,6 +22,32 @@ export interface SelectableWidgetNode {
   sourceName: string;
   instance: string;
   label: string;
+  /** Host name reported by the exporter, when the snapshot has the node. */
+  hostname?: string;
+}
+
+/**
+ * The SSH server whose Prometheus probe points at this node: its instance
+ * (`host:9100`), the instance's host part, or the exporter's host name.
+ */
+export function serverForNode<T extends Pick<SshServerConfig, "prometheusLabel">>(
+  servers: readonly T[],
+  node: Pick<SelectableWidgetNode, "instance" | "hostname">,
+): T | null {
+  const names = new Set([node.instance, node.instance.split(":")[0], node.hostname].filter(Boolean));
+  return servers.find((s) => !!s.prometheusLabel && names.has(s.prometheusLabel.trim())) ?? null;
+}
+
+/** Alerts are on unless the source's node entry turns them off. */
+export function nodeAlertsOn(config: Pick<AppConfig, "sources">, sourceId: string, instance: string): boolean {
+  const source = config.sources.find((s) => s.id === sourceId);
+  return source?.nodes.find((n) => n.instance === instance)?.alerts !== false;
+}
+
+/** The source's node entries with this node's alerts set; adds the entry when the node was only discovered. */
+export function withNodeAlerts(nodes: readonly NodeDisplayConfig[], instance: string, alerts: boolean): NodeDisplayConfig[] {
+  if (!nodes.some((n) => n.instance === instance)) return [...nodes, { instance, alias: null, hidden: false, alerts }];
+  return nodes.map((n) => (n.instance === instance ? { ...n, alerts } : { ...n }));
 }
 
 export function widgetNodeKey(sourceId: string, instance: string): string {
@@ -100,6 +128,7 @@ export function collectSelectableWidgetNodes(
           sourceName: source.sourceName,
           instance: node.instance,
           label: node.displayName,
+          hostname: node.hostname,
         });
       }
     }
