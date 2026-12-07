@@ -14,11 +14,20 @@
   import TerminalView from "./TerminalView.svelte";
   import FilesView from "./FilesView.svelte";
   import ServerDockerView from "./ServerDockerView.svelte";
+  import DockerAlertBanner from "./DockerAlertBanner.svelte";
   import RootConfirm from "./RootConfirm.svelte";
   import MultiExecView from "./MultiExecView.svelte";
   import CommandView from "./CommandView.svelte";
   import { dockerApi, dockerSourceFor, type DockerSnapshot } from "../lib/docker";
-  import { isDockerAllowedForServer } from "../lib/docker-ssh";
+  import { isDockerAllowedForServer, pollIntervalMs, sshDockerApi, type SshDockerContainer } from "../lib/docker-ssh";
+  import {
+    DockerAlertTracker,
+    ensureNotificationPermission,
+    readDockerAlertsEnabled,
+    sendLocalContainerNotification,
+    writeDockerAlertsEnabled,
+    type ContainerAlert,
+  } from "../lib/docker-alerts";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
 
   const SIDEBAR_COLLAPSED_KEY = "pharos.sidebar.collapsed";
@@ -57,6 +66,10 @@
   let views = $state<Record<string, "terminal" | "files" | "commands" | "docker">>({});
   let dockerSnapshot = $state<DockerSnapshot | null>(null);
   let dockerRootConfirmed = $state(false);
+  const dockerAlertTracker = new DockerAlertTracker();
+  const dockerUnavailableServers = new Set<string>();
+  let dockerAlertsEnabled = $state(readDockerAlertsEnabled());
+  let dockerAlerts = $state<ContainerAlert[]>([]);
   let closePrompt = $state(false);
   let unlistenConfig: (() => void) | null = null;
   let unlistenSnapshot: (() => void) | null = null;
@@ -259,7 +272,83 @@
 
   function onStatus(serverId: string, tab: TabState) {
     terminalStates[serverId] = tab;
+    if (tab.status !== "connected") {
+      dockerAlertTracker.resetServer(serverId);
+      dockerUnavailableServers.delete(serverId);
+    }
   }
+
+  function handleObservedContainers(server: SshServerConfig, list: SshDockerContainer[]) {
+    if (!dockerAlertsEnabled) return;
+    const triggered = dockerAlertTracker.observe(server.id, server.label, list);
+    if (triggered.length === 0) return;
+    const byKey = new Map(dockerAlerts.map((a) => [a.key, a]));
+    for (const alert of triggered) {
+      byKey.set(alert.key, alert);
+      sendLocalContainerNotification(alert);
+    }
+    dockerAlerts = [...byKey.values()];
+  }
+
+  function toggleDockerAlerts(enabled: boolean) {
+    dockerAlertsEnabled = enabled;
+    writeDockerAlertsEnabled(enabled);
+    if (enabled) {
+      void ensureNotificationPermission();
+    } else {
+      dockerAlertTracker.clear();
+      dockerAlerts = [];
+    }
+  }
+
+  function openDockerFromAlert(serverId: string) {
+    const server = servers.find((s) => s.id === serverId);
+    if (!server) return;
+    showSettings = false;
+    showMultiExec = false;
+    editing = null;
+    if (!openServerIds.includes(serverId)) openServerIds = [...openServerIds, serverId];
+    activeServerId = serverId;
+    views[serverId] = "docker";
+    dockerAlerts = dockerAlerts.filter((a) => a.serverId !== serverId);
+  }
+
+  // Background polling for container stop / unhealthy transitions across connected servers,
+  // even when the Docker tab is closed.
+  $effect(() => {
+    if (!dockerAlertsEnabled || lock.locked || !config) return;
+    const interval = pollIntervalMs(config.refreshIntervalSec);
+    const eligible = servers.filter((server) => {
+      if (terminalStates[server.id]?.status !== "connected") return false;
+      if (!dockerAllowed(server)) return false;
+      if (server.username === "root" && !dockerRootConfirmed) return false;
+      return !dockerUnavailableServers.has(server.id);
+    });
+    if (eligible.length === 0) return;
+
+    let cancelled = false;
+    const poll = async () => {
+      for (const server of eligible) {
+        if (cancelled) return;
+        try {
+          const list = await sshDockerApi.ps(server.id);
+          if (!cancelled) handleObservedContainers(server, list);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes("docker_unavailable") || msg.includes("root_refused")) {
+            dockerUnavailableServers.add(server.id);
+          }
+        }
+      }
+    };
+
+    void poll();
+    const timer = setInterval(() => void poll(), interval);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  });
 
   let rootPrompt = $state<{
     server: SshServerConfig;
@@ -513,6 +602,12 @@
     {#if showMultiExec}
       <MultiExecView {servers} {tabStatus} allowRoot={config?.multiExecAllowRoot ?? false} onclose={() => (showMultiExec = false)} />
     {/if}
+    <DockerAlertBanner
+      alerts={dockerAlerts}
+      onOpenDocker={openDockerFromAlert}
+      onDismiss={(key) => (dockerAlerts = dockerAlerts.filter((a) => a.key !== key))}
+      onDismissAll={() => (dockerAlerts = [])}
+    />
     <div class="session-workspace" class:hidden={showSettings || showMultiExec}>
     {#if showSession}
       {@const live = connection.status === "connected" || connection.status === "connecting"}
@@ -584,6 +679,9 @@
               rootNeedsConfirm={server.username === "root" && !dockerRootConfirmed}
               onConfirmRoot={confirmDockerRoot}
               onRefuseRoot={() => (views[id] = "terminal")}
+              alertsEnabled={dockerAlertsEnabled}
+              onToggleAlerts={toggleDockerAlerts}
+              onContainers={(list) => handleObservedContainers(server, list)}
             />
           {/if}
         {/if}

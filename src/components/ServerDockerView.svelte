@@ -29,6 +29,12 @@
     onConfirmRoot?: () => Promise<void>;
     /** Refuses inherited root Docker access and leaves the tab without running any command. */
     onRefuseRoot?: () => void;
+    /** Whether local container stop/unhealthy alerts are active. */
+    alertsEnabled?: boolean;
+    /** Toggles local container alerts. */
+    onToggleAlerts?: (enabled: boolean) => void;
+    /** Feeds freshly fetched containers into the shared alert tracker. */
+    onContainers?: (rows: SshDockerContainer[]) => void;
   }
 
   let {
@@ -39,6 +45,9 @@
     rootNeedsConfirm = false,
     onConfirmRoot,
     onRefuseRoot,
+    alertsEnabled = true,
+    onToggleAlerts,
+    onContainers,
   }: Props = $props();
 
   let containers = $state<SshDockerContainer[] | null>(null);
@@ -76,6 +85,7 @@
       containers = await sshDockerApi.ps(server.id);
       error = null;
       refreshedAt = new Date();
+      onContainers?.(containers);
       if (selected) selected = containers.find((c) => c.id === selected!.id) ?? selected;
     } catch (err) {
       error = dockerErrorMessage(err);
@@ -161,6 +171,16 @@
     </div>
     {#if !rootNeedsConfirm}
       <input type="search" placeholder={t("docker.filterPlaceholder")} bind:value={query} spellcheck="false" aria-label={t("docker.filterAria")} />
+      {#if onToggleAlerts}
+        <label class="alerts-toggle" title={t("docker.alertsToggleTitle")}>
+          <input
+            type="checkbox"
+            checked={alertsEnabled}
+            onchange={(e) => onToggleAlerts((e.currentTarget as HTMLInputElement).checked)}
+          />
+          <span>{t("docker.alertsToggle")}</span>
+        </label>
+      {/if}
       <button type="button" class="btn-secondary" disabled={loading} onclick={refresh}>{loading ? "…" : t("common.refresh")}</button>
     {/if}
   </header>
@@ -286,12 +306,13 @@
 
 <style>
   .server-docker { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px; gap: 10px; overflow: hidden; }
-  .toolbar { display: flex; align-items: center; gap: 10px; }
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .alerts-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--muted); cursor: pointer; }
   .title { display: flex; align-items: center; gap: 8px; margin-right: auto; }
   .title h1 { margin: 0; font-size: var(--font-size-2xl); }
   .badge { font-size: var(--font-size-xs); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
   .badge.demo { border-color: var(--warn); color: var(--warn); }
-  .toolbar input { min-width: 220px; }
+  .toolbar input[type="search"] { min-width: 220px; }
   .counters { display: flex; flex-wrap: wrap; gap: 8px; }
   .counter { display: flex; flex-direction: column; align-items: flex-start; min-width: 92px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
   button.counter { cursor: pointer; }
