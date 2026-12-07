@@ -59,6 +59,12 @@ export interface TabState {
 
 export const INITIAL_TAB: TabState = { status: "idle", error: null, exitStatus: null };
 
+/** Sidebar connection bar: connected, connecting, or not connected (never opened, closed, failed). */
+export function linkState(status: TabStatus | undefined): "up" | "pending" | "down" {
+  if (status === "connected") return "up";
+  return status === "connecting" ? "pending" : "down";
+}
+
 /** Pure state machine for a terminal tab; output events do not change state. */
 export function reduceTab(tab: TabState, event: SessionEvent): TabState {
   switch (event.type) {

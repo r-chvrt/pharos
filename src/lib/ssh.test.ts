@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { applyLanguage } from "./locale";
 import {
+  linkState,
   INITIAL_TAB,
   base64ToBytes,
   countdownRemaining,
@@ -215,5 +216,13 @@ describe("server form", () => {
     const view = { code: "auth_rejected", message: "Authentification refusée", fingerprint: null, expected: null };
     expect(toErrorView(view)).toEqual(view);
     expect(toErrorView("Session fermée").code).toBe("unknown");
+  });
+});
+
+describe("sidebar connection bar", () => {
+  test("is green only when connected, amber while connecting, red otherwise", () => {
+    expect(linkState("connected")).toBe("up");
+    expect(linkState("connecting")).toBe("pending");
+    for (const status of ["idle", "closed", "error", undefined] as const) expect(linkState(status)).toBe("down");
   });
 });

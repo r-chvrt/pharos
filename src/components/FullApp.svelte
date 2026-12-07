@@ -4,7 +4,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
-  import { INITIAL_TAB, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
+  import { INITIAL_TAB, linkState, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
   import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
@@ -387,7 +387,7 @@
         {@const current = showSession && activeServerId === server.id}
         {@const action = openServerIds.includes(server.id) ? t("full.showServer") : t("full.connectServer")}
         {@const status = statusLabel(terminalStates[server.id] ?? INITIAL_TAB)}
-        <li class:active={current} class:root={server.username === "root"}>
+        <li class:active={current} class:root={server.username === "root"} data-link={linkState(tabStatus[server.id])}>
           {#if collapsed}
             <button
               type="button"
@@ -859,8 +859,9 @@
   li.active {
     background: var(--surface-hover);
   }
-  li.active::before,
-  li.root::before {
+  /* Connection bar: green when connected, amber while connecting, red otherwise. */
+  li[data-link]::before,
+  li[data-link] .server-chip::before {
     content: "";
     position: absolute;
     left: 0;
@@ -868,7 +869,15 @@
     bottom: 8px;
     width: 3px;
     border-radius: var(--radius-full);
-    background: var(--accent);
+    background: var(--crit);
+  }
+  li[data-link="up"]::before,
+  li[data-link="up"] .server-chip::before {
+    background: var(--ok);
+  }
+  li[data-link="pending"]::before,
+  li[data-link="pending"] .server-chip::before {
+    background: var(--warn);
   }
   li.root {
     background: color-mix(in srgb, var(--crit) 7%, transparent);
@@ -879,9 +888,6 @@
   li.root.active {
     background: color-mix(in srgb, var(--crit) 22%, var(--surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 55%, transparent);
-  }
-  li.root::before {
-    background: var(--crit);
   }
   .sidebar.collapsed ul {
     padding: 0 6px 8px;
@@ -910,16 +916,8 @@
   li.active .server-chip {
     background: var(--surface-hover);
   }
-  li.active .server-chip::before,
-  li.root .server-chip::before {
-    content: "";
-    position: absolute;
+  li[data-link] .server-chip::before {
     left: -6px;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: var(--radius-full);
-    background: var(--accent);
   }
   li.root .server-chip {
     background: color-mix(in srgb, var(--crit) 10%, transparent);
@@ -930,9 +928,6 @@
   li.root.active .server-chip {
     background: color-mix(in srgb, var(--crit) 24%, var(--surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 60%, transparent);
-  }
-  li.root .server-chip::before {
-    background: var(--crit);
   }
   .server-icon {
     width: 36px;

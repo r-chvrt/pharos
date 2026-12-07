@@ -12,6 +12,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Appearance settings: subtle UI animations (view/tab transitions, staggered server cards, smooth metric bars, connecting pulse, modal zoom, sliding tab underline) with System / Enabled / Disabled control (`prefers-reduced-motion`), 6 WCAG-checked accent color presets, and 3 application background modes (solid, subtle gradient, subtle pattern).
 - Command library in Run on servers and Commands tabs: lists saved aliases alongside 9 built-in read-only examples (`uptime`, `df -h`, `free -h`, `uname -a`, `ip -br address`, `who`, `systemctl --failed --no-pager`, `journalctl -p err -n 20 --no-pager`, `docker ps --format '{{.Names}}\t{{.Status}}'`) with shared text filtering and "Add to my commands".
 
+### Changed
+
+- Server list: the bar next to each server now shows its connection (green when connected, amber while connecting, red when not connected). It used to be red for every root account, which read as an error. Root accounts keep their tinted background.
+
 ### Fixed
 
 - Commands sent to several servers (and saved commands) can load the shell configuration (`.zshrc`, `.bashrc`), so aliases and functions defined there work like in the terminal. Whatever those files print at startup is removed from the result. A "command not found" (exit code 127) without this option now explains it.
