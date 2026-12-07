@@ -21,6 +21,7 @@
   import AppLockSettings from "./AppLockSettings.svelte";
   import SettingsImportExport from "./SettingsImportExport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
+  import UpdateCheckSettings from "./UpdateCheckSettings.svelte";
   import { t, tn } from "../lib/locale";
   import type { MessageKey } from "../lib/i18n";
   import type {
@@ -908,6 +909,8 @@
       <input type="checkbox" checked={autostart} onchange={handleToggleAutostart} />
       <span>{t("settings.general.autostart")}</span>
     </label>
+
+    <UpdateCheckSettings />
 
     {#if generalNotice}
       <p class="banner banner-error" role="alert">{generalNotice}</p>

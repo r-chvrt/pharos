@@ -7,6 +7,7 @@ mod multi_exec_history;
 mod secrets;
 mod settings_io;
 mod ssh;
+mod update_check;
 
 use std::path::PathBuf;
 use std::sync::{
@@ -814,6 +815,8 @@ pub fn run() {
             settings_io::export_settings,
             settings_io::import_settings,
             multi_exec_export::export_multi_exec_results,
+            update_check::check_for_update,
+            update_check::open_release_page,
             upsert_source,
             delete_source,
             save_widget_settings,

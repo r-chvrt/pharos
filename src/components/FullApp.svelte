@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { getVersion } from "@tauri-apps/api/app";
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
   import { INITIAL_TAB, linkState, mayUpload, sshApi, sshChangeAlert, sshChangeSummary, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
@@ -30,6 +31,16 @@
   } from "../lib/docker-alerts";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
   import { cycle, orderedSessions, shortcutFor, type ToolView } from "../lib/session-shortcuts";
+  import {
+    UPDATE_CHECK_EVENT,
+    checkNow,
+    isCheckDue,
+    pendingUpdate,
+    readLastCheck,
+    readUpdateCheckEnabled,
+    updateApi,
+    type UpdateStatus,
+  } from "../lib/update-check";
 
   const SIDEBAR_COLLAPSED_KEY = "pharos.sidebar.collapsed";
 
@@ -84,6 +95,13 @@
   let collapsed = $state(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
   let icons = $state(readServerIcons());
   const refreshIcons = () => (icons = readServerIcons());
+  let runningVersion = $state<string | null>(null);
+  let updateCheckEnabled = $state(readUpdateCheckEnabled());
+  let availableUpdate = $state<UpdateStatus | null>(null);
+  const refreshUpdate = () => {
+    updateCheckEnabled = readUpdateCheckEnabled();
+    availableUpdate = updateCheckEnabled ? pendingUpdate(readLastCheck(), runningVersion) : null;
+  };
 
   const servers = $derived(config?.sshServers ?? []);
   const promptServer = $derived(servers.find((s) => s.id === hostKeyPrompt?.serverId) ?? null);
@@ -99,6 +117,9 @@
 
   onMount(async () => {
     window.addEventListener(SERVER_ICONS_EVENT, refreshIcons);
+    window.addEventListener(UPDATE_CHECK_EVENT, refreshUpdate);
+    if (isTauriRuntime()) runningVersion = await getVersion().catch(() => null);
+    refreshUpdate();
     if (isTauriRuntime()) {
       appWindow = getCurrentWindow();
       maximized = await appWindow.isMaximized().catch(() => false);
@@ -129,6 +150,7 @@
 
   onDestroy(() => {
     window.removeEventListener(SERVER_ICONS_EVENT, refreshIcons);
+    window.removeEventListener(UPDATE_CHECK_EVENT, refreshUpdate);
     unlistenConfig?.();
     unlistenSnapshot?.();
     unlistenClose?.();
@@ -152,6 +174,21 @@
       window.clearInterval(timer);
     };
   });
+
+  // Opt-in update indicator: at most one check a day while the console is open and unlocked.
+  $effect(() => {
+    if (!updateCheckEnabled || lock.locked) return;
+    const tick = () => {
+      if (isCheckDue(readLastCheck(), Date.now())) void checkNow().catch(() => {});
+    };
+    tick();
+    const timer = window.setInterval(tick, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  });
+
+  function openReleasePage() {
+    void updateApi.openReleasePage().catch(() => {});
+  }
 
   // Docker over SSH is refused for root unless explicitly enabled in settings and on the server.
   const dockerAllowed = (server: SshServerConfig | undefined) =>
@@ -618,6 +655,18 @@
     </button>
 
     <footer class="sidebar-footer">
+      {#if availableUpdate}
+        <button
+          type="button"
+          class="btn-ghost update-link"
+          aria-label={t("update.badgeAria", { latest: availableUpdate.latest })}
+          title={t("update.badgeTitle", { latest: availableUpdate.latest, current: availableUpdate.current })}
+          onclick={openReleasePage}
+        >
+          <span class="update-dot" aria-hidden="true">↑</span>
+          {#if !collapsed}<span>{t("update.badge", { latest: availableUpdate.latest })}</span>{/if}
+        </button>
+      {/if}
       <button
         type="button"
         class="btn-ghost settings-link"
@@ -1203,6 +1252,21 @@
   }
   .sidebar.collapsed .settings-link {
     justify-content: center;
+  }
+  .update-link {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    margin-bottom: 4px;
+    color: var(--accent);
+  }
+  .sidebar.collapsed .update-link {
+    justify-content: center;
+  }
+  .update-dot {
+    font-weight: 700;
   }
   .settings-link[aria-current="page"] {
     color: var(--accent);
