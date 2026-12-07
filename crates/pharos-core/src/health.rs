@@ -67,7 +67,7 @@ enum FleetSummary {
 
 impl FleetSummary {
     fn text(&self, locale: Locale) -> String {
-        // One of two forms: singular for 1, plural otherwise (true for fr, en and es).
+        // The fleet summary uses the singular for 1 and the plural for larger counts.
         let pick = |n: usize, one: &str, other: &str| {
             if n == 1 {
                 one.to_string()
@@ -111,6 +111,43 @@ impl FleetSummary {
             (Locale::Fr, Self::AllOk { ok, total }) => format!("{ok}/{total} serveurs OK"),
             (Locale::En, Self::AllOk { ok, total }) => format!("{ok}/{total} servers OK"),
             (Locale::Es, Self::AllOk { ok, total }) => format!("{ok}/{total} servidores OK"),
+            (Locale::De, Self::NoSource) => "keine Quelle eingerichtet".to_string(),
+            (Locale::De, Self::SourcesUnreachable(n)) => pick(
+                *n,
+                "1 Quelle nicht erreichbar",
+                "{n} Quellen nicht erreichbar",
+            ),
+            (Locale::De, Self::NoServer) => "keine Server gemeldet".to_string(),
+            (Locale::De, Self::Offline { issues, ok, total }) => {
+                format!("{issues} offline ({ok}/{total} OK)")
+            }
+            (Locale::De, Self::Critical(n)) => {
+                pick(*n, "1 kritischer Alarm", "{n} kritische Alarme")
+            }
+            (Locale::De, Self::Warning(n)) => pick(*n, "1 Warnung", "{n} Warnungen"),
+            (Locale::De, Self::AllOk { ok, total }) => format!("{ok}/{total} Server OK"),
+            (Locale::Pt, Self::NoSource) => "nenhuma fonte configurada".to_string(),
+            (Locale::Pt, Self::SourcesUnreachable(n)) => {
+                pick(*n, "1 fonte inacessível", "{n} fontes inacessíveis")
+            }
+            (Locale::Pt, Self::NoServer) => "nenhum servidor comunicado".to_string(),
+            (Locale::Pt, Self::Offline { issues, ok, total }) => {
+                format!("{issues} offline ({ok}/{total} OK)")
+            }
+            (Locale::Pt, Self::Critical(n)) => pick(*n, "1 alerta crítico", "{n} alertas críticos"),
+            (Locale::Pt, Self::Warning(n)) => pick(*n, "1 alerta", "{n} alertas"),
+            (Locale::Pt, Self::AllOk { ok, total }) => format!("{ok}/{total} servidores OK"),
+            (Locale::It, Self::NoSource) => "nessuna fonte configurata".to_string(),
+            (Locale::It, Self::SourcesUnreachable(n)) => {
+                pick(*n, "1 fonte irraggiungibile", "{n} fonti irraggiungibili")
+            }
+            (Locale::It, Self::NoServer) => "nessun server rilevato".to_string(),
+            (Locale::It, Self::Offline { issues, ok, total }) => {
+                format!("{issues} offline ({ok}/{total} OK)")
+            }
+            (Locale::It, Self::Critical(n)) => pick(*n, "1 avviso critico", "{n} avvisi critici"),
+            (Locale::It, Self::Warning(n)) => pick(*n, "1 avviso", "{n} avvisi"),
+            (Locale::It, Self::AllOk { ok, total }) => format!("{ok}/{total} server OK"),
         };
         format!("Pharos — {body}")
     }
@@ -266,6 +303,16 @@ mod tests {
             evaluate_fleet_health(std::slice::from_ref(&snap), Locale::Es).1,
             "Pharos — 1 alerta"
         );
+        for (locale, expected) in [
+            (Locale::De, "Pharos — 1 Warnung"),
+            (Locale::Pt, "Pharos — 1 alerta"),
+            (Locale::It, "Pharos — 1 avviso"),
+        ] {
+            assert_eq!(
+                evaluate_fleet_health(std::slice::from_ref(&snap), locale),
+                (HealthStatus::Warning, expected.to_string())
+            );
+        }
 
         // Alerts turned off on the warning node: it no longer counts.
         let mut muted = snap;

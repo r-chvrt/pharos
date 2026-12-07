@@ -2,13 +2,15 @@
 import { fr } from "./i18n/fr";
 import { en } from "./i18n/en";
 import { es } from "./i18n/es";
+import { de } from "./i18n/de";
+import { pt } from "./i18n/pt";
+import { it } from "./i18n/it";
 import type { Language } from "./types";
 
-export type Locale = "fr" | "en" | "es";
-export const LOCALES: readonly Locale[] = ["fr", "en", "es"];
+export type Locale = Exclude<Language, "system">;
+export const LOCALES: readonly Locale[] = ["fr", "en", "es", "de", "pt", "it"];
 
 type Messages<T> = { [K in keyof T]: T[K] extends string ? string : Messages<T[K]> };
-type DeepPartial<T> = { [K in keyof T]?: T[K] extends string ? string : DeepPartial<T[K]> };
 type Leaves<T, P extends string = ""> = {
   [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Leaves<T[K], `${P}${K}.`>;
 }[keyof T & string];
@@ -21,13 +23,19 @@ type PluralKeys<T, P extends string = ""> = {
 }[keyof T & string];
 
 export type Dictionary = Messages<typeof fr>;
-export type PartialDictionary = DeepPartial<Dictionary>;
 export type MessageKey = Leaves<Dictionary>;
 export type PluralKey = PluralKeys<Dictionary>;
 export type Params = Record<string, string | number>;
 
-const DICTIONARIES: Record<Locale, PartialDictionary> = { fr, en, es };
-const INTL_LOCALES: Record<Locale, string> = { fr: "fr-FR", en: "en-US", es: "es-ES" };
+export const DICTIONARIES: Record<Locale, Dictionary> = { fr, en, es, de, pt, it };
+const INTL_LOCALES: Record<Locale, string> = {
+  fr: "fr-FR",
+  en: "en-US",
+  es: "es-ES",
+  de: "de-DE",
+  pt: "pt-PT",
+  it: "it-IT",
+};
 
 /** Picks the interface locale: the saved choice, else the first supported OS language, else English. */
 export function resolveLocale(language: Language, systemLanguages: readonly string[]): Locale {

@@ -1,30 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { dictionaryKeys, en, es, fr, resolveLocale, translate } from "./i18n";
+import { DICTIONARIES, dictionaryKeys, fr, intlLocale, LOCALES, resolveLocale, translate, type MessageKey } from "./i18n";
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 const placeholders = (text: string) => [...text.matchAll(PLACEHOLDER)].map((m) => m[1]).sort();
 
 describe("dictionaries", () => {
-  const frKeys = dictionaryKeys(fr);
+  const frKeys = dictionaryKeys(fr).sort();
+  const keys = frKeys as MessageKey[];
 
-  test("English and Spanish cover exactly the French keys", () => {
-    expect(dictionaryKeys(en).sort()).toEqual([...frKeys].sort());
-    expect(dictionaryKeys(es).sort()).toEqual([...frKeys].sort());
-  });
-
-  test("translations keep the same placeholders", () => {
-    for (const key of frKeys) {
-      const source = placeholders(translate("fr", key as never));
-      expect({ key, en: placeholders(translate("en", key as never)) }).toEqual({ key, en: source });
-      expect({ key, es: placeholders(translate("es", key as never)) }).toEqual({ key, es: source });
-    }
-  });
-
-  test("no message is empty", () => {
-    for (const locale of ["fr", "en", "es"] as const) {
-      for (const key of frKeys) expect(translate(locale, key as never).trim()).not.toBe("");
-    }
-  });
+  for (const locale of LOCALES) {
+    test(`${locale}: complete, nonempty translations with matching placeholders`, () => {
+      expect(dictionaryKeys(DICTIONARIES[locale]).sort()).toEqual(frKeys);
+      for (const key of keys) {
+        const message = translate(locale, key);
+        expect({ key, parameters: placeholders(message) }).toEqual({
+          key,
+          parameters: placeholders(translate("fr", key)),
+        });
+        expect(message.trim()).not.toBe("");
+      }
+    });
+  }
 });
 
 describe("translate", () => {
@@ -46,10 +42,20 @@ describe("resolveLocale", () => {
     expect(resolveLocale("es", ["fr-FR"])).toBe("es");
   });
 
+  test("recognizes regional tags for the new languages", () => {
+    expect(resolveLocale("system", ["de-AT"])).toBe("de");
+    expect(resolveLocale("system", ["pt-BR"])).toBe("pt");
+    expect(resolveLocale("system", ["it-CH"])).toBe("it");
+    expect(resolveLocale("it", ["en-US"])).toBe("it");
+    expect(intlLocale("de")).toBe("de-DE");
+    expect(intlLocale("pt")).toBe("pt-PT");
+    expect(intlLocale("it")).toBe("it-IT");
+  });
+
   test("follows the first supported system language, else English", () => {
-    expect(resolveLocale("system", ["de-DE", "fr-CA", "en-US"])).toBe("fr");
+    expect(resolveLocale("system", ["ja-JP", "fr-CA", "en-US"])).toBe("fr");
     expect(resolveLocale("system", ["ES"])).toBe("es");
-    expect(resolveLocale("system", ["de-DE"])).toBe("en");
+    expect(resolveLocale("system", ["ja-JP"])).toBe("en");
     expect(resolveLocale("system", [])).toBe("en");
   });
 });

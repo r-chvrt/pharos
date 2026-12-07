@@ -895,6 +895,9 @@
           <option value="fr" lang="fr">Français</option>
           <option value="en" lang="en">English</option>
           <option value="es" lang="es">Español</option>
+          <option value="de" lang="de">Deutsch</option>
+          <option value="pt" lang="pt">Português</option>
+          <option value="it" lang="it">Italiano</option>
         </select>
         <small class="hint">{t("language.hint")}</small>
       </label>

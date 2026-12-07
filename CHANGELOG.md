@@ -9,6 +9,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- German, Portuguese and Italian interface translations, including the notification area menu, status summary, file dialogs and Windows installer.
 - Appearance settings: subtle UI animations (view/tab transitions, staggered server cards, smooth metric bars, connecting pulse, modal zoom, sliding tab underline) with System / Enabled / Disabled control (`prefers-reduced-motion`), 6 WCAG-checked accent color presets, and 3 application background modes (solid, subtle gradient, subtle pattern).
 - Command library in Run on servers and Commands tabs: lists saved aliases alongside 9 built-in read-only examples (`uptime`, `df -h`, `free -h`, `uname -a`, `ip -br address`, `who`, `systemctl --failed --no-pager`, `journalctl -p err -n 20 --no-pager`, `docker ps --format '{{.Names}}\t{{.Status}}'`) with shared text filtering and "Add to my commands".
 - Alerts per server: in Settings › Monitoring, each server reported by the collector can be shown in the widget or not and have its alerts turned on or off. A server with alerts off keeps its metrics but no longer changes the tray icon or the summary.

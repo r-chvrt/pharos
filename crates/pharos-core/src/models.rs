@@ -200,6 +200,9 @@ pub enum Language {
     Fr,
     En,
     Es,
+    De,
+    Pt,
+    It,
     // serde requires the catch-all variant to come last.
     #[default]
     #[serde(other)]
@@ -212,6 +215,9 @@ pub enum Locale {
     Fr,
     En,
     Es,
+    De,
+    Pt,
+    It,
 }
 
 impl Language {
@@ -221,11 +227,17 @@ impl Language {
             Language::Fr => Locale::Fr,
             Language::En => Locale::En,
             Language::Es => Locale::Es,
+            Language::De => Locale::De,
+            Language::Pt => Locale::Pt,
+            Language::It => Locale::It,
             Language::System => {
                 let tag = system_locale.unwrap_or("").to_ascii_lowercase();
                 match tag.get(..2) {
                     Some("fr") => Locale::Fr,
                     Some("es") => Locale::Es,
+                    Some("de") => Locale::De,
+                    Some("pt") => Locale::Pt,
+                    Some("it") => Locale::It,
                     _ => Locale::En,
                 }
             }

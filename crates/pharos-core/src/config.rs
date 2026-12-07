@@ -826,12 +826,24 @@ mod tests {
         assert_eq!(legacy.language, Language::System);
         let english: AppConfig = serde_json::from_str(r#"{"language": "en"}"#).unwrap();
         assert_eq!(english.language, Language::En);
-        let future: AppConfig = serde_json::from_str(r#"{"language": "de"}"#).unwrap();
+        let future: AppConfig = serde_json::from_str(r#"{"language": "ja"}"#).unwrap();
         assert_eq!(future.language, Language::System);
 
         assert_eq!(Language::System.resolve(Some("fr-FR")), Locale::Fr);
         assert_eq!(Language::System.resolve(Some("es_ES.UTF-8")), Locale::Es);
-        assert_eq!(Language::System.resolve(Some("de-DE")), Locale::En);
+        assert_eq!(Language::System.resolve(Some("ja-JP")), Locale::En);
+        for (code, tag, language, locale) in [
+            ("de", "de-DE", Language::De, Locale::De),
+            ("pt", "pt_BR.UTF-8", Language::Pt, Locale::Pt),
+            ("it", "it-IT", Language::It, Locale::It),
+        ] {
+            let config: AppConfig =
+                serde_json::from_value(serde_json::json!({ "language": code })).unwrap();
+            assert_eq!(config.language, language);
+            assert_eq!(serde_json::to_value(config).unwrap()["language"], code);
+            assert_eq!(Language::System.resolve(Some(tag)), locale);
+            assert_eq!(language.resolve(Some("en-US")), locale);
+        }
         assert_eq!(Language::System.resolve(None), Locale::En);
         assert_eq!(Language::Fr.resolve(Some("en-US")), Locale::Fr);
     }
