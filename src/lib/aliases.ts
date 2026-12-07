@@ -1,9 +1,38 @@
 import { areaErrorText } from "./errors";
+import type { MessageKey } from "./i18n";
+import { t } from "./locale";
 import { commandProblem, MAX_COMMAND_LEN } from "./multi-exec";
 import type { CommandAlias } from "./types";
 
 export const MAX_ALIASES = 50;
 export const MAX_ALIAS_LABEL_LEN = 60;
+
+export interface ExampleCommandSpec {
+  readonly id: string;
+  readonly labelKey: MessageKey;
+  readonly command: string;
+}
+
+/** Built-in read-only example commands (UI constants, never persisted in config). */
+export const EXAMPLE_COMMAND_SPECS: readonly ExampleCommandSpec[] = [
+  { id: "example-uptime", labelKey: "aliases.examples.uptime", command: "uptime" },
+  { id: "example-df", labelKey: "aliases.examples.diskSpace", command: "df -h" },
+  { id: "example-free", labelKey: "aliases.examples.memory", command: "free -h" },
+  { id: "example-uname", labelKey: "aliases.examples.kernel", command: "uname -a" },
+  { id: "example-ip", labelKey: "aliases.examples.network", command: "ip -br address" },
+  { id: "example-who", labelKey: "aliases.examples.users", command: "who" },
+  { id: "example-systemctl", labelKey: "aliases.examples.failedServices", command: "systemctl --failed --no-pager" },
+  { id: "example-journalctl", labelKey: "aliases.examples.recentErrors", command: "journalctl -p err -n 20 --no-pager" },
+  { id: "example-docker-ps", labelKey: "aliases.examples.dockerPs", command: "docker ps --format '{{.Names}}\\t{{.Status}}'" },
+] as const;
+
+export function exampleCommands(): CommandAlias[] {
+  return EXAMPLE_COMMAND_SPECS.map((spec) => ({
+    id: spec.id,
+    label: t(spec.labelKey),
+    command: spec.command,
+  }));
+}
 
 /** Limit shown in each message (`{max}`), when the code has one. */
 const ERROR_LIMITS = {

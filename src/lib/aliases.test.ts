@@ -1,5 +1,15 @@
 import { beforeAll, expect, test } from "bun:test";
-import { aliasErrorMessage, aliasListProblem, newAliasId, sortAliases } from "./aliases";
+import {
+  aliasErrorMessage,
+  aliasListProblem,
+  aliasProblem,
+  EXAMPLE_COMMAND_SPECS,
+  exampleCommands,
+  filterAliases,
+  newAliasId,
+  sortAliases,
+} from "./aliases";
+import { commandProblem } from "./multi-exec";
 import type { CommandAlias } from "./types";
 import { applyLanguage } from "./locale";
 
@@ -48,4 +58,31 @@ test("generates short ids independently of the label", () => {
   expect(first).toMatch(/^[a-f0-9]{16}$/);
   expect(next).toMatch(/^[a-f0-9]{16}$/);
   expect(first).not.toBe(next);
+});
+
+test("built-in example commands pass commandProblem and aliasProblem in fr, en and es", () => {
+  expect(EXAMPLE_COMMAND_SPECS.map((s) => s.command)).toEqual([
+    "uptime",
+    "df -h",
+    "free -h",
+    "uname -a",
+    "ip -br address",
+    "who",
+    "systemctl --failed --no-pager",
+    "journalctl -p err -n 20 --no-pager",
+    "docker ps --format '{{.Names}}\\t{{.Status}}'",
+  ]);
+  for (const lang of ["fr", "en", "es"] as const) {
+    applyLanguage(lang);
+    const items = exampleCommands();
+    expect(items).toHaveLength(9);
+    for (const item of items) {
+      expect(commandProblem(item.command)).toBeNull();
+      expect(aliasProblem(item)).toBeNull();
+    }
+    expect(filterAliases(items, "docker").map((i) => i.command)).toEqual([
+      "docker ps --format '{{.Names}}\\t{{.Status}}'",
+    ]);
+  }
+  applyLanguage("fr");
 });

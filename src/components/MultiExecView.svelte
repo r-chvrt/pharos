@@ -1,7 +1,9 @@
 <script lang="ts">
-  import type { SshServerConfig } from "../lib/types";
+  import type { CommandAlias, SshServerConfig } from "../lib/types";
   import type { TabState } from "../lib/ssh";
   import { isPreview } from "../lib/docker";
+  import { getConfig, onConfigEvent } from "../lib/backend";
+  import { exampleCommands, filterAliases } from "../lib/aliases";
   import ServerTargetSelector from "./ServerTargetSelector.svelte";
   import MultiExecResults from "./MultiExecResults.svelte";
   import { t, tn } from "../lib/locale";
@@ -23,12 +25,45 @@
     servers: SshServerConfig[];
     /** Terminal status per server id: an open terminal lends its connection. */
     tabStatus: Record<string, TabState["status"]>;
+    /** Saved command aliases (loaded from config when omitted). */
+    aliases?: CommandAlias[];
     /** Setting: root servers meeting the root policy may receive the command. */
     allowRoot?: boolean;
     onclose: () => void;
   }
 
-  let { servers, tabStatus, allowRoot = false, onclose }: Props = $props();
+  let { servers, tabStatus, aliases: aliasesProp, allowRoot = false, onclose }: Props = $props();
+
+  let loadedAliases = $state<CommandAlias[]>([]);
+  let libraryQuery = $state("");
+  let commandInput = $state<HTMLInputElement | null>(null);
+
+  $effect(() => {
+    if (aliasesProp !== undefined) return;
+    let stop: (() => void) | undefined;
+    void (async () => {
+      try {
+        loadedAliases = (await getConfig()).commandAliases;
+      } catch {
+        // Keep empty list when config cannot be read.
+      }
+      stop = await onConfigEvent((next) => {
+        loadedAliases = next.commandAliases;
+      });
+    })();
+    return () => stop?.();
+  });
+
+  const savedAliases = $derived(aliasesProp ?? loadedAliases);
+  const visibleSaved = $derived(filterAliases(savedAliases, libraryQuery));
+  const visibleExamples = $derived(filterAliases(exampleCommands(), libraryQuery));
+
+  function fillCommand(cmd: string) {
+    command = cmd;
+    confirming = false;
+    error = null;
+    commandInput?.focus();
+  }
 
   let selected = $state<string[]>([]);
   let command = $state("");
@@ -141,11 +176,68 @@
   <form class="request" onsubmit={review}>
     <ServerTargetSelector {servers} {tabStatus} {selected} {allowRoot} disabled={running} onChange={(next) => (selected = next)} />
 
+    <section class="library" aria-labelledby="multi-exec-library-title">
+      <div class="library-head">
+        <h2 id="multi-exec-library-title">{t("aliases.libraryTitle")}</h2>
+        <input
+          type="search"
+          bind:value={libraryQuery}
+          placeholder={t("aliases.filterPlaceholder")}
+          aria-label={t("aliases.filterAria")}
+          spellcheck="false"
+        />
+      </div>
+      <p class="meta">{t("aliases.examplesHint")}</p>
+      {#if visibleSaved.length === 0 && visibleExamples.length === 0}
+        <p class="meta">{t("aliases.noLibraryMatch", { query: libraryQuery.trim() })}</p>
+      {:else}
+        {#if visibleSaved.length > 0}
+          <div class="library-group">
+            <h3>{t("aliases.myCommands")}</h3>
+            <div class="library-list">
+              {#each visibleSaved as item (item.id)}
+                <button
+                  type="button"
+                  class="library-item"
+                  disabled={running}
+                  title={item.command}
+                  onclick={() => fillCommand(item.command)}
+                >
+                  <span class="library-label">{item.label}</span>
+                  <code class="mono">{item.command}</code>
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if visibleExamples.length > 0}
+          <div class="library-group">
+            <h3>{t("aliases.examplesTitle")}</h3>
+            <div class="library-list">
+              {#each visibleExamples as item (item.id)}
+                <button
+                  type="button"
+                  class="library-item"
+                  disabled={running}
+                  title={item.command}
+                  onclick={() => fillCommand(item.command)}
+                >
+                  <span class="library-label">{item.label}</span>
+                  <code class="mono">{item.command}</code>
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      {/if}
+    </section>
+
     <fieldset disabled={running} class="command">
       <label for="multi-exec-command">{t("multiExec.commandLabel")}</label>
       <input
         id="multi-exec-command"
         class="mono"
+        bind:this={commandInput}
         bind:value={command}
         maxlength={MAX_COMMAND_LEN}
         autocomplete="off"
@@ -222,4 +314,15 @@
   .confirm ul { margin: 0 0 8px; padding-left: 18px; }
   .actions { display: flex; gap: 8px; }
   .sudo { display: grid; gap: 4px; }
+  .library { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
+  .library-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .library-head h2 { margin: 0; font-size: var(--font-size-md); font-weight: 600; }
+  .library-head input[type="search"] { min-width: 180px; }
+  .library-group { display: grid; gap: 6px; }
+  .library-group h3 { margin: 0; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .library-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .library-item { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); color: var(--text); font: inherit; font-size: var(--font-size-sm); cursor: pointer; text-align: left; }
+  .library-item:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-hover); }
+  .library-label { font-weight: 600; white-space: nowrap; }
+  .library-item code { color: var(--muted); font-size: var(--font-size-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
 </style>

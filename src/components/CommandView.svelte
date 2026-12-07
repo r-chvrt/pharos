@@ -7,6 +7,7 @@
   import {
     aliasErrorMessage,
     aliasProblem,
+    exampleCommands,
     filterAliases,
     MAX_ALIAS_LABEL_LEN,
     MAX_ALIASES,
@@ -87,9 +88,14 @@
   let focusReturnEl: HTMLElement | null = null;
 
   const visibleAliases = $derived(filterAliases(aliases, query));
-  const activeAlias = $derived(aliases.find((a) => a.id === activeAliasId) ?? null);
+  const examples = $derived(exampleCommands());
+  const visibleExamples = $derived(filterAliases(examples, query));
+  const activeAlias = $derived(
+    aliases.find((a) => a.id === activeAliasId) ?? examples.find((e) => e.id === activeAliasId) ?? null,
+  );
   const targets = $derived(candidates.filter((s) => selectedServers.includes(s.id) && !blocker(s)));
   const atLimit = $derived(aliases.length >= MAX_ALIASES);
+  let addingExampleId = $state<string | null>(null);
 
   const labelProblem = $derived.by(() => {
     if (!formSubmitted) return null;
@@ -112,7 +118,11 @@
 
   // Drop stale selection when an alias is removed.
   $effect(() => {
-    if (activeAliasId && !aliases.some((a) => a.id === activeAliasId)) {
+    if (
+      activeAliasId &&
+      !aliases.some((a) => a.id === activeAliasId) &&
+      !examples.some((e) => e.id === activeAliasId)
+    ) {
       activeAliasId = null;
       confirmingSend = false;
     }
@@ -271,6 +281,26 @@
     }
   }
 
+  async function addExampleToMyCommands(example: CommandAlias) {
+    if (addingExampleId || atLimit) return;
+    addingExampleId = example.id;
+    sendError = null;
+    try {
+      const id = newAliasId(aliases);
+      const nextAliases: CommandAlias[] = [
+        ...aliases,
+        { id, label: example.label, command: example.command },
+      ];
+      const saved = await saveCommandAliases({ aliases: nextAliases });
+      onConfigSaved(saved);
+      activeAliasId = id;
+    } catch (err) {
+      sendError = aliasErrorMessage(err);
+    } finally {
+      addingExampleId = null;
+    }
+  }
+
   function reviewSend(event: SubmitEvent) {
     event.preventDefault();
     if (!activeAlias) {
@@ -313,15 +343,13 @@
 <section class="command-view" aria-labelledby="command-view-title" bind:this={sectionEl}>
   <header class="toolbar">
     <h1 id="command-view-title">{t("aliases.title")}</h1>
-    {#if aliases.length > 0}
-      <input
-        type="search"
-        bind:value={query}
-        placeholder={t("aliases.filterPlaceholder")}
-        spellcheck="false"
-        aria-label={t("aliases.filterAria")}
-      />
-    {/if}
+    <input
+      type="search"
+      bind:value={query}
+      placeholder={t("aliases.filterPlaceholder")}
+      spellcheck="false"
+      aria-label={t("aliases.filterAria")}
+    />
     <button
       type="button"
       class="btn-primary"
@@ -340,17 +368,18 @@
     {#if preview} <strong>{t("common.browserPreviewDemo")}</strong>{/if}
   </p>
 
-  {#if aliases.length === 0}
-    <div class="empty-state">
-      <h2>{t("aliases.emptyTitle")}</h2>
-      <p class="meta">{t("aliases.emptyHint")}</p>
-      <button type="button" class="btn-primary" onclick={(e) => openCreate(e.currentTarget)}>
-        {t("aliases.createFirst")}
-      </button>
-    </div>
-  {:else}
-    <div class="layout">
-      <div class="alias-list-panel">
+  <div class="layout">
+    <div class="alias-list-panel">
+      {#if aliases.length === 0}
+        <div class="empty-state">
+          <h2>{t("aliases.emptyTitle")}</h2>
+          <p class="meta">{t("aliases.emptyHint")}</p>
+          <button type="button" class="btn-primary" onclick={(e) => openCreate(e.currentTarget)}>
+            {t("aliases.createFirst")}
+          </button>
+        </div>
+      {:else}
+        <h2 class="group-title">{t("aliases.myCommands")}</h2>
         {#if visibleAliases.length === 0}
           <p class="meta">{t("aliases.noMatch", { query: query.trim() })}</p>
         {:else}
@@ -390,9 +419,49 @@
             {/each}
           </ul>
         {/if}
-      </div>
+      {/if}
 
-      <div class="runner-panel">
+      <div class="examples-section">
+        <h2 class="group-title">{t("aliases.examplesTitle")}</h2>
+        {#if visibleExamples.length === 0}
+          <p class="meta">{t("aliases.noLibraryMatch", { query: query.trim() })}</p>
+        {:else}
+          <ul class="alias-list" aria-label={t("aliases.examplesTitle")}>
+            {#each visibleExamples as example (example.id)}
+              {@const isSelected = activeAliasId === example.id}
+              <li class:selected={isSelected}>
+                <button
+                  type="button"
+                  class="alias-pick"
+                  data-alias-id={example.id}
+                  aria-pressed={isSelected}
+                  onclick={() => {
+                    activeAliasId = example.id;
+                    sendError = null;
+                    confirmingSend = false;
+                  }}
+                >
+                  <span class="alias-label">{example.label}</span>
+                  <code class="alias-cmd" title={example.command}>{example.command}</code>
+                </button>
+                <div class="alias-row-actions">
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    disabled={atLimit || addingExampleId === example.id}
+                    title={atLimit ? t("aliases.maxTitle", { max: MAX_ALIASES }) : t("aliases.addToMyCommands")}
+                    aria-label={t("aliases.addToMyCommandsAria", { label: example.label })}
+                    onclick={() => addExampleToMyCommands(example)}
+                  >{t("aliases.addToMyCommands")}</button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </div>
+
+    <div class="runner-panel">
         {#if !activeAlias}
           <p class="meta">{t("aliases.selectHint")}</p>
         {:else}
@@ -467,7 +536,6 @@
         {/if}
       </div>
     </div>
-  {/if}
 </section>
 
 {#if dialogMode !== null}
@@ -569,6 +637,9 @@
   .alias-cmd { font-family: var(--font-mono); font-size: var(--font-size-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .alias-row-actions { display: flex; gap: 4px; flex-shrink: 0; }
   .alias-row-actions .danger { color: var(--crit); }
+  .alias-list-panel { display: grid; gap: 12px; }
+  .group-title { margin: 0; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .examples-section { display: grid; gap: 6px; }
   .runner-panel { display: grid; gap: 12px; min-width: 0; }
   .selected-preview h2 { margin: 0 0 6px; font-size: var(--font-size-lg); }
   .preview-cmd { margin: 0; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); font-size: var(--font-size-sm); white-space: pre-wrap; word-break: break-word; }
