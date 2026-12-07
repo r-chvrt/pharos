@@ -889,4 +889,23 @@ export const ptBR: Dictionary = {
     empty: "Nenhum comando registrado ainda.",
     reuse: "Reutilizar",
   },
+  sshChange: {
+    badgeAria: "Alteração SSH a verificar para {label}: {summary}",
+    portChanged: "Porta alterada: {previous} → {current}",
+    keyChanged: "Impressão digital configurada alterada",
+    keyCleared: "Impressão digital removida: nova verificação necessária",
+    keyMismatchTitle: "Chave do host diferente detectada: conexão recusada",
+    expectedFingerprint: "Esperada (fixada):",
+    receivedFingerprint: "Recebida do servidor:",
+    previousFingerprint: "Última impressão digital conhecida:",
+    configuredFingerprint: "Impressão digital configurada:",
+    reviewTitle: "Verifique a alteração antes de abrir a sessão",
+    reviewHint:
+      "Este registro difere da última conexão verificada. A validação da impressão digital SSH continua ativa.",
+    reviewConnect: "Verificar e conectar",
+    editServer: "Editar servidor",
+    modalChangeWarn:
+      "Atenção: este servidor já foi acessado antes com outros parâmetros ({summary}). Verifique antes de fixar.",
+    formNotice: "Em relação à última conexão verificada: {summary}.",
+  },
 };

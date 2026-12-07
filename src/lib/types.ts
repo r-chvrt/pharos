@@ -89,6 +89,8 @@ export interface SshServerConfig {
   authMethod: SshAuthMethod;
   keyPath: string | null;
   hostKeyFingerprint: string | null;
+  lastKnownPort?: number | null;
+  lastKnownFingerprint?: string | null;
   hasSecret: boolean;
   sftpRoots: string[];
   keepaliveSec: number;

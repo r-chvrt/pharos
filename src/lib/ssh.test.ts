@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { applyLanguage } from "./locale";
 import {
   linkState,
+  needsChangeReview,
   INITIAL_TAB,
   base64ToBytes,
   countdownRemaining,
@@ -12,6 +13,8 @@ import {
   formToInput,
   needsRootConfirmation,
   reduceTab,
+  sshChangeAlert,
+  sshChangeSummary,
   statusLabel,
   toErrorView,
   validateForm,
@@ -224,5 +227,71 @@ describe("sidebar connection bar", () => {
     expect(linkState("connected")).toBe("up");
     expect(linkState("connecting")).toBe("pending");
     for (const status of ["idle", "closed", "error", undefined] as const) expect(linkState(status)).toBe("down");
+  });
+});
+
+describe("SSH key and port change alerts", () => {
+  const FP_OLD = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
+  const FP_NEW = "SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s";
+
+  test("no alert before any verified connection or when port and key match", () => {
+    expect(sshChangeAlert({ port: 22, hostKeyFingerprint: FP_OLD })).toBeNull();
+    expect(
+      sshChangeAlert({
+        port: 22,
+        hostKeyFingerprint: FP_OLD,
+        lastKnownPort: 22,
+        lastKnownFingerprint: FP_OLD,
+      }),
+    ).toBeNull();
+    expect(
+      needsChangeReview({
+        port: 22,
+        hostKeyFingerprint: FP_OLD,
+        lastKnownPort: 22,
+        lastKnownFingerprint: FP_OLD,
+      }),
+    ).toBe(false);
+  });
+
+  test("flags configured port and key changes and requires review before auto-connect", () => {
+    const edited = {
+      port: 2222,
+      hostKeyFingerprint: FP_NEW,
+      lastKnownPort: 22,
+      lastKnownFingerprint: FP_OLD,
+    };
+    const alert = sshChangeAlert(edited);
+    expect(alert).toEqual({
+      portChange: { previous: 22, current: 2222 },
+      keyChange: { previous: FP_OLD, current: FP_NEW },
+      keyMismatch: null,
+    });
+    expect(needsChangeReview(edited)).toBe(true);
+    expect(sshChangeSummary(alert!)).toContain("22 → 2222");
+    expect(sshChangeSummary(alert!)).toContain("Empreinte");
+  });
+
+  test("flags cleared fingerprint and detected host key mismatch", () => {
+    const cleared = {
+      port: 2222,
+      hostKeyFingerprint: null,
+      lastKnownPort: 22,
+      lastKnownFingerprint: FP_OLD,
+    };
+    const clearedAlert = sshChangeAlert(cleared);
+    expect(clearedAlert?.keyChange).toEqual({ previous: FP_OLD, current: null });
+    expect(needsChangeReview(cleared)).toBe(true);
+
+    const mismatch = sshChangeAlert(
+      { port: 22, hostKeyFingerprint: FP_OLD, lastKnownPort: 22, lastKnownFingerprint: FP_OLD },
+      { code: "host_key_mismatch", fingerprint: FP_NEW, expected: FP_OLD },
+    );
+    expect(mismatch).toEqual({
+      portChange: null,
+      keyChange: null,
+      keyMismatch: { expected: FP_OLD, received: FP_NEW },
+    });
+    expect(sshChangeSummary(mismatch!)).toContain("connexion refusée");
   });
 });

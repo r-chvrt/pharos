@@ -52,6 +52,12 @@ pub struct SshServerConfig {
     /// Pinned host key fingerprint, OpenSSH format `SHA256:<base64>`.
     #[serde(default)]
     pub host_key_fingerprint: Option<String>,
+    /// Port of the last verified SSH connection (local baseline for port-change alerts).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_known_port: Option<u16>,
+    /// Host key fingerprint of the last verified SSH connection (local baseline for key-change alerts).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_known_fingerprint: Option<String>,
     #[serde(default)]
     pub has_secret: bool,
     /// Read-only SFTP roots: `~` (login home) or absolute paths; never `/` or `/root`.
@@ -330,6 +336,16 @@ pub fn upsert_ssh_server(
             .and_then(|s| s.host_key_fingerprint.clone())
     });
 
+    let same_host = existing.as_ref().is_some_and(|s| s.host == host);
+    let last_known_port = existing
+        .as_ref()
+        .filter(|_| same_host)
+        .and_then(|s| s.last_known_port);
+    let last_known_fingerprint = existing
+        .as_ref()
+        .filter(|_| same_host)
+        .and_then(|s| s.last_known_fingerprint.clone());
+
     let saved = SshServerConfig {
         id,
         label,
@@ -340,6 +356,8 @@ pub fn upsert_ssh_server(
         auth_method: input.auth_method,
         key_path,
         host_key_fingerprint,
+        last_known_port,
+        last_known_fingerprint,
         has_secret,
         sftp_roots,
         keepalive_sec,
@@ -379,6 +397,27 @@ pub fn pin_host_key(server: &mut SshServerConfig, fingerprint: &str) -> Result<(
             Ok(())
         }
     }
+}
+
+/// Updates the last verified connection baseline (port and host key).
+/// Returns `true` when the recorded values changed and need to be persisted.
+pub fn record_known_connection(
+    server: &mut SshServerConfig,
+    port: u16,
+    fingerprint: Option<&str>,
+) -> bool {
+    let mut changed = false;
+    if port != 0 && server.last_known_port != Some(port) {
+        server.last_known_port = Some(port);
+        changed = true;
+    }
+    if let Some(fp) = fingerprint.and_then(|raw| normalize_fingerprint(raw).ok()) {
+        if server.last_known_fingerprint.as_deref() != Some(fp.as_str()) {
+            server.last_known_fingerprint = Some(fp);
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// `%USERPROFILE%\.ssh` on Windows, `$HOME/.ssh` elsewhere.
@@ -766,6 +805,42 @@ mod tests {
         pin_host_key(&mut server, FP).unwrap();
         assert!(pin_host_key(&mut server, FP2).is_err());
         assert_eq!(server.host_key_fingerprint.as_deref(), Some(FP));
+    }
+
+    #[test]
+    fn known_connection_baseline_persists_across_port_or_key_edits_and_resets_on_host_change() {
+        let store = MemorySecretStore::new();
+        let mut servers = Vec::new();
+        let mut init = input("Zephyr");
+        init.host_key_fingerprint = Some(FP.into());
+        let saved = upsert_ssh_server(&mut servers, init, &store).unwrap();
+        assert_eq!(saved.last_known_port, None);
+        assert_eq!(saved.last_known_fingerprint, None);
+
+        // Recording the first verified connection sets both fields once.
+        assert!(record_known_connection(&mut servers[0], 22, Some(FP)));
+        assert!(!record_known_connection(&mut servers[0], 22, Some(FP)));
+        assert_eq!(servers[0].last_known_port, Some(22));
+        assert_eq!(servers[0].last_known_fingerprint.as_deref(), Some(FP));
+
+        // Changing port and key on the same host preserves the old baseline so the UI can flag it.
+        let mut edited = input("Zephyr");
+        edited.id = Some(saved.id.clone());
+        edited.port = Some(2222);
+        edited.host_key_fingerprint = Some(FP2.into());
+        let after_edit = upsert_ssh_server(&mut servers, edited, &store).unwrap();
+        assert_eq!(after_edit.port, 2222);
+        assert_eq!(after_edit.host_key_fingerprint.as_deref(), Some(FP2));
+        assert_eq!(after_edit.last_known_port, Some(22));
+        assert_eq!(after_edit.last_known_fingerprint.as_deref(), Some(FP));
+
+        // Pointing the sheet to another host clears the previous host's baseline.
+        let mut moved = input("Zephyr");
+        moved.id = Some(saved.id);
+        moved.host = "203.0.113.99".into();
+        let after_move = upsert_ssh_server(&mut servers, moved, &store).unwrap();
+        assert_eq!(after_move.last_known_port, None);
+        assert_eq!(after_move.last_known_fingerprint, None);
     }
 
     #[test]

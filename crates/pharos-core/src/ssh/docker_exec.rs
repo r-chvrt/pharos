@@ -487,6 +487,8 @@ mod tests {
                 auth_method: auth,
                 key_path: Some("/tmp/k".into()),
                 host_key_fingerprint: fp.map(str::to_string),
+                last_known_port: None,
+                last_known_fingerprint: None,
                 has_secret: false,
                 sftp_roots: vec!["/".into()],
                 keepalive_sec: 30,

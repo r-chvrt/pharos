@@ -889,4 +889,23 @@ export const it: Dictionary = {
     empty: "Nessun comando registrato al momento.",
     reuse: "Riutilizza",
   },
+  sshChange: {
+    badgeAria: "Modifica SSH da verificare per {label}: {summary}",
+    portChanged: "Porta modificata: {previous} → {current}",
+    keyChanged: "Impronta configurata modificata",
+    keyCleared: "Impronta rimossa: nuova verifica richiesta",
+    keyMismatchTitle: "Chiave host diversa rilevata: connessione rifiutata",
+    expectedFingerprint: "Attesa (fissata):",
+    receivedFingerprint: "Ricevuta dal server:",
+    previousFingerprint: "Ultima impronta nota:",
+    configuredFingerprint: "Impronta configurata:",
+    reviewTitle: "Verifica la modifica prima di aprire la sessione",
+    reviewHint:
+      "Questa scheda differisce dall'ultima connessione verificata. La convalida dell'impronta SSH rimane attiva.",
+    reviewConnect: "Verifica e connetti",
+    editServer: "Modifica scheda",
+    modalChangeWarn:
+      "Attenzione: questo server è stato raggiunto in precedenza con parametri diversi ({summary}). Verifica prima di fissare la chiave.",
+    formNotice: "Rispetto all'ultima connessione verificata: {summary}.",
+  },
 };

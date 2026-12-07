@@ -889,4 +889,23 @@ export const es: Dictionary = {
     empty: "Aún no hay comandos registrados.",
     reuse: "Reutilizar",
   },
+  sshChange: {
+    badgeAria: "Cambio SSH por verificar en {label}: {summary}",
+    portChanged: "Puerto modificado: {previous} → {current}",
+    keyChanged: "Huella configurada modificada",
+    keyCleared: "Huella eliminada: se requiere una nueva verificación",
+    keyMismatchTitle: "Clave de host diferente detectada: conexión rechazada",
+    expectedFingerprint: "Esperada (fijada):",
+    receivedFingerprint: "Recibida del servidor:",
+    previousFingerprint: "Última huella conocida:",
+    configuredFingerprint: "Huella configurada:",
+    reviewTitle: "Revisa el cambio antes de abrir la sesión",
+    reviewHint:
+      "Esta ficha difiere de la última conexión verificada. La validación de la huella SSH sigue activa.",
+    reviewConnect: "Verificar y conectar",
+    editServer: "Editar ficha",
+    modalChangeWarn:
+      "Atención: este servidor se alcanzó antes con otros parámetros ({summary}). Verifícalo antes de fijar la clave.",
+    formNotice: "Respecto a la última conexión verificada: {summary}.",
+  },
 };

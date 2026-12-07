@@ -25,8 +25,9 @@ use pharos_core::ssh::transfer::{clamp_concurrency, TransferGate};
 use pharos_core::ssh::upload::{plan_upload, upload, UploadPlan, UploadTarget};
 use pharos_core::ssh::{
     default_ssh_dir, delete_ssh_server as delete_server_in, list_private_keys, pin_host_key,
-    resolve_key_path, secret_key_for_ssh, upsert_ssh_server as upsert_server_in, SshAuthMethod,
-    SshKeyFile, SshServerConfig, SshServerInput,
+    record_known_connection, resolve_key_path, secret_key_for_ssh,
+    upsert_ssh_server as upsert_server_in, SshAuthMethod, SshKeyFile, SshServerConfig,
+    SshServerInput,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -192,8 +193,27 @@ pub struct SshTestResult {
     pub error: Option<SshErrorView>,
 }
 
+fn record_known_ssh(app: &AppHandle, server_id: &str, port: u16, fingerprint: Option<&str>) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let updated = state.config.lock().ok().and_then(|mut lock| {
+        let server = lock.ssh_servers.iter_mut().find(|s| s.id == server_id)?;
+        if !record_known_connection(server, port, fingerprint) {
+            return None;
+        }
+        save_config(&state.config_path, &lock)
+            .ok()
+            .inspect(|saved| *lock = saved.clone())
+    });
+    if let Some(saved) = updated {
+        let _ = app.emit("pharos://config", &saved);
+    }
+}
+
 #[tauri::command]
 pub async fn test_ssh_server(
+    app: AppHandle,
     window: tauri::WebviewWindow,
     state: State<'_, AppState>,
     server_id: String,
@@ -206,16 +226,22 @@ pub async fn test_ssh_server(
         }
         build_request(&state, server, 80, 24)
     });
+    let tested_port = request.as_ref().ok().map(|req| req.port);
     let outcome = match request {
         Ok(req) => state.ssh.transport().probe(req).await,
         Err(err) => Err(err),
     };
     Ok(match outcome {
-        Ok(fingerprint) => SshTestResult {
-            ok: true,
-            fingerprint: Some(fingerprint),
-            error: None,
-        },
+        Ok(fingerprint) => {
+            if let Some(port) = tested_port {
+                record_known_ssh(&app, &server_id, port, Some(&fingerprint));
+            }
+            SshTestResult {
+                ok: true,
+                fingerprint: Some(fingerprint),
+                error: None,
+            }
+        }
         Err(err) => SshTestResult {
             ok: false,
             fingerprint: None,
@@ -296,13 +322,24 @@ pub async fn ssh_open(
         };
         audit(&app, event, server).map_err(refused)?;
     }
+    let connected_port = server.port;
+    let connected_fp = server.host_key_fingerprint.clone();
     let req = build_request(&state, server, cols, rows).map_err(|e| e.view())?;
     let roots = Arc::clone(&console.roots);
+    let known_server_id = server_id.clone();
     let sink = Arc::new(move |event: SessionEvent| {
         let audit_event = match &event.kind {
             SessionEventKind::State {
                 state: SessionState::Connected,
-            } => Some("root_connected"),
+            } => {
+                record_known_ssh(
+                    &app,
+                    &known_server_id,
+                    connected_port,
+                    connected_fp.as_deref(),
+                );
+                Some("root_connected")
+            }
             SessionEventKind::Error { .. } => Some("root_failed"),
             SessionEventKind::State {
                 state: SessionState::Closed,

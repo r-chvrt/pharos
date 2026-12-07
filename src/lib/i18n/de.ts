@@ -889,4 +889,23 @@ export const de: Dictionary = {
     empty: "Noch keine Befehle gespeichert.",
     reuse: "Wiederverwenden",
   },
+  sshChange: {
+    badgeAria: "SSH-Änderung für {label} prüfen: {summary}",
+    portChanged: "Port geändert: {previous} → {current}",
+    keyChanged: "Konfigurierter Fingerabdruck geändert",
+    keyCleared: "Fingerabdruck entfernt: erneute Prüfung erforderlich",
+    keyMismatchTitle: "Abweichender Host-Schlüssel erkannt: Verbindung abgelehnt",
+    expectedFingerprint: "Erwartet (hinterlegt):",
+    receivedFingerprint: "Vom Server empfangen:",
+    previousFingerprint: "Letzter bekannter Fingerabdruck:",
+    configuredFingerprint: "Konfigurierter Fingerabdruck:",
+    reviewTitle: "Änderung vor dem Öffnen der Sitzung prüfen",
+    reviewHint:
+      "Dieser Eintrag weicht von der letzten bestätigten Verbindung ab. Die Prüfung des SSH-Fingerabdrucks bleibt aktiv.",
+    reviewConnect: "Prüfen und verbinden",
+    editServer: "Eintrag bearbeiten",
+    modalChangeWarn:
+      "Achtung: Dieser Server wurde zuvor mit anderen Einstellungen erreicht ({summary}). Vor dem Hinterlegen prüfen.",
+    formNotice: "Im Vergleich zur letzten bestätigten Verbindung: {summary}.",
+  },
 };

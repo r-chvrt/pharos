@@ -889,4 +889,23 @@ export const en: Dictionary = {
     empty: "No commands recorded yet.",
     reuse: "Reuse",
   },
+  sshChange: {
+    badgeAria: "SSH change to verify for {label}: {summary}",
+    portChanged: "Port changed: {previous} → {current}",
+    keyChanged: "Configured fingerprint changed",
+    keyCleared: "Fingerprint cleared: new verification required",
+    keyMismatchTitle: "Different host key detected: connection refused",
+    expectedFingerprint: "Expected (pinned):",
+    receivedFingerprint: "Received from server:",
+    previousFingerprint: "Last known fingerprint:",
+    configuredFingerprint: "Configured fingerprint:",
+    reviewTitle: "Review the change before opening the session",
+    reviewHint:
+      "This server sheet differs from the last verified connection. SSH fingerprint validation stays enforced.",
+    reviewConnect: "Verify and connect",
+    editServer: "Edit server",
+    modalChangeWarn:
+      "Warning: this server was previously reached with different settings ({summary}). Verify before pinning.",
+    formNotice: "Compared to the last verified connection: {summary}.",
+  },
 };

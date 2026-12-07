@@ -889,4 +889,23 @@ export const nl: Dictionary = {
     empty: "Nog geen opdrachten opgeslagen.",
     reuse: "Opnieuw gebruiken",
   },
+  sshChange: {
+    badgeAria: "SSH-wijziging controleren voor {label}: {summary}",
+    portChanged: "Poort gewijzigd: {previous} → {current}",
+    keyChanged: "Geconfigureerde vingerafdruk gewijzigd",
+    keyCleared: "Vingerafdruk gewist: nieuwe verificatie vereist",
+    keyMismatchTitle: "Afwijkende hostsleutel gedetecteerd: verbinding geweigerd",
+    expectedFingerprint: "Verwacht (vastgezet):",
+    receivedFingerprint: "Ontvangen van server:",
+    previousFingerprint: "Laatst bekende vingerafdruk:",
+    configuredFingerprint: "Geconfigureerde vingerafdruk:",
+    reviewTitle: "Controleer de wijziging voordat je de sessie opent",
+    reviewHint:
+      "Dit profiel wijkt af van de laatst geverifieerde verbinding. Controle van de SSH-vingerafdruk blijft actief.",
+    reviewConnect: "Controleren en verbinden",
+    editServer: "Server bewerken",
+    modalChangeWarn:
+      "Let op: deze server werd eerder met andere instellingen bereikt ({summary}). Controleer voor het vastzetten.",
+    formNotice: "Vergeleken met de laatst geverifieerde verbinding: {summary}.",
+  },
 };

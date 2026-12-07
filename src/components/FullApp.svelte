@@ -4,7 +4,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
-  import { INITIAL_TAB, linkState, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
+  import { INITIAL_TAB, linkState, mayUpload, sshApi, sshChangeAlert, sshChangeSummary, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
   import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
@@ -499,18 +499,21 @@
         {@const current = showSession && activeServerId === server.id}
         {@const action = openServerIds.includes(server.id) ? t("full.showServer") : t("full.connectServer")}
         {@const status = statusLabel(terminalStates[server.id] ?? INITIAL_TAB)}
+        {@const change = sshChangeAlert(server, terminalStates[server.id]?.error)}
+        {@const changeText = change ? sshChangeSummary(change) : ""}
         <li class:active={current} class:root={server.username === "root"} data-link={linkState(tabStatus[server.id])}>
           {#if collapsed}
             <button
               type="button"
               class="server-chip"
-              aria-label={`${action} ${server.label}`}
+              aria-label={change ? `${action} ${server.label} — ${changeText}` : `${action} ${server.label}`}
               aria-current={current ? "page" : undefined}
-              title={`${status} — ${server.username}@${server.host}:${server.port}`}
+              title={change ? `${status} — ${server.username}@${server.host}:${server.port} — ${changeText}` : `${status} — ${server.username}@${server.host}:${server.port}`}
               onclick={() => openSession(server)}
             >
               <span class="server-icon">{icons[server.id] ?? serverInitials(server.label)}</span>
               <span class={`dot-ssh dot-badge dot-${tabStatus[server.id] ?? "idle"}`} aria-hidden="true"></span>
+              {#if change}<span class="change-badge compact" aria-hidden="true">!</span>{/if}
             </button>
           {:else}
             <div class="server-meta">
@@ -519,6 +522,14 @@
                 <span class="server-name">
                   <span class={`dot-ssh dot-${tabStatus[server.id] ?? "idle"}`} aria-hidden="true"></span>
                   {server.label}
+                  {#if change}
+                    <span
+                      class="change-badge"
+                      class:danger={change.keyMismatch !== null}
+                      title={changeText}
+                      aria-label={t("sshChange.badgeAria", { label: server.label, summary: changeText })}
+                    >!</span>
+                  {/if}
                 </span>
                 <span class="server-target">{server.username}@{server.host}:{server.port}</span>
               </span>
@@ -654,6 +665,7 @@
             onstatus={onStatus}
             onsession={onSession}
             {confirmRoot}
+            onedit={editServer}
           />
           <FilesView
             sessionId={sessions[id] ?? null}
@@ -725,11 +737,25 @@
 {/if}
 
 {#if hostKeyPrompt && promptServer}
+  {@const promptChange = sshChangeAlert({
+    port: promptServer.port,
+    hostKeyFingerprint: hostKeyPrompt.fingerprint,
+    lastKnownPort: promptServer.lastKnownPort,
+    lastKnownFingerprint: promptServer.lastKnownFingerprint,
+  })}
   <div class="modal-backdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hostkey-title">
       <h2 id="hostkey-title">{t("full.hostKeyTitle", { label: promptServer.label })}</h2>
       <p>{t("full.hostKeyPresented", { host: promptServer.host, port: promptServer.port })}</p>
       <p><code class="fingerprint">{hostKeyPrompt.fingerprint}</code></p>
+      {#if promptChange}
+        <div class="modal-change-warn" role="alert">
+          <p>{t("sshChange.modalChangeWarn", { summary: sshChangeSummary(promptChange) })}</p>
+          {#if promptChange.keyChange}
+            <p>{t("sshChange.previousFingerprint")} <code class="fingerprint">{promptChange.keyChange.previous}</code></p>
+          {/if}
+        </div>
+      {/if}
       <p class="muted">{t("full.hostKeyHint")}</p>
       {#if promptError}
         <p class="error" role="alert">{promptError}</p>
@@ -761,6 +787,43 @@
 <style>
   .session-workspace { display: contents; }
   .session-workspace.hidden { display: none; }
+  .change-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--warn);
+    color: var(--bg);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .change-badge.danger {
+    background: var(--crit);
+    color: #fff;
+  }
+  .change-badge.compact {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+  }
+  .modal-change-warn {
+    border: 1px solid var(--warn);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin: 8px 0;
+    background: var(--surface-alt);
+  }
+  .modal-change-warn p {
+    margin: 0 0 4px;
+  }
+  .modal-change-warn p:last-child {
+    margin-bottom: 0;
+  }
   .window-shell {
     position: relative;
     display: flex;

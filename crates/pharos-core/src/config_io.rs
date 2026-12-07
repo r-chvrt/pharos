@@ -125,6 +125,8 @@ fn strip_has_secret(list: &mut Value) {
         for item in items {
             if let Value::Object(map) = item {
                 map.remove("hasSecret");
+                map.remove("lastKnownPort");
+                map.remove("lastKnownFingerprint");
             }
         }
     }
@@ -668,5 +670,16 @@ mod tests {
             Some(ExportFormat::Text)
         );
         assert_eq!(ExportFormat::from_extension("exe"), None);
+    }
+
+    #[test]
+    fn export_omits_local_last_known_ssh_fields() {
+        let mut cfg = sample();
+        cfg.ssh_servers[0].last_known_port = Some(22);
+        cfg.ssh_servers[0].last_known_fingerprint = Some(FP.into());
+        let doc = export_document(&cfg, ExportScope::Servers).unwrap();
+        let entry = &doc["sshServers"][0];
+        assert!(entry.get("lastKnownPort").is_none());
+        assert!(entry.get("lastKnownFingerprint").is_none());
     }
 }

@@ -890,4 +890,23 @@ export const fr = {
     empty: "Aucune commande enregistrée pour le moment.",
     reuse: "Réutiliser",
   },
+  sshChange: {
+    badgeAria: "Changement SSH à vérifier pour {label} : {summary}",
+    portChanged: "Port modifié : {previous} → {current}",
+    keyChanged: "Empreinte configurée modifiée",
+    keyCleared: "Empreinte retirée : nouvelle vérification requise",
+    keyMismatchTitle: "Clé d'hôte différente détectée : connexion refusée",
+    expectedFingerprint: "Attendue (épinglée) :",
+    receivedFingerprint: "Reçue du serveur :",
+    previousFingerprint: "Dernière empreinte connue :",
+    configuredFingerprint: "Empreinte configurée :",
+    reviewTitle: "Vérifie le changement avant d'ouvrir la session",
+    reviewHint:
+      "La fiche diffère de la dernière connexion vérifiée. La validation d'empreinte SSH reste active.",
+    reviewConnect: "Vérifier et connecter",
+    editServer: "Modifier la fiche",
+    modalChangeWarn:
+      "Attention : ce serveur a déjà été joint avec d'autres paramètres ({summary}). Vérifie avant d'épingler.",
+    formNotice: "Par rapport à la dernière connexion vérifiée : {summary}.",
+  },
 };

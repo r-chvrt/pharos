@@ -160,6 +160,8 @@ mod tests {
             auth_method: method,
             key_path: Some("id_ed25519".into()),
             host_key_fingerprint: fp.map(str::to_string),
+            last_known_port: None,
+            last_known_fingerprint: None,
             has_secret: false,
             sftp_roots: vec![],
             keepalive_sec: 30,

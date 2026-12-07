@@ -8,6 +8,8 @@
     formToInput,
     secretLabel,
     sshApi,
+    sshChangeAlert,
+    sshChangeSummary,
     validateForm,
     type ServerForm,
     type SshKeyListing,
@@ -43,6 +45,19 @@
   let testResult = $state<SshTestResult | null>(null);
   let confirmDelete = $state(false);
   let icon = $state<ServerIcon | null>(null);
+
+  const formChangeAlert = $derived.by(() => {
+    if (!server || form.host.trim() !== server.host) return null;
+    const port = Number(form.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    const fp = fingerprintAfterEdit(server, form).trim() || null;
+    return sshChangeAlert({
+      port,
+      hostKeyFingerprint: fp,
+      lastKnownPort: server.lastKnownPort,
+      lastKnownFingerprint: server.lastKnownFingerprint,
+    });
+  });
 
   $effect(() => {
     form = server ? formFromServer(server) : emptyForm();
@@ -253,6 +268,14 @@
   {#if server?.hostKeyFingerprint && fingerprintAfterEdit(server, form) === "" && form.hostKeyFingerprint}
     <p class="hint warn">{t("servers.hostKeyDropWarn")}</p>
   {/if}
+  {#if formChangeAlert}
+    <div class="form-warn" role="status">
+      <p>{t("sshChange.formNotice", { summary: sshChangeSummary(formChangeAlert) })}</p>
+      {#if formChangeAlert.keyChange}
+        <p class="hint">{t("sshChange.previousFingerprint")} <code>{formChangeAlert.keyChange.previous}</code></p>
+      {/if}
+    </div>
+  {/if}
 
   <label>
     {t("servers.prometheusLabel")}
@@ -288,6 +311,17 @@
         <button type="button" class="btn-secondary" onclick={() => trustFromTest(testResult!.error!.fingerprint!)}>
           {t("servers.testFingerprintTrust")}
         </button>
+      </div>
+    {:else if testResult.error?.code === "host_key_mismatch"}
+      <div class="form-error-box" role="alert">
+        <strong>{t("sshChange.keyMismatchTitle")}</strong>
+        {#if testResult.error.expected}
+          <p>{t("sshChange.expectedFingerprint")} <code>{testResult.error.expected}</code></p>
+        {/if}
+        {#if testResult.error.fingerprint}
+          <p>{t("sshChange.receivedFingerprint")} <code>{testResult.error.fingerprint}</code></p>
+        {/if}
+        <p>{t("terminal.hostKeyMismatchHint")}</p>
       </div>
     {:else}
       <p class="form-error" role="alert">{testResult.error ? errorText(testResult.error) : ""}</p>
@@ -409,6 +443,24 @@
   .form-error {
     margin: 0;
     color: var(--crit);
+  }
+  .form-error-box {
+    border: 1px solid var(--crit);
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: grid;
+    gap: 4px;
+  }
+  .form-error-box strong {
+    color: var(--crit);
+  }
+  .form-error-box p {
+    margin: 0;
+  }
+  .form-error-box code,
+  .form-warn code {
+    font-family: var(--font-mono);
+    word-break: break-all;
   }
   .form-ok {
     margin: 0;

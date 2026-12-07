@@ -65,6 +65,58 @@ export function linkState(status: TabStatus | undefined): "up" | "pending" | "do
   return status === "connecting" ? "pending" : "down";
 }
 
+export interface SshChangeAlert {
+  portChange: { previous: number; current: number } | null;
+  keyChange: { previous: string; current: string | null } | null;
+  keyMismatch: { expected: string | null; received: string | null } | null;
+}
+
+/**
+ * Compares the current server sheet (and any host-key mismatch error) against
+ * the last verified SSH connection. Returns null when nothing changed.
+ */
+export function sshChangeAlert(
+  server: Pick<SshServerConfig, "port" | "hostKeyFingerprint" | "lastKnownPort" | "lastKnownFingerprint">,
+  error?: SshErrorView | null,
+): SshChangeAlert | null {
+  const portChange =
+    server.lastKnownPort != null && server.lastKnownPort !== server.port
+      ? { previous: server.lastKnownPort, current: server.port }
+      : null;
+  const currentFp = server.hostKeyFingerprint ?? null;
+  const keyChange =
+    server.lastKnownFingerprint != null && currentFp !== server.lastKnownFingerprint
+      ? { previous: server.lastKnownFingerprint, current: currentFp }
+      : null;
+  const keyMismatch =
+    error?.code === "host_key_mismatch"
+      ? { expected: error.expected ?? currentFp, received: error.fingerprint ?? null }
+      : null;
+  if (!portChange && !keyChange && !keyMismatch) return null;
+  return { portChange, keyChange, keyMismatch };
+}
+
+/** True when a configured port or host-key change awaits user review before auto-connecting. */
+export function needsChangeReview(
+  server: Pick<SshServerConfig, "port" | "hostKeyFingerprint" | "lastKnownPort" | "lastKnownFingerprint">,
+): boolean {
+  const alert = sshChangeAlert(server);
+  return alert !== null && (alert.portChange !== null || alert.keyChange !== null);
+}
+
+/** Short human summary of all active SSH key/port changes for badges and tooltips. */
+export function sshChangeSummary(alert: SshChangeAlert): string {
+  const parts: string[] = [];
+  if (alert.keyMismatch) parts.push(t("sshChange.keyMismatchTitle"));
+  if (alert.portChange) {
+    parts.push(t("sshChange.portChanged", { previous: alert.portChange.previous, current: alert.portChange.current }));
+  }
+  if (alert.keyChange) {
+    parts.push(alert.keyChange.current ? t("sshChange.keyChanged") : t("sshChange.keyCleared"));
+  }
+  return parts.join(" · ");
+}
+
 /** Pure state machine for a terminal tab; output events do not change state. */
 export function reduceTab(tab: TabState, event: SessionEvent): TabState {
   switch (event.type) {

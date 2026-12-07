@@ -9,9 +9,11 @@
     base64ToBytes,
     chunkText,
     encodeInput,
+    needsChangeReview,
     needsRootConfirmation,
     reduceTab,
     sshApi,
+    sshChangeAlert,
     toErrorView,
     type SessionEvent,
     type SshErrorView,
@@ -30,9 +32,11 @@
     onsession?: (serverId: string, sessionId: number | null) => void;
     /** Shows the root danger panel; resolves to a one-shot token, or null if cancelled. */
     confirmRoot?: (server: SshServerConfig) => Promise<string | null>;
+    /** Opens the server sheet for editing (e.g. after a key or port change alert). */
+    onedit?: (server: SshServerConfig) => void;
   }
 
-  let { server, active, onhostkey, onstatus, onsession, confirmRoot }: Props = $props();
+  let { server, active, onhostkey, onstatus, onsession, confirmRoot, onedit }: Props = $props();
   let confirming = false;
 
   let container: HTMLDivElement;
@@ -45,6 +49,12 @@
   let destroyed = false;
   let early: SessionEvent[] = [];
   let tab = $state<TabState>(INITIAL_TAB);
+  let reviewConfirmedFor = $state<string | null>(null);
+  const reviewKey = $derived(`${server.port}|${server.hostKeyFingerprint ?? ""}`);
+  const changeAlert = $derived(sshChangeAlert(server, tab.error));
+  const pendingReview = $derived(
+    needsChangeReview(server) && reviewConfirmedFor !== reviewKey && tab.status !== "connected" && tab.status !== "connecting",
+  );
   let terminalBackground = $state<string>(TERMINAL_SCHEMES[readTerminalSettings().scheme].background);
   let unlisten: (() => void) | null = null;
   let observer: ResizeObserver | null = null;
@@ -98,8 +108,10 @@
     }
   }
 
-  export async function connect() {
+  export async function connect(allowChanged = false) {
     if (destroyed || !term || opening || confirming) return;
+    if (!allowChanged && needsChangeReview(server) && reviewConfirmedFor !== reviewKey) return;
+    if (allowChanged) reviewConfirmedFor = reviewKey;
     if (sessionId !== null) await disconnect();
     // Root: confirmation (with countdown) before every connection, unless the server opted out.
     let rootToken: string | null = null;
@@ -242,7 +254,11 @@
         else unlisten = fn;
       })
       .catch(() => {})
-      .finally(() => void opened.then(connect));
+      .finally(() =>
+        void opened.then(() => {
+          if (!needsChangeReview(server)) void connect();
+        }),
+      );
   });
 
   $effect(() => {
@@ -265,11 +281,54 @@
 </script>
 
 <section class="terminal-pane" class:hidden={!active} aria-label={t("terminal.paneAria", { label: server.label })}>
+  {#if pendingReview && changeAlert}
+    <div class="term-alert warn" role="alert">
+      <strong>{t("sshChange.reviewTitle")}</strong>
+      <ul class="change-list">
+        {#if changeAlert.portChange}
+          <li>{t("sshChange.portChanged", { previous: changeAlert.portChange.previous, current: changeAlert.portChange.current })}</li>
+        {/if}
+        {#if changeAlert.keyChange}
+          <li>
+            {changeAlert.keyChange.current ? t("sshChange.keyChanged") : t("sshChange.keyCleared")}
+            <div class="fp-compare">
+              <span>{t("sshChange.previousFingerprint")} <code>{changeAlert.keyChange.previous}</code></span>
+              {#if changeAlert.keyChange.current}
+                <span>{t("sshChange.configuredFingerprint")} <code>{changeAlert.keyChange.current}</code></span>
+              {/if}
+            </div>
+          </li>
+        {/if}
+      </ul>
+      <p>{t("sshChange.reviewHint")}</p>
+      <div class="alert-actions">
+        <button type="button" class="btn-primary" onclick={() => void connect(true)}>{t("sshChange.reviewConnect")}</button>
+        {#if onedit}
+          <button type="button" class="btn-secondary" onclick={() => onedit(server)}>{t("sshChange.editServer")}</button>
+        {/if}
+      </div>
+    </div>
+  {/if}
   {#if tab.error}
     <div class="term-alert" role="alert">
-      <strong>{errorText(tab.error)}</strong>
       {#if tab.error.code === "host_key_mismatch"}
+        <strong>{t("sshChange.keyMismatchTitle")}</strong>
+        <div class="fp-compare">
+          {#if changeAlert?.keyMismatch?.expected}
+            <span>{t("sshChange.expectedFingerprint")} <code>{changeAlert.keyMismatch.expected}</code></span>
+          {/if}
+          {#if changeAlert?.keyMismatch?.received}
+            <span>{t("sshChange.receivedFingerprint")} <code>{changeAlert.keyMismatch.received}</code></span>
+          {/if}
+        </div>
         <p>{t("terminal.hostKeyMismatchHint")}</p>
+        {#if onedit}
+          <div class="alert-actions">
+            <button type="button" class="btn-secondary" onclick={() => onedit(server)}>{t("sshChange.editServer")}</button>
+          </div>
+        {/if}
+      {:else}
+        <strong>{errorText(tab.error)}</strong>
       {/if}
     </div>
   {/if}
@@ -289,14 +348,39 @@
   .term-alert strong {
     color: var(--crit);
   }
+  .term-alert.warn strong {
+    color: var(--warn);
+  }
   .term-alert {
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-alt);
   }
+  .term-alert.warn {
+    border-left: 3px solid var(--warn);
+  }
   .term-alert p {
     margin: 4px 0 0;
     color: var(--text);
+  }
+  .change-list {
+    margin: 6px 0 0;
+    padding-left: 18px;
+  }
+  .fp-compare {
+    display: grid;
+    gap: 2px;
+    margin-top: 4px;
+    font-size: var(--font-size-sm);
+  }
+  .fp-compare code {
+    font-family: var(--font-mono);
+    word-break: break-all;
+  }
+  .alert-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
   }
   .terminal-host {
     flex: 1;
