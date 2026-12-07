@@ -112,7 +112,10 @@ jobs:
           merge-multiple: true
       - name: Empreintes SHA-256
         run: |
+          # Multi-path artifacts keep their subfolders (deb/, appimage/): flatten them.
+          find dist -mindepth 2 -type f -exec mv -t dist {} +
           cd dist
+          ls -l
           sha256sum *.exe *.deb *.AppImage > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
