@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CHECK_INTERVAL_MS, isCheckDue, pendingUpdate, readLastCheck, readUpdateCheckEnabled, type LastCheck } from "./update-check";
+import { CHECK_INTERVAL_MS, checkNow, isCheckDue, pendingUpdate, readLastCheck, readUpdateCheckEnabled, type LastCheck } from "./update-check";
 
 const store = (values: Record<string, string>) => ({ getItem: (key: string) => values[key] ?? null });
 const check = (patch: Partial<LastCheck["status"]> = {}, checkedAt = 1_000): LastCheck => ({
@@ -44,5 +44,51 @@ describe("pendingUpdate", () => {
 
   test("drops a result stored by an older Pharos", () => {
     expect(pendingUpdate(check({ current: "0.4.0" }), "0.6.0")).toBeNull();
+  });
+});
+
+describe("checkNow", () => {
+  const memory = (values: Record<string, string>) => ({
+    getItem: (key: string) => values[key] ?? null,
+    setItem: (key: string, value: string) => void (values[key] = value),
+  });
+  const status = { current: "0.5.0", latest: "0.6.0", updateAvailable: true };
+
+  test("concurrent calls share one request", async () => {
+    let calls = 0;
+    let release!: () => void;
+    const values: Record<string, string> = { "pharos.updateCheck.enabled": "1" };
+    const deps = {
+      check: () => {
+        calls += 1;
+        return new Promise<typeof status>((resolve) => (release = () => resolve(status)));
+      },
+      storage: memory(values),
+      now: () => 42,
+      notify: () => {},
+    };
+    const first = checkNow(deps);
+    const second = checkNow(deps);
+    release();
+    expect(await first).toEqual(await second);
+    expect(calls).toBe(1);
+    expect(JSON.parse(values["pharos.updateCheck.last"])).toEqual({ checkedAt: 42, status });
+  });
+
+  test("does not store a result that arrives after the option was turned off", async () => {
+    let release!: () => void;
+    const values: Record<string, string> = { "pharos.updateCheck.enabled": "1" };
+    let notified = false;
+    const pending = checkNow({
+      check: () => new Promise<typeof status>((resolve) => (release = () => resolve(status))),
+      storage: memory(values),
+      now: () => 42,
+      notify: () => (notified = true),
+    });
+    delete values["pharos.updateCheck.enabled"];
+    release();
+    await pending;
+    expect(values["pharos.updateCheck.last"]).toBeUndefined();
+    expect(notified).toBe(false);
   });
 });

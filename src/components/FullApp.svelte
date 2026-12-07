@@ -177,7 +177,8 @@
 
   // Opt-in update indicator: at most one check a day while the console is open and unlocked.
   $effect(() => {
-    if (!updateCheckEnabled || lock.locked) return;
+    // `config` loads after the lock state: no check before the real lock status is known.
+    if (!updateCheckEnabled || lock.locked || !config) return;
     const tick = () => {
       if (isCheckDue(readLastCheck(), Date.now())) void checkNow().catch(() => {});
     };

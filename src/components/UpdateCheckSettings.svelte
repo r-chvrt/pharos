@@ -35,7 +35,8 @@
     busy = true;
     notice = null;
     try {
-      last = await checkNow();
+      await checkNow();
+      last = readLastCheck();
     } catch (err) {
       notice = errorText(err);
     } finally {

@@ -84,11 +84,41 @@ export const updateApi = {
   },
 };
 
-/** Runs a check now and stores it. */
-export async function checkNow(now = Date.now()): Promise<LastCheck> {
-  const status = await updateApi.check();
-  const check = { checkedAt: now, status };
-  writeLastCheck(check);
-  window.dispatchEvent(new Event(UPDATE_CHECK_EVENT));
-  return check;
+export interface CheckDeps {
+  check: () => Promise<UpdateStatus>;
+  storage: Pick<Storage, "getItem" | "setItem">;
+  now: () => number;
+  notify: () => void;
+}
+
+const defaultDeps = (): CheckDeps => ({
+  check: () => updateApi.check(),
+  storage: localStorage,
+  now: () => Date.now(),
+  notify: () => window.dispatchEvent(new Event(UPDATE_CHECK_EVENT)),
+});
+
+let inFlight: Promise<LastCheck> | null = null;
+
+/**
+ * Runs a check now and stores it. Concurrent calls (settings toggle and console
+ * timer) share one request; a result arriving after the option was turned off
+ * is not stored.
+ */
+export function checkNow(deps: CheckDeps = defaultDeps()): Promise<LastCheck> {
+  if (inFlight) return inFlight;
+  inFlight = (async () => {
+    try {
+      const status = await deps.check();
+      const check = { checkedAt: deps.now(), status };
+      if (readUpdateCheckEnabled(deps.storage)) {
+        writeLastCheck(check, deps.storage);
+        deps.notify();
+      }
+      return check;
+    } finally {
+      inFlight = null;
+    }
+  })();
+  return inFlight;
 }

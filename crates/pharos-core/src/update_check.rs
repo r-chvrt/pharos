@@ -68,12 +68,13 @@ impl Version {
         if text.is_empty() || text.len() > 64 {
             return None;
         }
+        // Build metadata (`+…`) may itself contain `-`: drop it before splitting the pre-release.
+        let text = text.split_once('+').map_or(text, |(version, _)| version);
         let (core, pre) = match text.split_once('-') {
             Some((core, pre)) if !pre.is_empty() => (core, Some(pre.to_string())),
             Some(_) => return None,
             None => (text, None),
         };
-        let core = core.split_once('+').map_or(core, |(c, _)| c);
         let mut parts = core.split('.').map(|p| {
             (!p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
                 .then(|| p.parse::<u64>().ok())
@@ -167,6 +168,16 @@ mod tests {
         assert_eq!(Version::parse("v0.5.0").unwrap().label(), "0.5.0");
         assert_eq!(Version::parse("0.5.0-rc.1").unwrap().label(), "0.5.0-rc.1");
         assert_eq!(Version::parse("1.2.3+build.7").unwrap().label(), "1.2.3");
+        assert_eq!(
+            Version::parse("0.5.0-rc.1+234").unwrap().label(),
+            "0.5.0-rc.1"
+        );
+        let with_build = Version::parse("0.5.0+git-abc").unwrap();
+        assert_eq!(with_build.label(), "0.5.0");
+        assert_eq!(
+            with_build.cmp(&Version::parse("0.5.0").unwrap()),
+            Ordering::Equal
+        );
         for bad in [
             "",
             "v",
