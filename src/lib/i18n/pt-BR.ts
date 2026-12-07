@@ -908,4 +908,15 @@ export const ptBR: Dictionary = {
       "Atenção: este servidor já foi acessado antes com outros parâmetros ({summary}). Verifique antes de fixar.",
     formNotice: "Em relação à última conexão verificada: {summary}.",
   },
+  shortcuts: {
+    title: "Atalhos de teclado",
+    hint: "Eles também funcionam no terminal e nunca são enviados ao servidor. As outras combinações (Ctrl+C, Ctrl+D, Tab…) continuam indo para o shell remoto.",
+    nextSession: "Próxima sessão SSH aberta",
+    previousSession: "Sessão SSH aberta anterior",
+    serverByIndex: "Abrir o servidor 1 a 9 da lista",
+    nextTool: "Próxima aba de ferramentas (Terminal, Arquivos, Comandos, Docker)",
+    previousTool: "Aba de ferramentas anterior",
+    copyPaste: "Copiar e colar no terminal",
+    toolTabsTitle: "Ctrl+Shift+PageDown / PageUp: trocar de aba",
+  },
 };

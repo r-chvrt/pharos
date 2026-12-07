@@ -908,4 +908,15 @@ export const en: Dictionary = {
       "Warning: this server was previously reached with different settings ({summary}). Verify before pinning.",
     formNotice: "Compared to the last verified connection: {summary}.",
   },
+  shortcuts: {
+    title: "Keyboard shortcuts",
+    hint: "They also work from the terminal and are never sent to the server. Other combinations (Ctrl+C, Ctrl+D, Tab…) still go to the remote shell.",
+    nextSession: "Next open SSH session",
+    previousSession: "Previous open SSH session",
+    serverByIndex: "Open server 1 to 9 of the list",
+    nextTool: "Next tool tab (Terminal, Files, Commands, Docker)",
+    previousTool: "Previous tool tab",
+    copyPaste: "Copy and paste in the terminal",
+    toolTabsTitle: "Ctrl+Shift+PageDown / PageUp: switch tab",
+  },
 };

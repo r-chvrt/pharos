@@ -908,4 +908,15 @@ export const de: Dictionary = {
       "Achtung: Dieser Server wurde zuvor mit anderen Einstellungen erreicht ({summary}). Vor dem Hinterlegen prüfen.",
     formNotice: "Im Vergleich zur letzten bestätigten Verbindung: {summary}.",
   },
+  shortcuts: {
+    title: "Tastenkürzel",
+    hint: "Sie funktionieren auch im Terminal und werden nie an den Server gesendet. Andere Kombinationen (Strg+C, Strg+D, Tab…) gehen weiterhin an die entfernte Shell.",
+    nextSession: "Nächste offene SSH-Sitzung",
+    previousSession: "Vorherige offene SSH-Sitzung",
+    serverByIndex: "Server 1 bis 9 der Liste öffnen",
+    nextTool: "Nächster Werkzeug-Tab (Terminal, Dateien, Befehle, Docker)",
+    previousTool: "Vorheriger Werkzeug-Tab",
+    copyPaste: "Im Terminal kopieren und einfügen",
+    toolTabsTitle: "Strg+Umschalt+Bild↓ / Bild↑: Tab wechseln",
+  },
 };

@@ -4,6 +4,7 @@
     saveTerminalSettings, type TerminalSettings,
   } from "../lib/terminal-settings";
   import { t } from "../lib/locale";
+  import { SHORTCUT_LIST } from "../lib/session-shortcuts";
 
   let settings = $state<TerminalSettings>(readTerminalSettings());
   function update(patch: Partial<TerminalSettings>) {
@@ -47,9 +48,23 @@
   <button type="button" class="btn-ghost" onclick={() => update(DEFAULT_TERMINAL_SETTINGS)}>{t("terminal.reset")}</button>
 </div>
 
+<div class="section-block">
+  <div class="section-head"><h2>{t("shortcuts.title")}</h2></div>
+  <p class="hint">{t("shortcuts.hint")}</p>
+  <dl class="shortcut-list">
+    {#each SHORTCUT_LIST as [keys, label] (keys)}
+      <dt><kbd>{keys}</kbd></dt>
+      <dd>{t(label)}</dd>
+    {/each}
+  </dl>
+</div>
+
 <style>
   .terminal-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
   .terminal-settings-grid label { display: grid; gap: var(--space-1); }
   .terminal-settings-grid select, .terminal-settings-grid input[type="number"] { width: 100%; }
   .terminal-settings-grid .terminal-check { display: flex; align-items: center; }
+  .shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin: 0; }
+  .shortcut-list dt, .shortcut-list dd { margin: 0; }
+  .shortcut-list kbd { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
 </style>

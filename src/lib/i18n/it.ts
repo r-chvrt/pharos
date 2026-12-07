@@ -908,4 +908,15 @@ export const it: Dictionary = {
       "Attenzione: questo server è stato raggiunto in precedenza con parametri diversi ({summary}). Verifica prima di fissare la chiave.",
     formNotice: "Rispetto all'ultima connessione verificata: {summary}.",
   },
+  shortcuts: {
+    title: "Scorciatoie da tastiera",
+    hint: "Funzionano anche dal terminale e non vengono mai inviate al server. Le altre combinazioni (Ctrl+C, Ctrl+D, Tab…) restano alla shell remota.",
+    nextSession: "Sessione SSH aperta successiva",
+    previousSession: "Sessione SSH aperta precedente",
+    serverByIndex: "Aprire il server da 1 a 9 dell'elenco",
+    nextTool: "Scheda strumenti successiva (Terminale, File, Comandi, Docker)",
+    previousTool: "Scheda strumenti precedente",
+    copyPaste: "Copiare e incollare nel terminale",
+    toolTabsTitle: "Ctrl+Maiusc+PagGiù / PagSu: cambiare scheda",
+  },
 };

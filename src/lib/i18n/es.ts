@@ -908,4 +908,15 @@ export const es: Dictionary = {
       "Atención: este servidor se alcanzó antes con otros parámetros ({summary}). Verifícalo antes de fijar la clave.",
     formNotice: "Respecto a la última conexión verificada: {summary}.",
   },
+  shortcuts: {
+    title: "Atajos de teclado",
+    hint: "También funcionan desde el terminal y nunca se envían al servidor. Las demás combinaciones (Ctrl+C, Ctrl+D, Tab…) siguen yendo al shell remoto.",
+    nextSession: "Siguiente sesión SSH abierta",
+    previousSession: "Sesión SSH abierta anterior",
+    serverByIndex: "Abrir el servidor 1 a 9 de la lista",
+    nextTool: "Siguiente pestaña de herramientas (Terminal, Archivos, Comandos, Docker)",
+    previousTool: "Pestaña de herramientas anterior",
+    copyPaste: "Copiar y pegar en el terminal",
+    toolTabsTitle: "Ctrl+Mayús+AvPág / RePág: cambiar de pestaña",
+  },
 };

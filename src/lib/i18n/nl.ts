@@ -908,4 +908,15 @@ export const nl: Dictionary = {
       "Let op: deze server werd eerder met andere instellingen bereikt ({summary}). Controleer voor het vastzetten.",
     formNotice: "Vergeleken met de laatst geverifieerde verbinding: {summary}.",
   },
+  shortcuts: {
+    title: "Sneltoetsen",
+    hint: "Ze werken ook vanuit de terminal en worden nooit naar de server gestuurd. Andere combinaties (Ctrl+C, Ctrl+D, Tab…) gaan nog steeds naar de externe shell.",
+    nextSession: "Volgende open SSH-sessie",
+    previousSession: "Vorige open SSH-sessie",
+    serverByIndex: "Server 1 tot 9 uit de lijst openen",
+    nextTool: "Volgend gereedschapstabblad (Terminal, Bestanden, Opdrachten, Docker)",
+    previousTool: "Vorig gereedschapstabblad",
+    copyPaste: "Kopiëren en plakken in de terminal",
+    toolTabsTitle: "Ctrl+Shift+PageDown / PageUp: tabblad wisselen",
+  },
 };

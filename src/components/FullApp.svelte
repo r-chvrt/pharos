@@ -29,6 +29,7 @@
     type ContainerAlert,
   } from "../lib/docker-alerts";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
+  import { cycle, orderedSessions, shortcutFor, type ToolView } from "../lib/session-shortcuts";
 
   const SIDEBAR_COLLAPSED_KEY = "pharos.sidebar.collapsed";
 
@@ -269,6 +270,50 @@
     event.preventDefault();
     tabs[target]?.focus();
   }
+
+  // Keyboard shortcuts (capture phase, so xterm never sends them to the remote shell).
+  function availableTools(): ToolView[] {
+    const tools: ToolView[] = ["terminal", "files", "commands"];
+    if (dockerAllowed(activeServer)) tools.push("docker");
+    return tools;
+  }
+
+  function handleShortcut(event: KeyboardEvent) {
+    if (lock.locked || editing !== null || hostKeyPrompt || closePrompt) return;
+    const action = shortcutFor(event);
+    if (!action) return;
+    if (action.kind === "sessionIndex") {
+      const server = servers[action.index];
+      if (!server) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openSession(server);
+      return;
+    }
+    if (action.kind === "tool") {
+      if (!showSession) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const next = cycle(availableTools(), selectedTool, action.step);
+      if (next) selectTool(next);
+      return;
+    }
+    const open = orderedSessions(servers.map((s) => s.id), openServerIds);
+    if (open.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // From Settings or the group command view, the first press returns to the current session.
+    const nextId = !showSession && activeServerId && open.includes(activeServerId)
+      ? activeServerId
+      : cycle(open, activeServerId, action.step);
+    const server = servers.find((s) => s.id === nextId);
+    if (server) openSession(server);
+  }
+
+  $effect(() => {
+    window.addEventListener("keydown", handleShortcut, { capture: true });
+    return () => window.removeEventListener("keydown", handleShortcut, { capture: true });
+  });
 
   function onStatus(serverId: string, tab: TabState) {
     terminalStates[serverId] = tab;
@@ -623,7 +668,7 @@
     {#if showSession}
       {@const live = connection.status === "connected" || connection.status === "connecting"}
       <div class="session-tools">
-        <div class="tool-tabs" role="tablist" aria-label={t("full.serverTools")}>
+        <div class="tool-tabs" role="tablist" aria-label={t("full.serverTools")} aria-keyshortcuts="Control+Shift+PageDown Control+Shift+PageUp" title={t("shortcuts.toolTabsTitle")}>
           {@render toolTab("terminal", t("full.tabTerminal"))}
           {@render toolTab("files", t("full.tabFiles"))}
           {@render toolTab("commands", t("full.tabCommands"))}

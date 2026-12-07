@@ -909,4 +909,15 @@ export const fr = {
       "Attention : ce serveur a déjà été joint avec d'autres paramètres ({summary}). Vérifie avant d'épingler.",
     formNotice: "Par rapport à la dernière connexion vérifiée : {summary}.",
   },
+  shortcuts: {
+    title: "Raccourcis clavier",
+    hint: "Ils marchent aussi depuis le terminal, sans être envoyés au serveur. Les autres combinaisons (Ctrl+C, Ctrl+D, Tab…) restent au shell distant.",
+    nextSession: "Session SSH ouverte suivante",
+    previousSession: "Session SSH ouverte précédente",
+    serverByIndex: "Ouvrir le serveur n° 1 à 9 de la liste",
+    nextTool: "Onglet d'outil suivant (Terminal, Fichiers, Commandes, Docker)",
+    previousTool: "Onglet d'outil précédent",
+    copyPaste: "Copier et coller dans le terminal",
+    toolTabsTitle: "Ctrl+Maj+Page suiv. / Page préc. : changer d'onglet",
+  },
 };
