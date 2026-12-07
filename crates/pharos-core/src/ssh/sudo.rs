@@ -272,12 +272,11 @@ mod tests {
                 .stderr(Stdio::piped())
                 .spawn()
                 .unwrap();
-            child
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(b"FAKE-PW-LINE\n")
-                .unwrap();
+            // The command may exit before reading stdin (passwordless sudo): a broken pipe is fine.
+            match child.stdin.take().unwrap().write_all(b"FAKE-PW-LINE\n") {
+                Err(err) if err.kind() != std::io::ErrorKind::BrokenPipe => panic!("{err}"),
+                _ => {}
+            }
             let out = child.wait_with_output().unwrap();
             let all = [out.stdout, out.stderr].concat();
             assert!(
