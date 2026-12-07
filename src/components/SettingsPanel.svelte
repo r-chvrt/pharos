@@ -6,6 +6,7 @@
     getAutostart,
     resetWidgetPosition,
     saveGeneralSettings,
+    saveLanguage,
     saveWidgetSettings,
     setAutostart,
     testSource,
@@ -18,11 +19,13 @@
   import AppearanceSettings from "./AppearanceSettings.svelte";
   import SettingsImportExport from "./SettingsImportExport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
+  import { t } from "../lib/locale.svelte";
   import type {
     AppConfig,
     AuthType,
     DiscoveredNode,
     FleetSnapshot,
+    Language,
     NodeDisplayConfig,
     SshServerConfig,
     SourceConfig,
@@ -312,6 +315,18 @@
       }
     } catch (err) {
       sourceError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function handleLanguageChange(event: Event) {
+    const language = (event.currentTarget as HTMLSelectElement).value as Language;
+    generalNotice = null;
+    try {
+      onConfigSaved(await saveLanguage(language));
+    } catch (err) {
+      generalNotice = t("language.saveFailed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
@@ -723,6 +738,20 @@
   <form class="section-block" onsubmit={handleSaveGeneral}>
     <div class="section-head">
       <h2>Général & seuils</h2>
+    </div>
+
+    <div class="field-row">
+      <label class="full">
+        <span>{t("language.label")}</span>
+        <select value={config.language} onchange={handleLanguageChange}>
+          <option value="system">{t("language.system")}</option>
+          <!-- Each language keeps its own name, whatever the interface language. -->
+          <option value="fr" lang="fr">Français</option>
+          <option value="en" lang="en">English</option>
+          <option value="es" lang="es">Español</option>
+        </select>
+        <small class="hint">{t("language.hint")}</small>
+      </label>
     </div>
 
     <div class="field-row">

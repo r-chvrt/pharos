@@ -67,7 +67,11 @@ export interface AppConfig {
   /** Opt-in: group commands and aliases on root servers that satisfy the root policy (off by default). */
   multiExecAllowRoot: boolean;
   commandAliases: CommandAlias[];
+  /** Interface language; "system" follows the OS language. */
+  language: Language;
 }
+
+export type Language = "system" | "fr" | "en" | "es";
 
 export type SshAuthMethod = "key" | "password";
 

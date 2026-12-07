@@ -109,6 +109,7 @@ pub async fn import_settings(
             report,
         }
     };
+    crate::i18n::refresh_tray(&app, crate::TRAY_ID, result.config.language);
     let _ = app.emit("pharos://config", &result.config);
     Ok(Some(result))
 }

@@ -404,6 +404,9 @@ fn import_settings(
     if let Some(v) = settings.get("transferConcurrency") {
         cfg.transfer_concurrency = field(v, "transferConcurrency")?;
     }
+    if let Some(v) = settings.get("language") {
+        cfg.language = field(v, "language")?;
+    }
     if let Some(v) = settings.get("sources") {
         let sources: Vec<SourceConfig> = field(v, "sources")?;
         let mut kept = Vec::new();

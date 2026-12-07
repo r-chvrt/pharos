@@ -1,5 +1,6 @@
 mod docker;
 mod full_window;
+mod i18n;
 mod secrets;
 mod settings_io;
 mod ssh;
@@ -18,13 +19,12 @@ use pharos_core::config::{
 };
 use pharos_core::health::evaluate_fleet_health;
 use pharos_core::models::{
-    AppConfig, AuthType, CommandAlias, FleetSnapshot, HealthStatus, SourceConfig, SourceSaveInput,
-    SourceSnapshot, SourceTestResult, Thresholds, TimeRange, WidgetConfig,
+    AppConfig, AuthType, CommandAlias, FleetSnapshot, HealthStatus, Language, SourceConfig,
+    SourceSaveInput, SourceSnapshot, SourceTestResult, Thresholds, TimeRange, WidgetConfig,
 };
 use pharos_core::prometheus::PrometheusClient;
 use secrets::PlatformSecretStore;
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position as TauriPosition, Size,
@@ -34,7 +34,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_positioner::{Position, WindowExt};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
-const TRAY_ID: &str = "pharos-tray";
+pub(crate) const TRAY_ID: &str = "pharos-tray";
 const BLUR_DEBOUNCE: Duration = Duration::from_millis(250);
 const WIDGET_MOVE_DEBOUNCE: Duration = Duration::from_millis(400);
 
@@ -206,6 +206,28 @@ fn get_config(state: State<'_, AppState>) -> Result<AppConfig, String> {
         .lock()
         .map_err(|_| "Verrou configuration indisponible".to_string())?;
     Ok(lock.clone())
+}
+
+#[tauri::command]
+fn save_language(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    language: Language,
+) -> Result<AppConfig, String> {
+    let saved = {
+        let mut lock = state
+            .config
+            .lock()
+            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut next = lock.clone();
+        next.language = language;
+        let saved = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
+        *lock = saved.clone();
+        saved
+    };
+    i18n::refresh_tray(&app, TRAY_ID, saved.language);
+    let _ = app.emit("pharos://config", &saved);
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -522,6 +544,7 @@ pub fn run() {
             let startup_warning = load_outcome.warning;
             let has_startup_warning = startup_warning.is_some();
             let initial_widget = config.widget.clone();
+            let initial_language = config.language;
             let initial_snapshot = empty_fleet(config.time_range);
             let refresh_wake = Arc::new(Notify::new());
 
@@ -551,32 +574,7 @@ pub fn run() {
             }
             full_window::restore(app.handle(), &config_dir);
 
-            let open_item = MenuItem::with_id(app, "open", "Ouvrir Pharos", true, None::<&str>)?;
-            let full_item =
-                MenuItem::with_id(app, "full", "Ouvrir le compagnon", true, None::<&str>)?;
-            let widget_item = MenuItem::with_id(
-                app,
-                "widget",
-                "Afficher / masquer le widget",
-                true,
-                None::<&str>,
-            )?;
-            let settings_item =
-                MenuItem::with_id(app, "settings", "Paramètres", true, None::<&str>)?;
-            let refresh_item =
-                MenuItem::with_id(app, "refresh", "Rafraîchir maintenant", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(
-                app,
-                &[
-                    &open_item,
-                    &full_item,
-                    &widget_item,
-                    &settings_item,
-                    &refresh_item,
-                    &quit_item,
-                ],
-            )?;
+            let tray_menu = i18n::tray_menu(app, initial_language)?;
 
             let initial_icon = Image::from_bytes(ICON_UNKNOWN)?;
             TrayIconBuilder::with_id(TRAY_ID)
@@ -782,6 +780,7 @@ pub fn run() {
             get_config,
             get_startup_warning,
             save_general_settings,
+            save_language,
             save_command_aliases,
             settings_io::export_settings,
             settings_io::import_settings,

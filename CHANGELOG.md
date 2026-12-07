@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Interface language setting in Settings › General: system language (default), French, English or Spanish. The notification area menu follows it.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

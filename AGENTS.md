@@ -3,13 +3,14 @@
 ## Structure du workspace
 
 - `crates/pharos-core/` : logique pure Rust (modèles, configuration, validation d'URL, évaluation de santé, client Prometheus + tests avec serveur HTTP mock). Doit compiler et passer tous les tests sous Linux sans dépendance graphique ni Windows.
-- `src-tauri/` : coquille Tauri v2 Windows (tray icon, positionnement flyout, coffre Windows via `keyring`, autostart, commandes IPC).
+- `src-tauri/` : coquille Tauri v2 Windows et Linux (tray icon, positionnement flyout, coffre système via `keyring-core`, autostart, commandes IPC, textes natifs du tray dans `i18n.rs`).
 - `src/` : interface Svelte 5 + TypeScript strict + CSS natif léger (aucun framework CSS ni bibliothèque de graphiques).
 - `scripts/generate-icons.py` : générateur reproductible des icônes PNG/ICO sans dépendance externe.
 
 ## Règles de qualité
 
-- Code, identifiants et commentaires en **anglais** ; textes UI, commits, MR et documentation en **français**.
+- Code, identifiants et commentaires en **anglais** ; commits, MR et documentation en **français**.
+- Textes d'interface : jamais en dur. Chaque clé naît dans `src/lib/i18n/fr.ts` (source), puis `en.ts` (complet, imposé par le type `Dictionary`) et `es.ts` (repli sur l'anglais). Dans un composant : `t("clé", { param })`, `tn("clé", n)` pour un pluriel `{ one, other }`, `dateLocale()` pour les dates et nombres. Les erreurs Rust remontent des codes stables, traduits côté interface. `src/lib/i18n.test.ts` vérifie la couverture et les paramètres.
 - Aucun secret en clair dans `config.json`, les logs ou les commits.
 - Toute modification doit passer avant MR :
   - `bun run check`, `bun test`, `bun run build`

@@ -142,6 +142,7 @@ describe("widget helpers", () => {
       dockerAllowRoot: false,
       multiExecAllowRoot: false,
       commandAliases: [],
+      language: "system",
     };
     const snap: FleetSnapshot = {
       status: "ok",

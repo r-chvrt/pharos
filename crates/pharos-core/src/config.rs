@@ -824,6 +824,24 @@ mod tests {
     }
 
     #[test]
+    fn language_defaults_to_system_and_tolerates_unknown_values() {
+        use crate::models::{Language, Locale};
+
+        let legacy: AppConfig = serde_json::from_str(r#"{"sources": []}"#).unwrap();
+        assert_eq!(legacy.language, Language::System);
+        let english: AppConfig = serde_json::from_str(r#"{"language": "en"}"#).unwrap();
+        assert_eq!(english.language, Language::En);
+        let future: AppConfig = serde_json::from_str(r#"{"language": "de"}"#).unwrap();
+        assert_eq!(future.language, Language::System);
+
+        assert_eq!(Language::System.resolve(Some("fr-FR")), Locale::Fr);
+        assert_eq!(Language::System.resolve(Some("es_ES.UTF-8")), Locale::Es);
+        assert_eq!(Language::System.resolve(Some("de-DE")), Locale::En);
+        assert_eq!(Language::System.resolve(None), Locale::En);
+        assert_eq!(Language::Fr.resolve(Some("en-US")), Locale::Fr);
+    }
+
+    #[test]
     fn docker_allow_root_defaults_to_false_and_survives_roundtrip() {
         assert!(!AppConfig::default().docker_allow_root);
         assert!(!AppConfig::default().multi_exec_allow_root);

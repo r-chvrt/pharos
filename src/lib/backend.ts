@@ -6,6 +6,7 @@ import type {
   CommandAlias,
   FleetSnapshot,
   HealthStatus,
+  Language,
   NodeMetrics,
   SourceConfig,
   SourceSaveInput,
@@ -70,6 +71,7 @@ const DEFAULT_MOCK_CONFIG: AppConfig = {
   dockerAllowRoot: false,
   multiExecAllowRoot: false,
   commandAliases: [],
+  language: "system",
 };
 
 function readMockConfig(): AppConfig {
@@ -448,6 +450,15 @@ export async function getAutostart(): Promise<boolean> {
     return invoke<boolean>("get_autostart");
   }
   return localStorage.getItem(AUTOSTART_KEY) === "1";
+}
+
+export async function saveLanguage(language: Language): Promise<AppConfig> {
+  if (isTauriRuntime()) {
+    return invoke<AppConfig>("save_language", { language });
+  }
+  const cfg = readMockConfig();
+  cfg.language = language;
+  return writeMockConfig(cfg);
 }
 
 export async function setAutostart(enabled: boolean): Promise<boolean> {

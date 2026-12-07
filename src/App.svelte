@@ -11,10 +11,15 @@
   } from "./lib/backend";
   import { statusLabel } from "./lib/format";
   import type { AppConfig, FleetSnapshot } from "./lib/types";
+  import { applyLanguage } from "./lib/locale.svelte";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);
   let loadError = $state<string | null>(null);
+
+  $effect(() => {
+    if (config) applyLanguage(config.language);
+  });
 
   $effect(() => {
     void setAutoHide(true);

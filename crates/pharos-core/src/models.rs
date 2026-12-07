@@ -180,6 +180,48 @@ pub struct AppConfig {
     pub multi_exec_allow_root: bool,
     #[serde(default)]
     pub command_aliases: Vec<CommandAlias>,
+    /// Interface language; `system` follows the OS language.
+    #[serde(default)]
+    pub language: Language,
+}
+
+/// Language setting saved in the config. Unknown values fall back to `system`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    #[serde(other)]
+    System,
+    Fr,
+    En,
+    Es,
+}
+
+/// A language the interface is actually translated into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Locale {
+    Fr,
+    En,
+    Es,
+}
+
+impl Language {
+    /// Resolves `system` with the OS locale tag (such as `fr-FR`); English otherwise.
+    pub fn resolve(self, system_locale: Option<&str>) -> Locale {
+        match self {
+            Language::Fr => Locale::Fr,
+            Language::En => Locale::En,
+            Language::Es => Locale::Es,
+            Language::System => {
+                let tag = system_locale.unwrap_or("").to_ascii_lowercase();
+                match tag.get(..2) {
+                    Some("fr") => Locale::Fr,
+                    Some("es") => Locale::Es,
+                    _ => Locale::En,
+                }
+            }
+        }
+    }
 }
 
 fn default_transfer_concurrency() -> u8 {
@@ -207,6 +249,7 @@ impl Default for AppConfig {
             docker_allow_root: false,
             multi_exec_allow_root: false,
             command_aliases: Vec::new(),
+            language: Language::System,
         }
     }
 }

@@ -15,9 +15,14 @@
     type WidgetNodeEntry,
   } from "../lib/widget";
   import type { AppConfig, FleetSnapshot, HealthStatus, Thresholds } from "../lib/types";
+  import { applyLanguage } from "../lib/locale.svelte";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);
+
+  $effect(() => {
+    if (config) applyLanguage(config.language);
+  });
   let shellEl = $state<HTMLElement | null>(null);
 
   $effect(() => {

@@ -5,6 +5,7 @@
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
   import { INITIAL_TAB, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
+  import { applyLanguage } from "../lib/locale.svelte";
   import SettingsPanel from "./SettingsPanel.svelte";
   import SshServerForm from "./SshServerForm.svelte";
   import TerminalView from "./TerminalView.svelte";
@@ -32,6 +33,10 @@
   ] as const;
 
   let config = $state<AppConfig | null>(null);
+
+  $effect(() => {
+    if (config) applyLanguage(config.language);
+  });
   let snapshot = $state<FleetSnapshot | null>(null);
   let showSettings = $state(false);
   let showMultiExec = $state(false);
