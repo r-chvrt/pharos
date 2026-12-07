@@ -26,6 +26,12 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - In the sidebar, the active root server is clearly distinct from hover, expanded and collapsed.
 - Command alias dialogs only use `display: grid` when open.
 
+### Security
+
+- Dependencies updated: `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650), `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620), `russh` 0.66.1 (certificate type checks), Tauri 2.13, TypeScript 6. `cargo audit` and `bun audit` report no vulnerability.
+- The system secret store now goes through `keyring-core` and its native stores, instead of `keyring` 3 which pulled unmaintained D-Bus crates on Linux. Secrets saved by 0.2.0 on Windows stay readable.
+- GitHub Actions run on Node 24 (`checkout` v7, `upload-artifact` v7, `download-artifact` v8, `action-gh-release` v3).
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
