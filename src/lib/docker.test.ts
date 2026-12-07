@@ -172,7 +172,7 @@ describe("partial source display", () => {
     url: "http://localhost:9090",
     status: "partial",
     error: "Prometheus a répondu HTTP 500",
-    missing: ["limite mémoire"],
+    missing: ["memory_limit"],
     containers: [row("a")],
     fetchedAtUnix: 1000,
     ...overrides,

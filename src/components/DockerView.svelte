@@ -239,7 +239,7 @@
                   <tbody>
                     {#each visibleRows(list) as row (`${row.server ?? ""}/${row.job ?? ""}/${row.instance ?? ""}/${row.name}`)}
                       {@const percent = containerMemoryPercent(row)}
-                      {@const limitMissing = source.missing.includes("limite mémoire")}
+                      {@const limitMissing = source.missing.includes("memory_limit")}
                       <tr>
                         <td class="mono name">{row.name}</td>
                         <td class="mono host" title={hostDetail(row)}>{hostLabel(row)}</td>

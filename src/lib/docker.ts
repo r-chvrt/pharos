@@ -34,7 +34,7 @@ export interface DockerSourceSnapshot {
   status: "ok" | "partial" | "noCadvisor" | "error";
   /** Fatal error, only with `error`. */
   error: string | null;
-  /** Queries that failed on a `partial` source ("CPU", "mémoire"...). */
+  /** Codes of the queries that failed on a `partial` source ("cpu", "memory_limit"...). */
   missing: string[];
   containers: DockerContainer[];
   fetchedAtUnix: number;
