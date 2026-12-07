@@ -22,14 +22,9 @@ Pharos vit dans la zone de notification de Windows ou de Linux et remplit deux r
 
 C'est un outil de bureau pour un seul utilisateur : aucun agent à installer sur les serveurs, aucune base de données, aucun compte dans le cloud. Rien ne quitte votre réseau hormis les connexions HTTP et SSH que vous configurez vous-même.
 
-```mermaid
-flowchart LR
-  PC["Pharos — zone de notification"] -->|"PromQL en HTTP(S)"| P["Prometheus"]
-  P -->|scrape| A["node_exporter · serveur A"]
-  P -->|scrape| B["node_exporter · serveur B"]
-  PC -->|"SSH : terminal, SFTP, Docker"| A
-  PC -->|"SSH"| B
-```
+<p align="center">
+  <img src="docs/screenshots/tray-fr.png" alt="Fenêtre de la zone de notification de Pharos : état global, puis une carte par serveur avec CPU, RAM, charge, réseau et disques" width="396">
+</p>
 
 ## Comment ce projet est construit
 

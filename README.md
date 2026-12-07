@@ -22,14 +22,9 @@ Pharos lives in the Windows or Linux notification area and does two jobs in one 
 
 It is a single-user desktop tool: no agent to install on the servers, no database, no cloud account. Nothing leaves your network except the HTTP and SSH connections you configure yourself.
 
-```mermaid
-flowchart LR
-  PC["Pharos — tray app"] -->|"PromQL over HTTP(S)"| P["Prometheus"]
-  P -->|scrape| A["node_exporter · host A"]
-  P -->|scrape| B["node_exporter · host B"]
-  PC -->|"SSH: terminal, SFTP, Docker"| A
-  PC -->|"SSH"| B
-```
+<p align="center">
+  <img src="docs/screenshots/tray-en.png" alt="Pharos notification area window: overall status, then one card per server with CPU, RAM, load, network and disks" width="396">
+</p>
 
 ## How this project is built
 
