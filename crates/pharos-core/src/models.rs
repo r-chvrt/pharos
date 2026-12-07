@@ -189,12 +189,13 @@ pub struct AppConfig {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
-    #[default]
-    #[serde(other)]
-    System,
     Fr,
     En,
     Es,
+    // serde requires the catch-all variant to come last.
+    #[default]
+    #[serde(other)]
+    System,
 }
 
 /// A language the interface is actually translated into.
