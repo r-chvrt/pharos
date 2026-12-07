@@ -110,6 +110,41 @@ describe("design tokens", () => {
       expect(failures).toEqual([]);
     });
   }
+
+  test("all 6 accent presets meet WCAG AA across all 3 themes", () => {
+    const accents = ["blue", "emerald", "violet", "amber", "rose", "slate"];
+    const failures: string[] = [];
+    for (const theme of THEMES) {
+      const base = palette(theme);
+      for (const accent of accents) {
+        const re = new RegExp(
+          `\\[data-theme="${theme}"\\]\\[data-accent="${accent}"\\][^{]*\\{([^}]*)\\}`,
+        );
+        const block = css.match(re);
+        if (!block) {
+          failures.push(`missing block ${theme}/${accent}`);
+          continue;
+        }
+        const overrides = new Map(
+          [...block[1]!.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!]),
+        );
+        const merged = new Map([...base, ...overrides]);
+        const accentColor = color(merged, "accent");
+        const onAccentColor = color(merged, "on-accent");
+        const onRatio = contrast(onAccentColor, accentColor);
+        if (onRatio < 4.5) {
+          failures.push(`${theme}/${accent} on-accent on accent: ${onRatio.toFixed(2)} < 4.5`);
+        }
+        for (const bg of BACKGROUNDS) {
+          const ratio = contrast(accentColor, color(merged, bg));
+          if (ratio < 4.5) {
+            failures.push(`${theme}/${accent} accent on ${bg}: ${ratio.toFixed(2)} < 4.5`);
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
 });
 
 describe("bundled fonts", () => {

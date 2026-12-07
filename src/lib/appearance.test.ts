@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ACCENT_STORAGE_KEY,
+  BACKGROUND_STORAGE_KEY,
+  MOTION_STORAGE_KEY,
   STORAGE_KEY,
   createAppearance,
+  parseAccentChoice,
+  parseBackgroundChoice,
+  parseMotionChoice,
   parseThemeChoice,
+  resolveMotion,
   resolveTheme,
   type AppearanceEnv,
   type ThemeChoice,
@@ -111,5 +118,65 @@ describe("appearance", () => {
     window.appearance.set("light");
     window.system(true);
     expect(window.theme()).toBe("light");
+  });
+
+  test("motion, accent and background persist, sync across windows and follow prefers-reduced-motion", () => {
+    expect(parseMotionChoice("bad")).toBe("system");
+    expect(parseAccentChoice("neon")).toBe("blue");
+    expect(parseBackgroundChoice("photo")).toBe("solid");
+    expect(resolveMotion("system", true)).toBe("off");
+    expect(resolveMotion("system", false)).toBe("on");
+    expect(resolveMotion("on", true)).toBe("on");
+    expect(resolveMotion("off", false)).toBe("off");
+
+    const values = new Map<string, string>();
+    let onMotion = () => {};
+    const motionMedia = {
+      matches: true,
+      addEventListener: (_: "change", listener: () => void) => (onMotion = listener),
+    };
+    const root = { dataset: {} as Record<string, string | undefined> };
+    const sent: string[] = [];
+    const app = createAppearance({
+      storage: {
+        getItem: (k) => values.get(k) ?? null,
+        setItem: (k, v) => values.set(k, v),
+      },
+      media: { matches: false, addEventListener: () => {} },
+      motionMedia,
+      root,
+      target: { addEventListener: () => {} },
+      broadcastMotion: (v) => sent.push(`motion:${v}`),
+      broadcastAccent: (v) => sent.push(`accent:${v}`),
+      broadcastBackground: (v) => sent.push(`bg:${v}`),
+    });
+
+    // System respects prefers-reduced-motion: true -> off
+    expect(root.dataset.motion).toBe("off");
+    expect(root.dataset.accent).toBe("blue");
+    expect(root.dataset.bg).toBe("solid");
+
+    motionMedia.matches = false;
+    onMotion();
+    expect(root.dataset.motion).toBe("on");
+
+    app.setMotion("off");
+    app.setAccent("emerald");
+    app.setBackground("pattern");
+    expect(values.get(MOTION_STORAGE_KEY)).toBe("off");
+    expect(values.get(ACCENT_STORAGE_KEY)).toBe("emerald");
+    expect(values.get(BACKGROUND_STORAGE_KEY)).toBe("pattern");
+    expect(root.dataset.motion).toBe("off");
+    expect(root.dataset.accent).toBe("emerald");
+    expect(root.dataset.bg).toBe("pattern");
+    expect(sent).toEqual(["motion:off", "accent:emerald", "bg:pattern"]);
+
+    app.receiveMotion("on");
+    app.receiveAccent("violet");
+    app.receiveBackground("gradient");
+    expect(root.dataset.motion).toBe("on");
+    expect(root.dataset.accent).toBe("violet");
+    expect(root.dataset.bg).toBe("gradient");
+    expect(sent).toHaveLength(3);
   });
 });

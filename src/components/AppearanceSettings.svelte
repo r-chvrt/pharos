@@ -1,6 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { appearance, type ThemeChoice } from "../lib/appearance";
+  import {
+    appearance,
+    type AccentChoice,
+    type BackgroundChoice,
+    type MotionChoice,
+    type ThemeChoice,
+  } from "../lib/appearance";
   import {
     typography,
     type FontChoice,
@@ -16,6 +22,27 @@
     { id: "midnight", labelKey: "settings.appearance.themeMidnight", swatches: ["midnight"] },
   ];
 
+  const ACCENTS: { id: AccentChoice; labelKey: MessageKey }[] = [
+    { id: "blue", labelKey: "settings.appearance.accentBlue" },
+    { id: "emerald", labelKey: "settings.appearance.accentEmerald" },
+    { id: "violet", labelKey: "settings.appearance.accentViolet" },
+    { id: "amber", labelKey: "settings.appearance.accentAmber" },
+    { id: "rose", labelKey: "settings.appearance.accentRose" },
+    { id: "slate", labelKey: "settings.appearance.accentSlate" },
+  ];
+
+  const BACKGROUNDS: { id: BackgroundChoice; labelKey: MessageKey }[] = [
+    { id: "solid", labelKey: "settings.appearance.backgroundSolid" },
+    { id: "gradient", labelKey: "settings.appearance.backgroundGradient" },
+    { id: "pattern", labelKey: "settings.appearance.backgroundPattern" },
+  ];
+
+  const MOTIONS: { id: MotionChoice; labelKey: MessageKey }[] = [
+    { id: "system", labelKey: "settings.appearance.motionSystem" },
+    { id: "on", labelKey: "settings.appearance.motionOn" },
+    { id: "off", labelKey: "settings.appearance.motionOff" },
+  ];
+
   const FONTS: { id: FontChoice; label?: string; labelKey?: MessageKey; noteKey: MessageKey }[] = [
     { id: "manrope", label: "Manrope", noteKey: "settings.appearance.fontDefaultNote" },
     { id: "inter", label: "Inter", noteKey: "settings.appearance.fontNeutralNote" },
@@ -29,20 +56,28 @@
     { id: "xlarge", labelKey: "settings.appearance.sizeXlarge" },
   ];
 
-  const theme = appearance();
-  let choice = $state<ThemeChoice>(theme.choice);
+  const prefs = appearance();
+  let choice = $state<ThemeChoice>(prefs.choice);
+  let accent = $state<AccentChoice>(prefs.accent);
+  let background = $state<BackgroundChoice>(prefs.background);
+  let motion = $state<MotionChoice>(prefs.motion);
   const text = typography();
   let font = $state<FontChoice>(text.font);
   let size = $state<SizeChoice>(text.size);
 
   onMount(() => {
-    const stopTheme = theme.subscribe((next) => (choice = next));
+    const stopPrefs = prefs.subscribePrefs((next) => {
+      choice = next.theme;
+      accent = next.accent;
+      background = next.background;
+      motion = next.motion;
+    });
     const stopText = text.subscribe((next) => {
       font = next.font;
       size = next.size;
     });
     return () => {
-      stopTheme();
+      stopPrefs();
       stopText();
     };
   });
@@ -69,13 +104,68 @@
               name="pharos-theme"
               value={option.id}
               checked={choice === option.id}
-              onchange={() => theme.set(option.id)}
+              onchange={() => prefs.set(option.id)}
             />
             {t(option.labelKey)}
           </span>
         </label>
       {/each}
     </div>
+  </fieldset>
+
+  <fieldset>
+    <legend class="sub-title">{t("settings.appearance.accentLegend")}</legend>
+    <div class="accents" role="radiogroup" aria-label={t("settings.appearance.accentLegend")}>
+      {#each ACCENTS as option (option.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={accent === option.id}
+          class:selected={accent === option.id}
+          data-accent={option.id}
+          onclick={() => prefs.setAccent(option.id)}
+        >
+          <span class="accent-swatch" aria-hidden="true"></span>
+          <span>{t(option.labelKey)}</span>
+        </button>
+      {/each}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend class="sub-title">{t("settings.appearance.backgroundLegend")}</legend>
+    <div class="backgrounds" role="radiogroup" aria-label={t("settings.appearance.backgroundLegend")}>
+      {#each BACKGROUNDS as option (option.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={background === option.id}
+          class:selected={background === option.id}
+          onclick={() => prefs.setBackground(option.id)}
+        >
+          <span class="bg-swatch" data-bg={option.id} aria-hidden="true"></span>
+          <span>{t(option.labelKey)}</span>
+        </button>
+      {/each}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend class="sub-title">{t("settings.appearance.motionLegend")}</legend>
+    <div class="sizes" role="radiogroup" aria-label={t("settings.appearance.motionLegend")}>
+      {#each MOTIONS as option (option.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={motion === option.id}
+          class:selected={motion === option.id}
+          onclick={() => prefs.setMotion(option.id)}
+        >
+          {t(option.labelKey)}
+        </button>
+      {/each}
+    </div>
+    <p class="hint motion-hint">{t("settings.appearance.motionHint")}</p>
   </fieldset>
 
   <fieldset>
@@ -136,9 +226,10 @@
     </div>
   </fieldset>
 
-  <div class="preview">
+  <div class="preview" data-bg={background}>
     <span class="sub-title">{t("settings.appearance.preview")}</span>
     <div class="preview-row">
+      <span class="preview-accent">{t("common.apply")}</span>
       <span class="badge badge-ok">{t("common.status.ok")}</span>
       <span class="badge badge-warning">{t("settings.appearance.previewWarning")}</span>
       <span class="badge badge-critical">{t("settings.appearance.previewCritical")}</span>
@@ -209,6 +300,53 @@
   }
   .option-name input {
     margin: 0;
+  }
+  .accents {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .accents button,
+  .backgrounds button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .accents button.selected,
+  .backgrounds button.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .accent-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-full);
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+  .backgrounds {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .bg-swatch {
+    width: 28px;
+    height: 20px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--app-bg);
+    background-size: 8px 8px;
+    flex-shrink: 0;
+  }
+  .motion-hint {
+    margin-top: var(--space-1);
   }
   .fonts {
     display: grid;
@@ -296,12 +434,25 @@
     padding: var(--space-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    background: var(--surface-alt);
+    background: var(--app-bg);
+  }
+  .preview[data-bg="pattern"] {
+    background-size: 18px 18px;
   }
   .preview-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+  }
+  .preview-accent {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
   }
 </style>

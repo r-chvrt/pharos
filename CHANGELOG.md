@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Appearance settings: subtle UI animations (view/tab transitions, staggered server cards, smooth metric bars, connecting pulse, modal zoom, sliding tab underline) with System / Enabled / Disabled control (`prefers-reduced-motion`), 6 WCAG-checked accent color presets, and 3 application background modes (solid, subtle gradient, subtle pattern).
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

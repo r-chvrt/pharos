@@ -75,6 +75,11 @@
   --radius-lg: 8px;
   --radius-xl: 10px;
   --radius-full: 999px;
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-slow: 220ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --app-bg: var(--bg);
   font-family: var(--font-ui);
   font-size: 16px;
   line-height: var(--line-height);
@@ -171,6 +176,135 @@
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
 
+/* Accent presets per theme (each pair satisfies WCAG AA >= 4.5:1; tested in theme-tokens.test.ts). */
+[data-theme="light"][data-accent="blue"],
+[data-theme="light"] [data-accent="blue"] {
+  --accent: #0369a1;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+}
+[data-theme="light"][data-accent="emerald"],
+[data-theme="light"] [data-accent="emerald"] {
+  --accent: #047857;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+}
+[data-theme="light"][data-accent="violet"],
+[data-theme="light"] [data-accent="violet"] {
+  --accent: #6d28d9;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+}
+[data-theme="light"][data-accent="amber"],
+[data-theme="light"] [data-accent="amber"] {
+  --accent: #b45309;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+}
+[data-theme="light"][data-accent="rose"],
+[data-theme="light"] [data-accent="rose"] {
+  --accent: #be123c;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+}
+[data-theme="light"][data-accent="slate"],
+[data-theme="light"] [data-accent="slate"] {
+  --accent: #334155;
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+}
+
+[data-theme="dark"][data-accent="blue"],
+[data-theme="dark"] [data-accent="blue"] {
+  --accent: #38bdf8;
+  --on-accent: #082f49;
+  --focus: var(--accent);
+}
+[data-theme="dark"][data-accent="emerald"],
+[data-theme="dark"] [data-accent="emerald"] {
+  --accent: #34d399;
+  --on-accent: #022c22;
+  --focus: var(--accent);
+}
+[data-theme="dark"][data-accent="violet"],
+[data-theme="dark"] [data-accent="violet"] {
+  --accent: #c4b5fd;
+  --on-accent: #2e1065;
+  --focus: var(--accent);
+}
+[data-theme="dark"][data-accent="amber"],
+[data-theme="dark"] [data-accent="amber"] {
+  --accent: #fbbf24;
+  --on-accent: #451a03;
+  --focus: var(--accent);
+}
+[data-theme="dark"][data-accent="rose"],
+[data-theme="dark"] [data-accent="rose"] {
+  --accent: #fda4af;
+  --on-accent: #4c0519;
+  --focus: var(--accent);
+}
+[data-theme="dark"][data-accent="slate"],
+[data-theme="dark"] [data-accent="slate"] {
+  --accent: #cbd5e1;
+  --on-accent: #0f172a;
+  --focus: var(--accent);
+}
+
+[data-theme="midnight"][data-accent="blue"],
+[data-theme="midnight"] [data-accent="blue"] {
+  --accent: #7aa2ff;
+  --on-accent: #07102a;
+  --focus: var(--accent);
+}
+[data-theme="midnight"][data-accent="emerald"],
+[data-theme="midnight"] [data-accent="emerald"] {
+  --accent: #34d399;
+  --on-accent: #022c22;
+  --focus: var(--accent);
+}
+[data-theme="midnight"][data-accent="violet"],
+[data-theme="midnight"] [data-accent="violet"] {
+  --accent: #c4b5fd;
+  --on-accent: #2e1065;
+  --focus: var(--accent);
+}
+[data-theme="midnight"][data-accent="amber"],
+[data-theme="midnight"] [data-accent="amber"] {
+  --accent: #fbbf24;
+  --on-accent: #451a03;
+  --focus: var(--accent);
+}
+[data-theme="midnight"][data-accent="rose"],
+[data-theme="midnight"] [data-accent="rose"] {
+  --accent: #fda4af;
+  --on-accent: #4c0519;
+  --focus: var(--accent);
+}
+[data-theme="midnight"][data-accent="slate"],
+[data-theme="midnight"] [data-accent="slate"] {
+  --accent: #cbd5e1;
+  --on-accent: #0f172a;
+  --focus: var(--accent);
+}
+
+/* Application background variants. */
+[data-bg="solid"] {
+  --app-bg: var(--bg);
+}
+[data-bg="gradient"] {
+  --app-bg: radial-gradient(
+      ellipse 85% 55% at 15% 0%,
+      color-mix(in srgb, var(--accent) 11%, var(--bg)),
+      var(--bg) 68%
+    ),
+    var(--bg);
+}
+[data-bg="pattern"] {
+  --app-bg: radial-gradient(color-mix(in srgb, var(--muted) 20%, transparent) 1px, transparent 1px),
+    var(--bg);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -181,8 +315,16 @@ body,
   margin: 0;
   padding: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--app-bg);
   color: var(--text);
+}
+
+[data-bg="pattern"],
+[data-bg="pattern"] body,
+[data-bg="pattern"] #app,
+[data-bg="pattern"] .flyout-shell,
+[data-bg="pattern"] .workspace {
+  background-size: 18px 18px;
 }
 
 /* Rem-based tokens are relative to the root size, but body text keeps the 13px baseline. */
@@ -245,7 +387,7 @@ code {
   height: 100vh;
   max-width: 560px;
   margin: 0 auto;
-  background: var(--bg);
+  background: var(--app-bg);
 }
 
 .topbar {
@@ -1005,4 +1147,162 @@ select {
   gap: var(--space-2);
   font-size: var(--font-size-xs);
   color: var(--muted);
+}
+
+/* ---- Subtle UI motion (120–220 ms ease-out; disabled completely when data-motion="off") ---- */
+@keyframes pharos-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pharos-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pharos-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pharos-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pharos-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.84);
+  }
+}
+
+/* 1. Tab & view transitions */
+.category-body > *,
+.settings-page,
+.multi-exec,
+.ssh-form,
+.command-view,
+.server-docker,
+.docker-view,
+.files-pane:not(.hidden),
+.terminal-pane:not(.hidden) {
+  animation: pharos-view-in var(--motion-base) var(--motion-ease) both;
+}
+
+/* 2. Staggered server cards (flyout & widget) */
+.node-card,
+.widget-row {
+  animation: pharos-card-in var(--motion-base) var(--motion-ease) both;
+}
+.node-card:nth-child(2),
+.widget-row:nth-child(2) {
+  animation-delay: 30ms;
+}
+.node-card:nth-child(3),
+.widget-row:nth-child(3) {
+  animation-delay: 60ms;
+}
+.node-card:nth-child(4),
+.widget-row:nth-child(4) {
+  animation-delay: 90ms;
+}
+.node-card:nth-child(5),
+.widget-row:nth-child(5) {
+  animation-delay: 120ms;
+}
+.node-card:nth-child(n + 6),
+.widget-row:nth-child(n + 6) {
+  animation-delay: 150ms;
+}
+
+/* 3. Metric bars gliding to their new value */
+.bar-fill {
+  transition:
+    width var(--motion-slow) var(--motion-ease),
+    background-color var(--motion-base) ease-out;
+}
+
+/* 4. Status dot pulsing while connecting */
+.dot-connecting {
+  animation: pharos-pulse 1.2s ease-in-out infinite;
+}
+
+/* 5. Modals: fade + slight zoom */
+.modal-backdrop,
+.backdrop {
+  animation: pharos-fade-in var(--motion-fast) ease-out both;
+}
+.modal-backdrop > .modal,
+.backdrop > .panel,
+dialog.modal[open] {
+  animation: pharos-modal-in var(--motion-base) var(--motion-ease) both;
+}
+
+/* 6. Sliding tab underline */
+.category-tabs button,
+.tool-tabs button {
+  position: relative;
+  transition: color var(--motion-fast) ease-out;
+}
+.category-tabs button::after,
+.tool-tabs button::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.category-tabs button.active::after,
+.tool-tabs button.active::after {
+  transform: scaleX(1);
+}
+
+/* Background propagation on full workspace */
+.workspace {
+  background: var(--app-bg);
+}
+
+/* Hard disable when motion is off (or system prefers-reduced-motion resolved to off). */
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
 }
