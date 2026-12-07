@@ -7,23 +7,24 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - Linux x64 packages: `.deb` (Debian 12, Ubuntu 22.04 and later) and AppImage. Secrets go to the Secret Service (GNOME Keyring, KWallet); the tray needs AppIndicator support.
+- Import / Export screen in Settings › General: servers, app settings or both; JSON, YAML or plain text; merge or replace. Skipped root servers are listed, a warning explains that *Replace* removes what the file lacks, and no secret or SSH key is ever exported.
+- Per-node "Ignore network" (`hideNetwork`) checkbox in Settings › Prometheus sources.
 - Release notes are taken from this changelog, and each release lists the SHA-256 of its files in `SHA256SUMS.txt`.
 
 ### Changed
 
+- Settings reorganized: SFTP transfers and a "Security — root access" section move into General; an "Enable the widget" box comes first and greys out the widget options when off.
 - Interface texts no longer assume Windows: "system secret store", "start at login".
+
 ### Fixed
 
-- Sidebar root server active state is now clearly distinct from hover in both expanded and collapsed modes.
-- Command alias `<dialog>` elements only apply `display: grid` when `[open]`.
-- Per-node "Ignorer le réseau" (`hideNetwork`) checkbox in Settings › Sources Prometheus.
-### Changed
-
-- Reorganized Settings: moved SFTP transfers and a dedicated root security section into General, and disabled desktop widget sub-options when the widget is turned off.
-- Import / Export UI in Settings › General (servers, app settings or both; JSON, YAML or plain text; merge or replace), showing skipped root servers and reminding that no secrets or SSH keys are exported.
+- In the sidebar, the active root server is clearly distinct from hover, expanded and collapsed.
+- Command alias dialogs only use `display: grid` when open.
 
 ## [0.2.0] - 2026-12-07
 
@@ -60,5 +61,6 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/r-chvrt/pharos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/r-chvrt/pharos/releases/tag/v0.2.0
