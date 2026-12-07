@@ -31,15 +31,6 @@ export function outcomeStatusLabel(status: OutcomeStatus): string {
   return t(`multiExec.status.${status}`);
 }
 
-export const STATUS_LABELS: Record<OutcomeStatus, string> = {
-  ok: "OK",
-  error: "Erreur",
-  timeout: "Délai dépassé",
-  unavailable: "Connexion impossible",
-  root_refused: "Root refusé",
-  auth_failed: "Mot de passe sudo refusé",
-};
-
 /** Limit shown in each message (`{max}`), when the code has one. */
 const ERROR_LIMITS: Record<string, number> = {
   command_too_long: MAX_COMMAND_LEN,

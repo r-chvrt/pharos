@@ -205,6 +205,9 @@ export const fr = {
     loadLabel: "Load {value}",
     networkTitle: "Débit réseau entrant / sortant",
     mockNoSource: "Pharos — aucune source configurée",
+    mockOffline: { one: "Pharos — {count} hors ligne", other: "Pharos — {count} hors ligne" },
+    mockCritical: { one: "Pharos — 1 alerte critique", other: "Pharos — {count} alertes critiques" },
+    mockWarning: { one: "Pharos — 1 alerte", other: "Pharos — {count} alertes" },
   },
   widget: {
     unlockPosition: "Déverrouiller la position",

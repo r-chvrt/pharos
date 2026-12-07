@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { t } from "./locale";
+import { t, tn } from "./locale";
 import type {
   AppConfig,
   AuthType,
@@ -281,13 +281,13 @@ function buildMockFleet(cfg: AppConfig): FleetSnapshot {
     summary = t("flyout.mockNoSource");
   } else if (offlineCount > 0) {
     status = "offline";
-    summary = `Pharos — ${offlineCount} serveur(s) hors ligne`;
+    summary = tn("flyout.mockOffline", offlineCount);
   } else if (critCount > 0) {
     status = "critical";
-    summary = `Pharos — ${critCount} alerte(s) critique(s)`;
+    summary = tn("flyout.mockCritical", critCount);
   } else if (warnCount > 0) {
     status = "warning";
-    summary = `Pharos — ${warnCount} alerte(s)`;
+    summary = tn("flyout.mockWarning", warnCount);
   }
 
   return {

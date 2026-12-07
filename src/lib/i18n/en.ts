@@ -205,6 +205,9 @@ export const en: Dictionary = {
     loadLabel: "Load {value}",
     networkTitle: "Inbound / outbound network throughput",
     mockNoSource: "Pharos — no source configured",
+    mockOffline: { one: "Pharos — {count} offline", other: "Pharos — {count} offline" },
+    mockCritical: { one: "Pharos — 1 critical alert", other: "Pharos — {count} critical alerts" },
+    mockWarning: { one: "Pharos — 1 alert", other: "Pharos — {count} alerts" },
   },
   widget: {
     unlockPosition: "Unlock position",
