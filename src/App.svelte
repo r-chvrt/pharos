@@ -11,7 +11,7 @@
   } from "./lib/backend";
   import { statusLabel } from "./lib/format";
   import type { AppConfig, FleetSnapshot } from "./lib/types";
-  import { applyLanguage } from "./lib/locale.svelte";
+  import { applyLanguage } from "./lib/locale";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);

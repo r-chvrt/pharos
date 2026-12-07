@@ -57,3 +57,13 @@ describe("resolveLocale", () => {
     expect(resolveLocale("system", [])).toBe("en");
   });
 });
+
+describe("locale", () => {
+  test("applyLanguage switches t() outside components", async () => {
+    const { applyLanguage, t } = await import("./locale");
+    applyLanguage("fr");
+    expect(t("language.label")).toBe("Langue");
+    applyLanguage("en");
+    expect(t("language.label")).toBe("Language");
+  });
+});

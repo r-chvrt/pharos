@@ -19,7 +19,7 @@
   import AppearanceSettings from "./AppearanceSettings.svelte";
   import SettingsImportExport from "./SettingsImportExport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
-  import { t } from "../lib/locale.svelte";
+  import { t } from "../lib/locale";
   import type {
     AppConfig,
     AuthType,

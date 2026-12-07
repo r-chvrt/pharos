@@ -15,7 +15,7 @@
     type WidgetNodeEntry,
   } from "../lib/widget";
   import type { AppConfig, FleetSnapshot, HealthStatus, Thresholds } from "../lib/types";
-  import { applyLanguage } from "../lib/locale.svelte";
+  import { applyLanguage } from "../lib/locale";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);

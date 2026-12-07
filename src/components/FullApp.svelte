@@ -5,7 +5,7 @@
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
   import { INITIAL_TAB, mayUpload, sshApi, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
-  import { applyLanguage } from "../lib/locale.svelte";
+  import { applyLanguage } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
   import SshServerForm from "./SshServerForm.svelte";
   import TerminalView from "./TerminalView.svelte";
