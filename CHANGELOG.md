@@ -15,6 +15,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Error messages follow the interface language: the backend sends stable error codes (plus raw details such as a path or a library message) and the interface turns them into sentences. File dialogs and the tray tooltip summary are translated too.
+- Desktop widget window is now created only when enabled and destroyed when disabled instead of staying hidden in memory.
 
 ## [0.3.0] - 2026-12-07
 

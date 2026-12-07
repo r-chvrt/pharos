@@ -35,6 +35,7 @@ use tauri_plugin_positioner::{Position, WindowExt};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
 pub(crate) const TRAY_ID: &str = "pharos-tray";
+const WIDGET_WINDOW_LABEL: &str = "widget";
 const BLUR_DEBOUNCE: Duration = Duration::from_millis(250);
 const WIDGET_MOVE_DEBOUNCE: Duration = Duration::from_millis(400);
 
@@ -119,25 +120,58 @@ fn position_in_any_monitor(window: &tauri::WebviewWindow, x: i32, y: i32) -> boo
     })
 }
 
-fn apply_widget_window_state(app: &AppHandle, widget: &WidgetConfig) {
-    let Some(window) = app.get_webview_window("widget") else {
+fn should_create_startup_window(label: &str) -> bool {
+    label != WIDGET_WINDOW_LABEL
+}
+
+fn next_widget_enabled_from_tray(window_exists: bool) -> bool {
+    !window_exists
+}
+
+fn ensure_widget_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(window) = app.get_webview_window(WIDGET_WINDOW_LABEL) {
+        return Some(window);
+    }
+    let win_cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == WIDGET_WINDOW_LABEL)?;
+    match WebviewWindowBuilder::from_config(app, win_cfg).and_then(|b| b.build()) {
+        Ok(window) => Some(window),
+        Err(error) => {
+            eprintln!("Pharos: impossible de créer la fenêtre widget : {error}");
+            None
+        }
+    }
+}
+
+pub(crate) fn apply_widget_window_state(app: &AppHandle, widget: &WidgetConfig) {
+    if !widget.enabled {
+        if let Some(state) = app.try_state::<AppState>() {
+            state.widget_move_seq.fetch_add(1, Ordering::Relaxed);
+        }
+        if let Some(window) = app.get_webview_window(WIDGET_WINDOW_LABEL) {
+            let _ = window.destroy();
+        }
+        return;
+    }
+
+    let Some(window) = ensure_widget_window(app) else {
         return;
     };
     let _ = window.set_always_on_top(widget.always_on_top);
-    if widget.enabled {
-        let placed_at_saved = match (widget.x, widget.y) {
-            (Some(x), Some(y)) if position_in_any_monitor(&window, x, y) => window
-                .set_position(TauriPosition::Physical(PhysicalPosition::new(x, y)))
-                .is_ok(),
-            _ => false,
-        };
-        if !placed_at_saved && window.move_window_constrained(Position::TopRight).is_err() {
-            let _ = window.move_window_constrained(Position::BottomRight);
-        }
-        let _ = window.show();
-    } else {
-        let _ = window.hide();
+    let placed_at_saved = match (widget.x, widget.y) {
+        (Some(x), Some(y)) if position_in_any_monitor(&window, x, y) => window
+            .set_position(TauriPosition::Physical(PhysicalPosition::new(x, y)))
+            .is_ok(),
+        _ => false,
+    };
+    if !placed_at_saved && window.move_window_constrained(Position::TopRight).is_err() {
+        let _ = window.move_window_constrained(Position::BottomRight);
     }
+    let _ = window.show();
 }
 
 async fn run_refresh_cycle(app: &AppHandle) -> Result<FleetSnapshot, String> {
@@ -363,7 +397,7 @@ async fn reset_widget_position(
 
 #[tauri::command]
 fn resize_widget(app: AppHandle, width: f64, height: f64) {
-    if let Some(window) = app.get_webview_window("widget") {
+    if let Some(window) = app.get_webview_window(WIDGET_WINDOW_LABEL) {
         let w = width.clamp(180.0, 440.0).round();
         let h = height.clamp(44.0, 560.0).round();
         let _ = window.set_size(Size::Logical(LogicalSize::new(w, h)));
@@ -544,8 +578,12 @@ pub fn run() {
             });
 
             // Create windows only after AppState is managed so early frontend invoke() calls never race.
+            // The widget window is created lazily only when widget.enabled is true.
             let window_configs = app.config().app.windows.clone();
             for win_cfg in &window_configs {
+                if !should_create_startup_window(&win_cfg.label) {
+                    continue;
+                }
                 WebviewWindowBuilder::from_config(app.handle(), win_cfg)?.build()?;
             }
             full_window::restore(app.handle(), &config_dir);
@@ -567,8 +605,11 @@ pub fn run() {
                     }
                     "widget" => {
                         let state = app.state::<AppState>();
+                        let next_enabled = next_widget_enabled_from_tray(
+                            app.get_webview_window(WIDGET_WINDOW_LABEL).is_some(),
+                        );
                         let next_cfg = state.config.lock().ok().and_then(|mut lock| {
-                            lock.widget.enabled = !lock.widget.enabled;
+                            lock.widget.enabled = next_enabled;
                             save_config(&state.config_path, &lock)
                                 .ok()
                                 .inspect(|saved| {
@@ -576,8 +617,12 @@ pub fn run() {
                                 })
                         });
                         if let Some(saved) = next_cfg {
-                            apply_widget_window_state(app, &saved.widget);
                             let _ = app.emit("pharos://config", &saved);
+                            let handle = app.clone();
+                            let widget = saved.widget.clone();
+                            tauri::async_runtime::spawn(async move {
+                                apply_widget_window_state(&handle, &widget);
+                            });
                         }
                     }
                     "settings" => {
@@ -722,13 +767,12 @@ pub fn run() {
                         }
                     });
                 }
-                WindowEvent::CloseRequested { api, .. } => {
-                    api.prevent_close();
-                    let _ = window.hide();
+                WindowEvent::CloseRequested { .. } => {
                     let app = window.app_handle();
                     let Some(state) = app.try_state::<AppState>() else {
                         return;
                     };
+                    state.widget_move_seq.fetch_add(1, Ordering::Relaxed);
                     let updated = state.config.lock().ok().and_then(|mut lock| {
                         lock.widget.enabled = false;
                         save_config(&state.config_path, &lock)
@@ -802,4 +846,22 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Pharos");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{next_widget_enabled_from_tray, should_create_startup_window};
+
+    #[test]
+    fn startup_window_loop_skips_widget() {
+        assert!(should_create_startup_window("main"));
+        assert!(should_create_startup_window("full"));
+        assert!(!should_create_startup_window("widget"));
+    }
+
+    #[test]
+    fn tray_toggle_follows_actual_widget_window_presence() {
+        assert!(next_widget_enabled_from_tray(false));
+        assert!(!next_widget_enabled_from_tray(true));
+    }
 }

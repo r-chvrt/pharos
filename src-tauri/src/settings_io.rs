@@ -111,6 +111,7 @@ pub async fn import_settings(
         }
     };
     crate::i18n::refresh_tray(&app, crate::TRAY_ID, result.config.language);
+    crate::apply_widget_window_state(&app, &result.config.widget);
     let _ = app.emit("pharos://config", &result.config);
     Ok(Some(result))
 }
