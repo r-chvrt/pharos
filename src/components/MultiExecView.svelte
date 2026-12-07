@@ -114,8 +114,10 @@
       if (aliasesProp === undefined) loadedAliases = saved.commandAliases;
       aliasNotice = { ok: true, text: t("aliases.savedFromGroup", { label: aliasLabel.trim() }) };
       aliasFormOpen = false;
+      commandInput?.focus();
     } catch (err) {
       aliasNotice = { ok: false, text: aliasErrorMessage(err) };
+      aliasLabelInput?.focus();
     } finally {
       savingAlias = false;
     }
@@ -343,11 +345,20 @@
       <code class="mono">{command.trim()}</code>
       <label>
         <span>{t("aliases.labelField")}</span>
-        <input bind:this={aliasLabelInput} bind:value={aliasLabel} placeholder={t("aliases.labelPlaceholder")} maxlength="60" autocomplete="off" />
+        <input bind:this={aliasLabelInput} bind:value={aliasLabel} placeholder={t("aliases.labelPlaceholder")} maxlength="60" autocomplete="off" readonly={savingAlias} />
       </label>
       <div class="actions">
         <button type="submit" class="btn-primary" disabled={savingAlias}>{t("aliases.saveAlias")}</button>
-        <button type="button" class="btn-secondary" onclick={() => { aliasFormOpen = false; aliasNotice = null; }}>{t("common.cancel")}</button>
+        <button
+          type="button"
+          class="btn-secondary"
+          disabled={savingAlias}
+          onclick={() => {
+            aliasFormOpen = false;
+            aliasNotice = null;
+            commandInput?.focus();
+          }}
+        >{t("common.cancel")}</button>
       </div>
     </form>
   {/if}
