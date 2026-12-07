@@ -71,6 +71,8 @@ export interface AppConfig {
   commandAliases: CommandAlias[];
   /** Interface language; "system" follows the OS language. */
   language: Language;
+  /** Local retention in days for multi-server command history (0 = disabled). */
+  multiExecHistoryDays?: number;
 }
 
 export type Language = "system" | "fr" | "en" | "es" | "de" | "pt-BR" | "it" | "nl";

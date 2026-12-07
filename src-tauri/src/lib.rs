@@ -3,6 +3,7 @@ mod docker;
 mod full_window;
 mod i18n;
 mod multi_exec_export;
+mod multi_exec_history;
 mod secrets;
 mod settings_io;
 mod ssh;
@@ -566,6 +567,7 @@ pub fn run() {
 
             app.manage(ssh::Console::default());
             app.manage(pharos_core::app_lock::AppLock::new(config.app_lock));
+            app.manage(multi_exec_history::MultiExecHistory::new(&config_dir));
             app.manage(AppState {
                 config_path,
                 config: Mutex::new(config),
@@ -840,6 +842,10 @@ pub fn run() {
             ssh::ssh_docker_ps,
             ssh::ssh_docker_logs,
             ssh::ssh_multi_exec,
+            multi_exec_history::multi_exec_history_list,
+            multi_exec_history::multi_exec_history_set_retention,
+            multi_exec_history::multi_exec_history_delete,
+            multi_exec_history::multi_exec_history_clear,
             app_lock::app_lock_status,
             app_lock::app_lock_now,
             app_lock::app_unlock,

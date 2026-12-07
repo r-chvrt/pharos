@@ -863,4 +863,20 @@ export const de: Dictionary = {
       mockExportPath: "pharos-export.{ext} (Browservorschau)",
     },
   },
+  multiExecHistory: {
+    title: "Lokaler Verlauf",
+    retentionLabel: "Aufbewahrung",
+    retentionOff: "Deaktiviert",
+    retentionDays: { one: "{count} Tag", other: "{count} Tage" },
+    clear: "Verlauf löschen",
+    confirmClear: "Löschen bestätigen",
+    secretHint:
+      "Wird nur lokal gespeichert (niemals exportiert). Befehle oder Ausgaben mit Geheimnissen werden nicht protokolliert.",
+    skippedSecretNotice:
+      "Der letzte Lauf wurde nicht gespeichert, da der Befehl oder seine Ausgabe ein Geheimnis zu enthalten scheint.",
+    loading: "Verlauf wird geladen…",
+    disabled: "Der lokale Verlauf ist deaktiviert.",
+    empty: "Noch keine Befehle gespeichert.",
+    reuse: "Wiederverwenden",
+  },
 };

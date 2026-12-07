@@ -6,6 +6,7 @@
 
 pub mod docker_exec;
 pub mod multi_exec;
+pub mod multi_exec_history;
 pub mod root;
 pub mod russh_transport;
 pub mod session;

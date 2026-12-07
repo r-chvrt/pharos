@@ -863,4 +863,20 @@ export const it: Dictionary = {
       mockExportPath: "pharos-export.{ext} (anteprima del browser)",
     },
   },
+  multiExecHistory: {
+    title: "Cronologia locale",
+    retentionLabel: "Conservazione",
+    retentionOff: "Disattivata",
+    retentionDays: { one: "{count} giorno", other: "{count} giorni" },
+    clear: "Cancella cronologia",
+    confirmClear: "Conferma cancellazione",
+    secretHint:
+      "Salvata solo in locale (mai esportata). I comandi o gli output che contengono segreti vengono esclusi dalla registrazione.",
+    skippedSecretNotice:
+      "L'ultima esecuzione non è stata salvata perché il comando o il suo output sembra contenere un segreto.",
+    loading: "Caricamento cronologia…",
+    disabled: "La cronologia locale è disattivata.",
+    empty: "Nessun comando registrato al momento.",
+    reuse: "Riutilizza",
+  },
 };

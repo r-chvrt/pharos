@@ -863,4 +863,20 @@ export const en: Dictionary = {
       mockExportPath: "pharos-export.{ext} (browser preview)",
     },
   },
+  multiExecHistory: {
+    title: "Local history",
+    retentionLabel: "Retention",
+    retentionOff: "Disabled",
+    retentionDays: { one: "{count} day", other: "{count} days" },
+    clear: "Clear history",
+    confirmClear: "Confirm clear",
+    secretHint:
+      "Stored locally only (never exported). Commands or outputs containing secrets are excluded from recording.",
+    skippedSecretNotice:
+      "The last run was not saved because the command or its output appears to contain a secret.",
+    loading: "Loading history…",
+    disabled: "Local history is disabled.",
+    empty: "No commands recorded yet.",
+    reuse: "Reuse",
+  },
 };

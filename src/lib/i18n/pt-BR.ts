@@ -863,4 +863,20 @@ export const ptBR: Dictionary = {
       mockExportPath: "{ext} (previsão do navegador)",
     },
   },
+  multiExecHistory: {
+    title: "Histórico local",
+    retentionLabel: "Retenção",
+    retentionOff: "Desativado",
+    retentionDays: { one: "{count} dia", other: "{count} dias" },
+    clear: "Limpar histórico",
+    confirmClear: "Confirmar limpeza",
+    secretHint:
+      "Armazenado apenas localmente (nunca exportado). Comandos ou saídas que contenham segredos são excluídos do registro.",
+    skippedSecretNotice:
+      "A última execução não foi salva porque o comando ou a saída parece conter um segredo.",
+    loading: "Carregando histórico…",
+    disabled: "O histórico local está desativado.",
+    empty: "Nenhum comando registrado ainda.",
+    reuse: "Reutilizar",
+  },
 };

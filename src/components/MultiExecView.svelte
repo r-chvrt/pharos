@@ -6,6 +6,7 @@
   import { exampleCommands, filterAliases } from "../lib/aliases";
   import ServerTargetSelector from "./ServerTargetSelector.svelte";
   import MultiExecResults from "./MultiExecResults.svelte";
+  import MultiExecHistory from "./MultiExecHistory.svelte";
   import { t, tn } from "../lib/locale";
   import {
     commandProblem,
@@ -75,6 +76,7 @@
   let running = $state(false);
   let error = $state<string | null>(null);
   let results = $state<{ command: string; outcomes: ServerOutcome[]; loadShellConfig: boolean } | null>(null);
+  let historyView = $state<MultiExecHistory | null>(null);
   let confirmButton = $state<HTMLButtonElement | null>(null);
   // sudo: one server only, offered after a read-only `id -nG` check; the password
   // lives in this field until the send, then is cleared whatever the outcome.
@@ -156,6 +158,7 @@
             loadShellConfig,
           );
       results = { command: sudoTarget ? `sudo ${sent}` : sent, outcomes, loadShellConfig: !sudoTarget && loadShellConfig };
+      if (!sudoTarget) void historyView?.refresh();
     } catch (err) {
       error = multiExecErrorMessage(err);
     } finally {
@@ -309,6 +312,8 @@
   {#if results}
     <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} loadShellConfig={results.loadShellConfig} />
   {/if}
+
+  <MultiExecHistory bind:this={historyView} onReuse={fillCommand} />
 </section>
 
 <style>

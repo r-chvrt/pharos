@@ -863,4 +863,20 @@ export const nl: Dictionary = {
       mockExportPath: "pharos-export.{ext} (browservoorbeeld)",
     },
   },
+  multiExecHistory: {
+    title: "Lokale geschiedenis",
+    retentionLabel: "Bewaarduur",
+    retentionOff: "Uitgeschakeld",
+    retentionDays: { one: "{count} dag", other: "{count} dagen" },
+    clear: "Geschiedenis wissen",
+    confirmClear: "Wissen bevestigen",
+    secretHint:
+      "Alleen lokaal opgeslagen (nooit geëxporteerd). Opdrachten of uitvoer met geheimen worden niet opgeslagen.",
+    skippedSecretNotice:
+      "De laatste uitvoering is niet opgeslagen omdat de opdracht of uitvoer een geheim lijkt te bevatten.",
+    loading: "Geschiedenis laden…",
+    disabled: "Lokale geschiedenis is uitgeschakeld.",
+    empty: "Nog geen opdrachten opgeslagen.",
+    reuse: "Opnieuw gebruiken",
+  },
 };

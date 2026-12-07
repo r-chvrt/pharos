@@ -191,6 +191,9 @@ pub struct AppConfig {
     /// lock at startup, even when the vault cannot be read.
     #[serde(default)]
     pub app_lock: bool,
+    /// Local retention in days for multi-server command history (`0` = disabled).
+    #[serde(default = "default_multi_exec_history_days")]
+    pub multi_exec_history_days: u16,
 }
 
 /// Language setting saved in the config. Unknown values fall back to `system`.
@@ -254,6 +257,10 @@ fn default_transfer_concurrency() -> u8 {
     crate::ssh::transfer::DEFAULT_CONCURRENCY
 }
 
+fn default_multi_exec_history_days() -> u16 {
+    crate::ssh::multi_exec_history::DEFAULT_RETENTION_DAYS
+}
+
 pub const MIN_REFRESH_INTERVAL_SEC: u64 = 5;
 pub const MAX_REFRESH_INTERVAL_SEC: u64 = 300;
 pub const DEFAULT_REFRESH_INTERVAL_SEC: u64 = 15;
@@ -277,6 +284,7 @@ impl Default for AppConfig {
             command_aliases: Vec::new(),
             language: Language::System,
             app_lock: false,
+            multi_exec_history_days: default_multi_exec_history_days(),
         }
     }
 }

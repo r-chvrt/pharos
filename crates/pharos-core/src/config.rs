@@ -131,6 +131,8 @@ pub fn clamp_config(mut cfg: AppConfig) -> AppConfig {
         out
     });
     cfg.transfer_concurrency = crate::ssh::transfer::clamp_concurrency(cfg.transfer_concurrency);
+    cfg.multi_exec_history_days =
+        crate::ssh::multi_exec_history::clamp_retention_days(cfg.multi_exec_history_days);
     cfg
 }
 

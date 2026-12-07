@@ -864,4 +864,20 @@ export const fr = {
       mockExportPath: "pharos-export.{ext} (aperçu navigateur)",
     },
   },
+  multiExecHistory: {
+    title: "Historique local",
+    retentionLabel: "Conservation",
+    retentionOff: "Désactivé",
+    retentionDays: { one: "{count} jour", other: "{count} jours" },
+    clear: "Effacer l'historique",
+    confirmClear: "Confirmer l'effacement",
+    secretHint:
+      "Stocké localement uniquement (jamais exporté). Les commandes ou sorties contenant des secrets sont exclues de l'enregistrement.",
+    skippedSecretNotice:
+      "La dernière exécution n'a pas été enregistrée car la commande ou sa sortie semble contenir un secret.",
+    loading: "Chargement de l'historique…",
+    disabled: "L'historique local est désactivé.",
+    empty: "Aucune commande enregistrée pour le moment.",
+    reuse: "Réutiliser",
+  },
 };

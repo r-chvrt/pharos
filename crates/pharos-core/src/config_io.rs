@@ -413,6 +413,9 @@ fn import_settings(
     if let Some(v) = settings.get("language") {
         cfg.language = field(v, "language")?;
     }
+    if let Some(v) = settings.get("multiExecHistoryDays") {
+        cfg.multi_exec_history_days = field(v, "multiExecHistoryDays")?;
+    }
     if let Some(v) = settings.get("sources") {
         let sources: Vec<SourceConfig> = field(v, "sources")?;
         let mut kept = Vec::new();

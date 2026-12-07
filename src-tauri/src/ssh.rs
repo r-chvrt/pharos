@@ -469,12 +469,13 @@ pub async fn ssh_multi_exec(
 ) -> Result<Vec<ServerOutcome>, String> {
     require_full(&window)?;
     let code = |e: MultiExecError| e.code().to_string();
-    let command = multi_exec::validate_command(&command).map_err(code)?;
+    let raw_command = multi_exec::validate_command(&command).map_err(code)?;
+    let use_shell_config = load_shell_config.unwrap_or(false);
     // Checked as typed; the wrapper only loads the account's own startup files.
-    let command = if load_shell_config.unwrap_or(false) {
-        multi_exec::with_shell_config(&command)
+    let command = if use_shell_config {
+        multi_exec::with_shell_config(&raw_command)
     } else {
-        command
+        raw_command.clone()
     };
     let mut ids: Vec<String> = Vec::new();
     for id in server_ids {
@@ -493,6 +494,7 @@ pub async fn ssh_multi_exec(
         .lock()
         .map(|cfg| cfg.multi_exec_allow_root)
         .unwrap_or(false);
+    let mut labels: HashMap<String, String> = HashMap::new();
     let targets = ids
         .into_iter()
         .map(|server_id| match find_server(&state, &server_id) {
@@ -504,6 +506,7 @@ pub async fn ssh_multi_exec(
                 source: ExecSource::Unavailable(e.to_string()),
             },
             Ok(server) => {
+                labels.insert(server_id.clone(), server.label.clone());
                 let username = server.username.clone();
                 let allow_root = multi_exec::root_allowed(&server, allow_root_setting);
                 let source = if is_root(&server) && !allow_root {
@@ -521,13 +524,25 @@ pub async fn ssh_multi_exec(
             }
         })
         .collect();
-    Ok(multi_exec::run_on_servers(
+    let outcomes = multi_exec::run_on_servers(
         targets,
         &command,
         multi_exec::clamp_timeout(timeout_sec),
         multi_exec::MULTI_EXEC_CONCURRENCY,
     )
-    .await)
+    .await;
+    let labelled: Vec<(String, &ServerOutcome)> = outcomes
+        .iter()
+        .map(|o| {
+            let label = labels
+                .get(&o.server_id)
+                .cloned()
+                .unwrap_or_else(|| o.server_id.clone());
+            (label, o)
+        })
+        .collect();
+    crate::multi_exec_history::record_after_run(&app, &raw_command, use_shell_config, &labelled);
+    Ok(outcomes)
 }
 
 /// The open terminal's connection when it matches the sheet, otherwise a
