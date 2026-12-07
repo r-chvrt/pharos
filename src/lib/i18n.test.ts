@@ -7,13 +7,9 @@ const placeholders = (text: string) => [...text.matchAll(PLACEHOLDER)].map((m) =
 describe("dictionaries", () => {
   const frKeys = dictionaryKeys(fr);
 
-  test("English covers exactly the French keys", () => {
+  test("English and Spanish cover exactly the French keys", () => {
     expect(dictionaryKeys(en).sort()).toEqual([...frKeys].sort());
-  });
-
-  test("Spanish has no key unknown to French", () => {
-    const extra = dictionaryKeys(es).filter((key) => !frKeys.includes(key));
-    expect(extra).toEqual([]);
+    expect(dictionaryKeys(es).sort()).toEqual([...frKeys].sort());
   });
 
   test("translations keep the same placeholders", () => {
@@ -39,7 +35,7 @@ describe("translate", () => {
     expect(translate("en", "language.saveFailed")).toBe("Could not save the language: {error}");
   });
 
-  test("falls back to English, then to the key", () => {
+  test("falls back to the key", () => {
     expect(translate("es", "language.label")).toBe("Idioma");
     expect(translate("fr", "missing.key" as never)).toBe("missing.key");
   });

@@ -10,7 +10,7 @@
 ## Règles de qualité
 
 - Code, identifiants et commentaires en **anglais** ; commits, MR et documentation en **français**.
-- Textes d'interface : jamais en dur. Chaque clé naît dans `src/lib/i18n/fr.ts` (source), puis `en.ts` (complet, imposé par le type `Dictionary`) et `es.ts` (repli sur l'anglais). Dans un composant : `t("clé", { param })`, `tn("clé", n)` pour un pluriel `{ one, other }`, `dateLocale()` pour les dates et nombres (tous depuis `src/lib/locale.ts`, utilisables aussi hors composant et dans les tests). Les erreurs Rust remontent des codes stables, traduits côté interface. `src/lib/i18n.test.ts` vérifie la couverture et les paramètres.
+- Textes d'interface : jamais en dur. Chaque clé naît dans `src/lib/i18n/fr.ts` (source), puis `en.ts` et `es.ts` (complets, imposés par le type `Dictionary` et `i18n.test.ts`). Dans un composant : `t("clé", { param })`, `tn("clé", n)` pour un pluriel `{ one, other }`, `dateLocale()` pour les dates et nombres (tous depuis `src/lib/locale.ts`, utilisables aussi hors composant et dans les tests). Les erreurs Rust remontent des codes stables, traduits côté interface. `src/lib/i18n.test.ts` vérifie la couverture et les paramètres.
 - Aucun secret en clair dans `config.json`, les logs ou les commits.
 - Toute modification doit passer avant MR :
   - `bun run check`, `bun test`, `bun run build`
