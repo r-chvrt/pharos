@@ -77,7 +77,11 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["French", "English"]
+        "template": "windows/installer.nsi",
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "windows/installer-sidebar.bmp",
+        "headerImage": "windows/installer-header.bmp",
+        "languages": ["English", "French", "Spanish"]
       }
     }
   }

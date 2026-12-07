@@ -15,6 +15,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Error messages follow the interface language: the backend sends stable error codes (plus raw details such as a path or a library message) and the interface turns them into sentences. File dialogs and the tray tooltip summary are translated too.
+- Windows installer: an update is now a single step. The installer closes Pharos if it is running, removes the previous version silently (shortcuts, autostart, settings and saved passwords are kept) and installs the new one, without the uninstall choice page or the folder page.
+- Windows installer look: Pharos sidebar and header images, Pharos icon, product name and version at the bottom of the window. It now speaks English, French and Spanish, following the Windows display language (English otherwise).
 - Desktop widget window is now created only when enabled and destroyed when disabled instead of staying hidden in memory.
 
 ## [0.3.0] - 2026-12-07

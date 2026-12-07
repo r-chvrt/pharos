@@ -6,6 +6,7 @@
 - `src-tauri/` : coquille Tauri v2 Windows et Linux (tray icon, positionnement flyout, coffre système via `keyring-core`, autostart, commandes IPC, textes natifs du tray dans `i18n.rs`).
 - `src/` : interface Svelte 5 + TypeScript strict + CSS natif léger (aucun framework CSS ni bibliothèque de graphiques).
 - `scripts/generate-icons.py` : générateur reproductible des icônes PNG/ICO sans dépendance externe.
+- `src-tauri/windows/installer.nsi` : copie du modèle NSIS de tauri-cli 2.13.0 (mise à jour en une étape, sans page de désinstallation). Les changements sont marqués `Pharos:`. Toute montée de tauri-cli (package.json et `.gitlab-ci.yml`, version exacte) impose de resynchroniser ce fichier avec le modèle de la nouvelle version. Les bitmaps de l'installateur sortent de `scripts/generate-icons.py`.
 
 ## Règles de qualité
 

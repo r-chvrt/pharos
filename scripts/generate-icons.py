@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate PNG and multi-resolution ICO icons for Pharos using Python stdlib only."""
+"""Generate PNG and multi-resolution ICO icons, plus the Windows installer bitmaps, for Pharos using Python stdlib only."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICONS_DIR = os.path.join(ROOT, "src-tauri", "icons")
+WINDOWS_DIR = os.path.join(ROOT, "src-tauri", "windows")
 
 
 def encode_png(width: int, height: int, rgba: bytes) -> bytes:
@@ -56,6 +57,24 @@ def encode_ico(images: list[tuple[int, bytes]]) -> bytes:
     return header + bytes(entries) + bytes(payloads)
 
 
+def encode_bmp(width: int, height: int, rgba: bytes, background: tuple[int, int, int]) -> bytes:
+    """Encode RGBA pixels, flattened on `background`, into a 24-bit BMP (the format NSIS needs)."""
+    row_size = (width * 3 + 3) & ~3
+    pixels = bytearray()
+    for y in range(height - 1, -1, -1):  # BMP rows go bottom-up
+        row = bytearray()
+        for x in range(width):
+            idx = (y * width + x) * 4
+            a = rgba[idx + 3] / 255.0
+            r, g, b = (int(round(rgba[idx + c] * a + background[c] * (1.0 - a))) for c in range(3))
+            row.extend((b, g, r))
+        row.extend(b"\0" * (row_size - len(row)))
+        pixels.extend(row)
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 2835, 2835, 0, 0)
+    return header + info + bytes(pixels)
+
+
 def blend_pixel(buf: bytearray, width: int, height: int, x: int, y: int, r: int, g: int, b: int, a: float) -> None:
     if x < 0 or y < 0 or x >= width or y >= height or a <= 0.0:
         return
@@ -80,6 +99,11 @@ def clamp01(val: float) -> float:
 
 def render_app_icon(size: int) -> bytes:
     """Render a crisp geometric lighthouse/beacon emblem in dark slate + amber/cyan."""
+    return encode_png(size, size, render_app_icon_rgba(size))
+
+
+def render_app_icon_rgba(size: int) -> bytes:
+    """Raw RGBA pixels of the app icon."""
     buf = bytearray(size * size * 4)
     s = float(size)
     cx = s * 0.5
@@ -150,7 +174,50 @@ def render_app_icon(size: int) -> bytes:
             if core > 0.0:
                 blend_pixel(buf, size, size, x, y, 253, 224, 71, core)
 
-    return encode_png(size, size, bytes(buf))
+    return bytes(buf)
+
+
+def paste(dst: bytearray, width: int, height: int, src: bytes, size: int, left: int, top: int) -> None:
+    """Alpha-blend a square RGBA image onto `dst`."""
+    for y in range(size):
+        for x in range(size):
+            idx = (y * size + x) * 4
+            a = src[idx + 3] / 255.0
+            if a > 0.0:
+                blend_pixel(dst, width, height, left + x, top + y, src[idx], src[idx + 1], src[idx + 2], a)
+
+
+def render_installer_sidebar(width: int = 164, height: int = 314) -> bytes:
+    """Welcome and finish page bitmap: dark slate gradient, a soft beam and the app icon."""
+    buf = bytearray(width * height * 4)
+    icon_size = 112
+    left = (width - icon_size) // 2
+    top = 56
+    lantern_y = top + icon_size * 0.31
+    for y in range(height):
+        t = y / (height - 1)
+        r, g, b = int(15 + 9 * t), int(23 + 14 * t), int(42 + 20 * t)
+        for x in range(width):
+            blend_pixel(buf, width, height, x, y, r, g, b, 1.0)
+            # Wide amber halo around the lantern, fading towards the edges
+            d = math.hypot(x + 0.5 - width / 2, (y + 0.5 - lantern_y) * 1.6)
+            halo = clamp01(1.0 - d / (width * 0.75))
+            if halo > 0.0:
+                blend_pixel(buf, width, height, x, y, 251, 191, 36, (halo**2) * 0.18)
+    paste(buf, width, height, render_app_icon_rgba(icon_size), icon_size, left, top)
+    # Thin amber rule under the icon
+    rule_y = top + icon_size + 22
+    for x in range(width // 2 - 22, width // 2 + 22):
+        blend_pixel(buf, width, height, x, rule_y, 251, 191, 36, 0.85)
+    return encode_bmp(width, height, bytes(buf), (15, 23, 42))
+
+
+def render_installer_header(width: int = 150, height: int = 57) -> bytes:
+    """Header bitmap of the inner pages: the app icon on the right of the white header."""
+    buf = bytearray(width * height * 4)
+    icon_size = 44
+    paste(buf, width, height, render_app_icon_rgba(icon_size), icon_size, width - icon_size - 8, (height - icon_size) // 2)
+    return encode_bmp(width, height, bytes(buf), (255, 255, 255))
 
 
 def render_tray_icon(color: tuple[int, int, int], size: int = 32) -> bytes:
@@ -209,6 +276,12 @@ def main() -> None:
     for name, color in tray_variants.items():
         with open(os.path.join(ICONS_DIR, name), "wb") as f:
             f.write(render_tray_icon(color, 32))
+
+    os.makedirs(WINDOWS_DIR, exist_ok=True)
+    with open(os.path.join(WINDOWS_DIR, "installer-sidebar.bmp"), "wb") as f:
+        f.write(render_installer_sidebar())
+    with open(os.path.join(WINDOWS_DIR, "installer-header.bmp"), "wb") as f:
+        f.write(render_installer_header())
 
 
 if __name__ == "__main__":

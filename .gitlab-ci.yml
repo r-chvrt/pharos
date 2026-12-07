@@ -69,7 +69,7 @@ windows-build:
     - |
       curl -fsSL "https://github.com/rust-cross/cargo-xwin/releases/download/v0.24.1/cargo-xwin-v0.24.1.x86_64-unknown-linux-musl.tar.gz" \
         | tar -xz -C /usr/local/bin cargo-xwin
-      curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.12.6/cargo-tauri-x86_64-unknown-linux-gnu.tgz" \
+      curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-x86_64-unknown-linux-gnu.tgz" \
         | tar -xz -C /usr/local/bin cargo-tauri
     - cargo xwin clippy -p pharos --target x86_64-pc-windows-msvc -- -D warnings
     # package.json is the single version source; a tag must match it, other builds get the pipeline number.
@@ -118,7 +118,7 @@ linux-build:
     - apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libssl-dev patchelf file xdg-utils >/dev/null
     - export PATH="$CARGO_HOME/bin:$PATH"
     - rustup component add clippy
-    - command -v cargo-tauri >/dev/null || cargo install tauri-cli --version 2.12.6 --locked
+    - cargo tauri --version 2>/dev/null | grep -qx "tauri-cli 2.13.0" || cargo install tauri-cli --version 2.13.0 --locked --force
     - cargo clippy -p pharos -- -D warnings
     - |
       APP_VERSION=$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' package.json)
