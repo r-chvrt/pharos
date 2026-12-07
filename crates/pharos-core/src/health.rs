@@ -126,17 +126,32 @@ impl FleetSummary {
             }
             (Locale::De, Self::Warning(n)) => pick(*n, "1 Warnung", "{n} Warnungen"),
             (Locale::De, Self::AllOk { ok, total }) => format!("{ok}/{total} Server OK"),
-            (Locale::Pt, Self::NoSource) => "nenhuma fonte configurada".to_string(),
-            (Locale::Pt, Self::SourcesUnreachable(n)) => {
+            (Locale::PtBr, Self::NoSource) => "nenhuma fonte configurada".to_string(),
+            (Locale::PtBr, Self::SourcesUnreachable(n)) => {
                 pick(*n, "1 fonte inacessível", "{n} fontes inacessíveis")
             }
-            (Locale::Pt, Self::NoServer) => "nenhum servidor comunicado".to_string(),
-            (Locale::Pt, Self::Offline { issues, ok, total }) => {
+            (Locale::PtBr, Self::NoServer) => "nenhum servidor encontrado".to_string(),
+            (Locale::PtBr, Self::Offline { issues, ok, total }) => {
                 format!("{issues} offline ({ok}/{total} OK)")
             }
-            (Locale::Pt, Self::Critical(n)) => pick(*n, "1 alerta crítico", "{n} alertas críticos"),
-            (Locale::Pt, Self::Warning(n)) => pick(*n, "1 alerta", "{n} alertas"),
-            (Locale::Pt, Self::AllOk { ok, total }) => format!("{ok}/{total} servidores OK"),
+            (Locale::PtBr, Self::Critical(n)) => {
+                pick(*n, "1 alerta crítico", "{n} alertas críticos")
+            }
+            (Locale::PtBr, Self::Warning(n)) => pick(*n, "1 alerta", "{n} alertas"),
+            (Locale::PtBr, Self::AllOk { ok, total }) => format!("{ok}/{total} servidores OK"),
+            (Locale::Nl, Self::NoSource) => "geen bron ingesteld".to_string(),
+            (Locale::Nl, Self::SourcesUnreachable(n)) => {
+                pick(*n, "1 bron onbereikbaar", "{n} bronnen onbereikbaar")
+            }
+            (Locale::Nl, Self::NoServer) => "geen servers gevonden".to_string(),
+            (Locale::Nl, Self::Offline { issues, ok, total }) => {
+                format!("{issues} offline ({ok}/{total} OK)")
+            }
+            (Locale::Nl, Self::Critical(n)) => {
+                pick(*n, "1 kritieke waarschuwing", "{n} kritieke waarschuwingen")
+            }
+            (Locale::Nl, Self::Warning(n)) => pick(*n, "1 waarschuwing", "{n} waarschuwingen"),
+            (Locale::Nl, Self::AllOk { ok, total }) => format!("{ok}/{total} servers OK"),
             (Locale::It, Self::NoSource) => "nessuna fonte configurata".to_string(),
             (Locale::It, Self::SourcesUnreachable(n)) => {
                 pick(*n, "1 fonte irraggiungibile", "{n} fonti irraggiungibili")
@@ -305,7 +320,8 @@ mod tests {
         );
         for (locale, expected) in [
             (Locale::De, "Pharos — 1 Warnung"),
-            (Locale::Pt, "Pharos — 1 alerta"),
+            (Locale::PtBr, "Pharos — 1 alerta"),
+            (Locale::Nl, "Pharos — 1 waarschuwing"),
             (Locale::It, "Pharos — 1 avviso"),
         ] {
             assert_eq!(

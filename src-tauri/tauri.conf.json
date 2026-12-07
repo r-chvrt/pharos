@@ -81,7 +81,7 @@
         "installerIcon": "icons/icon.ico",
         "sidebarImage": "windows/installer-sidebar.bmp",
         "headerImage": "windows/installer-header.bmp",
-        "languages": ["English", "French", "Spanish", "German", "Portuguese", "PortugueseBR", "Italian"]
+        "languages": ["English", "French", "Spanish", "German", "PortugueseBR", "Italian", "Dutch"]
       }
     }
   }

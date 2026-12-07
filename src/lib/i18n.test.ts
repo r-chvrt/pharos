@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { DICTIONARIES, dictionaryKeys, fr, intlLocale, LOCALES, resolveLocale, translate, type MessageKey } from "./i18n";
+import {
+  DICTIONARIES,
+  dictionaryKeys,
+  fr,
+  intlLocale,
+  LOCALES,
+  resolveLocale,
+  translate,
+  translatePlural,
+  type MessageKey,
+} from "./i18n";
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 const placeholders = (text: string) => [...text.matchAll(PLACEHOLDER)].map((m) => m[1]).sort();
@@ -44,12 +54,25 @@ describe("resolveLocale", () => {
 
   test("recognizes regional tags for the new languages", () => {
     expect(resolveLocale("system", ["de-AT"])).toBe("de");
-    expect(resolveLocale("system", ["pt-BR"])).toBe("pt");
+    expect(resolveLocale("system", ["pt-BR"])).toBe("pt-BR");
+    expect(resolveLocale("system", ["pt-PT"])).toBe("pt-BR");
     expect(resolveLocale("system", ["it-CH"])).toBe("it");
+    expect(resolveLocale("system", ["nl-BE"])).toBe("nl");
     expect(resolveLocale("it", ["en-US"])).toBe("it");
+    expect(resolveLocale("pt-BR", ["en-US"])).toBe("pt-BR");
+    expect(resolveLocale("nl", ["en-US"])).toBe("nl");
     expect(intlLocale("de")).toBe("de-DE");
-    expect(intlLocale("pt")).toBe("pt-PT");
+    expect(intlLocale("pt-BR")).toBe("pt-BR");
     expect(intlLocale("it")).toBe("it-IT");
+    expect(intlLocale("nl")).toBe("nl-NL");
+  });
+
+  test("uses plural for zero in pt-BR and singular for 1", () => {
+    expect(translatePlural("pt-BR", "flyout.mockWarning", 0)).toBe("Pharos — 0 alertas");
+    expect(translatePlural("pt-BR", "flyout.mockWarning", 1)).toBe("Pharos — 1 alerta");
+    expect(translatePlural("pt-BR", "flyout.mockWarning", 2)).toBe("Pharos — 2 alertas");
+    expect(translatePlural("nl", "flyout.mockWarning", 0)).toBe("Pharos — 0 waarschuwingen");
+    expect(translatePlural("nl", "flyout.mockWarning", 1)).toBe("Pharos — 1 waarschuwing");
   });
 
   test("follows the first supported system language, else English", () => {

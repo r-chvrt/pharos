@@ -331,11 +331,6 @@ LangString choowHowToInstall 0 ""
   LangString pharosRemovingPrevious ${LANG_GERMAN} "Die vorherige Version wird entfernt (Einstellungen und Passwörter bleiben erhalten)…"
   LangString pharosRemoveFailed ${LANG_GERMAN} "Die vorherige Version konnte nicht entfernt werden. Die Installation wird fortgesetzt."
 !endif
-!ifdef LANG_PORTUGUESE
-  LangString pharosClosingApp ${LANG_PORTUGUESE} "A fechar o ${PRODUCTNAME}…"
-  LangString pharosRemovingPrevious ${LANG_PORTUGUESE} "A remover a versão anterior (as definições e as palavras-passe são mantidas)…"
-  LangString pharosRemoveFailed ${LANG_PORTUGUESE} "Não foi possível remover a versão anterior. A instalação vai continuar."
-!endif
 !ifdef LANG_PORTUGUESEBR
   LangString pharosClosingApp ${LANG_PORTUGUESEBR} "Fechando o ${PRODUCTNAME}…"
   LangString pharosRemovingPrevious ${LANG_PORTUGUESEBR} "Removendo a versão anterior (as configurações e as senhas são mantidas)…"
@@ -345,6 +340,11 @@ LangString choowHowToInstall 0 ""
   LangString pharosClosingApp ${LANG_ITALIAN} "Chiusura di ${PRODUCTNAME}…"
   LangString pharosRemovingPrevious ${LANG_ITALIAN} "Rimozione della versione precedente (impostazioni e password vengono conservate)…"
   LangString pharosRemoveFailed ${LANG_ITALIAN} "Impossibile rimuovere la versione precedente. L’installazione prosegue."
+!endif
+!ifdef LANG_DUTCH
+  LangString pharosClosingApp ${LANG_DUTCH} "${PRODUCTNAME} afsluiten…"
+  LangString pharosRemovingPrevious ${LANG_DUTCH} "De vorige versie wordt verwijderd. Instellingen en wachtwoorden blijven behouden…"
+  LangString pharosRemoveFailed ${LANG_DUTCH} "De vorige versie kon niet worden verwijderd. De installatie gaat verder."
 !endif
 
 Function .onInit

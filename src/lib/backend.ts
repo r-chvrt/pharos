@@ -105,10 +105,13 @@ function readMockConfig(): AppConfig {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AppConfig>;
+      const parsed = JSON.parse(raw) as Omit<Partial<AppConfig>, "language"> & {
+        language?: Language | "pt";
+      };
       return {
         ...structuredClone(DEFAULT_MOCK_CONFIG),
         ...parsed,
+        language: parsed.language === "pt" ? "pt-BR" : (parsed.language ?? "system"),
         widget: {
           ...DEFAULT_WIDGET_CONFIG,
           ...(parsed.widget ?? {}),

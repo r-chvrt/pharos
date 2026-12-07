@@ -97,7 +97,7 @@ Ouvrez Pharos depuis la zone de notification, puis ouvrez les **Paramètres**.
 
 1. **Supervision** permet d’ajouter une source Prometheus et de tester la connexion pour découvrir les serveurs. Une adresse suffit si un agrégateur comme promxy regroupe plusieurs sources. Dans **Serveurs suivis**, choisissez les machines à afficher dans le widget et celles dont les alertes comptent dans le résumé.
 2. **Serveurs SSH** permet d’ajouter un serveur. À la première connexion, vérifiez l’empreinte de sa clé via une source de confiance avant de l’enregistrer. Si Prometheus remonte ce serveur, choisissez la **Sonde Prometheus** dans sa fiche.
-3. **Général** regroupe la langue, l’apparence, la sécurité et l’import/export. Le français, l’anglais, l’espagnol, l’allemand, le portugais et l’italien sont disponibles. Le menu de la zone de notification suit ce réglage.
+3. **Général** regroupe la langue, l’apparence, la sécurité et l’import/export. Le français, l’anglais, l’espagnol, l’allemand, le portugais brésilien, l’italien et le néerlandais sont disponibles. Le menu de la zone de notification suit ce réglage.
 4. **Terminal et fichiers** regroupe les réglages du terminal et des transferts SFTP.
 
 > **Mise à jour depuis une version antérieure à la 0.2.0 publiée** : l'identifiant de l'application a changé une seule fois, avant la première publication (`io.github.r-chvrt.pharos`). Désinstallez l'ancienne version avant d'installer celle-ci : la configuration repart d'un dossier neuf et les mots de passe ou phrases de passe SSH sont à ressaisir une fois.

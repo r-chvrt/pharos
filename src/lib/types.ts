@@ -73,7 +73,7 @@ export interface AppConfig {
   language: Language;
 }
 
-export type Language = "system" | "fr" | "en" | "es" | "de" | "pt" | "it";
+export type Language = "system" | "fr" | "en" | "es" | "de" | "pt-BR" | "it" | "nl";
 
 export type SshAuthMethod = "key" | "password";
 

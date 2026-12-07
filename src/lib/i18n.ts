@@ -3,12 +3,13 @@ import { fr } from "./i18n/fr";
 import { en } from "./i18n/en";
 import { es } from "./i18n/es";
 import { de } from "./i18n/de";
-import { pt } from "./i18n/pt";
+import { ptBR } from "./i18n/pt-BR";
 import { it } from "./i18n/it";
+import { nl } from "./i18n/nl";
 import type { Language } from "./types";
 
 export type Locale = Exclude<Language, "system">;
-export const LOCALES: readonly Locale[] = ["fr", "en", "es", "de", "pt", "it"];
+export const LOCALES: readonly Locale[] = ["fr", "en", "es", "de", "pt-BR", "it", "nl"];
 
 type Messages<T> = { [K in keyof T]: T[K] extends string ? string : Messages<T[K]> };
 type Leaves<T, P extends string = ""> = {
@@ -27,21 +28,23 @@ export type MessageKey = Leaves<Dictionary>;
 export type PluralKey = PluralKeys<Dictionary>;
 export type Params = Record<string, string | number>;
 
-export const DICTIONARIES: Record<Locale, Dictionary> = { fr, en, es, de, pt, it };
+export const DICTIONARIES: Record<Locale, Dictionary> = { fr, en, es, de, "pt-BR": ptBR, it, nl };
 const INTL_LOCALES: Record<Locale, string> = {
   fr: "fr-FR",
   en: "en-US",
   es: "es-ES",
   de: "de-DE",
-  pt: "pt-PT",
+  "pt-BR": "pt-BR",
   it: "it-IT",
+  nl: "nl-NL",
 };
 
 /** Picks the interface locale: the saved choice, else the first supported OS language, else English. */
 export function resolveLocale(language: Language, systemLanguages: readonly string[]): Locale {
   if (language !== "system") return language;
   for (const tag of systemLanguages) {
-    const base = tag.slice(0, 2).toLowerCase();
+    const base = tag.split(/[-_]/, 1)[0].toLowerCase();
+    if (base === "pt") return "pt-BR";
     if ((LOCALES as readonly string[]).includes(base)) return base as Locale;
   }
   return "en";
@@ -82,7 +85,10 @@ export function translatePlural(
   count: number,
   params?: Params,
 ): string {
-  const form = new Intl.PluralRules(intlLocale(locale)).select(count) === "one" ? "one" : "other";
+  // Brazilian Portuguese uses the plural for an explicit zero count in the UI.
+  const category = new Intl.PluralRules(intlLocale(locale)).select(count);
+  const singular = category === "one" && !(locale === "pt-BR" && count === 0);
+  const form = singular ? "one" : "other";
   return translate(locale, `${key}.${form}` as MessageKey, { count, ...params });
 }
 

@@ -51,13 +51,21 @@ fn tray_labels(locale: Locale) -> TrayLabels {
             refresh: "Jetzt aktualisieren",
             quit: "Beenden",
         },
-        Locale::Pt => TrayLabels {
+        Locale::PtBr => TrayLabels {
             open: "Abrir o Pharos",
             full: "Abrir o painel rápido",
             widget: "Mostrar ou ocultar o widget",
-            settings: "Definições",
+            settings: "Configurações",
             refresh: "Atualizar agora",
             quit: "Sair",
+        },
+        Locale::Nl => TrayLabels {
+            open: "Pharos openen",
+            full: "Sneloverzicht openen",
+            widget: "Widget tonen of verbergen",
+            settings: "Instellingen",
+            refresh: "Nu vernieuwen",
+            quit: "Afsluiten",
         },
         Locale::It => TrayLabels {
             open: "Apri Pharos",
@@ -113,49 +121,56 @@ pub enum Text {
 }
 
 pub fn text(locale: Locale, key: Text) -> &'static str {
-    use Locale::{De, En, Es, Fr, It, Pt};
+    use Locale::{De, En, Es, Fr, It, Nl, PtBr};
     match (key, locale) {
         (Text::SaveAs, Fr) => "Enregistrer sous",
         (Text::SaveAs, En) => "Save as",
         (Text::SaveAs, Es) => "Guardar como",
         (Text::SaveAs, De) => "Speichern unter",
-        (Text::SaveAs, Pt) => "Guardar como",
+        (Text::SaveAs, PtBr) => "Salvar como",
+        (Text::SaveAs, Nl) => "Opslaan als",
         (Text::SaveAs, It) => "Salva con nome",
         (Text::ExistingFileTitle, Fr) => "Fichier existant",
         (Text::ExistingFileTitle, En) => "File already exists",
         (Text::ExistingFileTitle, Es) => "El archivo ya existe",
         (Text::ExistingFileTitle, De) => "Datei bereits vorhanden",
-        (Text::ExistingFileTitle, Pt) => "O ficheiro já existe",
+        (Text::ExistingFileTitle, PtBr) => "O arquivo já existe",
+        (Text::ExistingFileTitle, Nl) => "Bestand bestaat al",
         (Text::ExistingFileTitle, It) => "Il file esiste già",
         (Text::ReplaceLocal, Fr) => "« {name} » existe déjà. Le remplacer ?",
         (Text::ReplaceLocal, En) => "\"{name}\" already exists. Replace it?",
         (Text::ReplaceLocal, Es) => "«{name}» ya existe. ¿Reemplazarlo?",
         (Text::ReplaceLocal, De) => "„{name}“ ist bereits vorhanden. Ersetzen?",
-        (Text::ReplaceLocal, Pt) => "«{name}» já existe. Substituir?",
+        (Text::ReplaceLocal, PtBr) => "“{name}” já existe. Substituir?",
+        (Text::ReplaceLocal, Nl) => "‘{name}’ bestaat al. Vervangen?",
         (Text::ReplaceLocal, It) => "«{name}» esiste già. Sostituirlo?",
         (Text::Replace, Fr) => "Remplacer",
         (Text::Replace, En) => "Replace",
         (Text::Replace, Es) => "Reemplazar",
         (Text::Replace, De) => "Ersetzen",
-        (Text::Replace, Pt) => "Substituir",
+        (Text::Replace, PtBr) => "Substituir",
+        (Text::Replace, Nl) => "Vervangen",
         (Text::Replace, It) => "Sostituisci",
         (Text::Cancel, Fr) => "Annuler",
         (Text::Cancel, En) => "Cancel",
         (Text::Cancel, Es) => "Cancelar",
         (Text::Cancel, De) => "Abbrechen",
-        (Text::Cancel, Pt) => "Cancelar",
+        (Text::Cancel, PtBr) => "Cancelar",
+        (Text::Cancel, Nl) => "Annuleren",
         (Text::Cancel, It) => "Annulla",
         (Text::UploadTo, Fr) => "Envoyer vers {target}",
         (Text::UploadTo, En) => "Upload to {target}",
         (Text::UploadTo, Es) => "Enviar a {target}",
         (Text::UploadTo, De) => "Nach {target} hochladen",
-        (Text::UploadTo, Pt) => "Enviar para {target}",
+        (Text::UploadTo, PtBr) => "Enviar para {target}",
+        (Text::UploadTo, Nl) => "Uploaden naar {target}",
         (Text::UploadTo, It) => "Carica in {target}",
         (Text::ReplaceRemoteTitle, Fr) => "Remplacer sur le serveur ?",
         (Text::ReplaceRemoteTitle, En) => "Replace on the server?",
         (Text::ReplaceRemoteTitle, Es) => "¿Reemplazar en el servidor?",
         (Text::ReplaceRemoteTitle, De) => "Auf dem Server ersetzen?",
-        (Text::ReplaceRemoteTitle, Pt) => "Substituir no servidor?",
+        (Text::ReplaceRemoteTitle, PtBr) => "Substituir no servidor?",
+        (Text::ReplaceRemoteTitle, Nl) => "Vervangen op de server?",
         (Text::ReplaceRemoteTitle, It) => "Sostituire sul server?",
         (Text::ReplaceRemoteOne, Fr) => {
             "1 fichier existe déjà sur {server} dans {dir} :\n{names}\n\nLe remplacer ?"
@@ -169,8 +184,11 @@ pub fn text(locale: Locale, key: Text) -> &'static str {
         (Text::ReplaceRemoteOne, De) => {
             "Auf {server} ist unter {dir} bereits eine Datei vorhanden:\n{names}\n\nErsetzen?"
         }
-        (Text::ReplaceRemoteOne, Pt) => {
-            "Já existe um ficheiro em {server}, na pasta {dir}:\n{names}\n\nSubstituir?"
+        (Text::ReplaceRemoteOne, PtBr) => {
+            "Já existe um arquivo em {server}, na pasta {dir}:\n{names}\n\nSubstituir?"
+        }
+        (Text::ReplaceRemoteOne, Nl) => {
+            "Er bestaat al 1 bestand op {server} in {dir}:\n{names}\n\nVervangen?"
         }
         (Text::ReplaceRemoteOne, It) => {
             "Un file esiste già su {server}, in {dir}:\n{names}\n\nSostituirlo?"
@@ -187,8 +205,11 @@ pub fn text(locale: Locale, key: Text) -> &'static str {
         (Text::ReplaceRemoteMany, De) => {
             "Auf {server} sind unter {dir} bereits {count} Dateien vorhanden:\n{names}\n\nErsetzen?"
         }
-        (Text::ReplaceRemoteMany, Pt) => {
-            "Já existem {count} ficheiros em {server}, na pasta {dir}:\n{names}\n\nSubstituir?"
+        (Text::ReplaceRemoteMany, PtBr) => {
+            "Já existem {count} arquivos em {server}, na pasta {dir}:\n{names}\n\nSubstituir?"
+        }
+        (Text::ReplaceRemoteMany, Nl) => {
+            "Er bestaan al {count} bestanden op {server} in {dir}:\n{names}\n\nVervangen?"
         }
         (Text::ReplaceRemoteMany, It) => {
             "{count} file esistono già su {server}, in {dir}:\n{names}\n\nSostituirli?"
@@ -197,25 +218,29 @@ pub fn text(locale: Locale, key: Text) -> &'static str {
         (Text::MoreFiles, En) => "… and {count} more",
         (Text::MoreFiles, Es) => "… y {count} más",
         (Text::MoreFiles, De) => "… und {count} weitere",
-        (Text::MoreFiles, Pt) => "… e mais {count}",
+        (Text::MoreFiles, PtBr) => "… e mais {count}",
+        (Text::MoreFiles, Nl) => "… en nog {count}",
         (Text::MoreFiles, It) => "… e altri {count}",
         (Text::ExportSettings, Fr) => "Exporter les paramètres",
         (Text::ExportSettings, En) => "Export settings",
         (Text::ExportSettings, Es) => "Exportar los ajustes",
         (Text::ExportSettings, De) => "Einstellungen exportieren",
-        (Text::ExportSettings, Pt) => "Exportar as definições",
+        (Text::ExportSettings, PtBr) => "Exportar configurações",
+        (Text::ExportSettings, Nl) => "Instellingen exporteren",
         (Text::ExportSettings, It) => "Esporta le impostazioni",
         (Text::ImportSettings, Fr) => "Importer des paramètres",
         (Text::ImportSettings, En) => "Import settings",
         (Text::ImportSettings, Es) => "Importar ajustes",
         (Text::ImportSettings, De) => "Einstellungen importieren",
-        (Text::ImportSettings, Pt) => "Importar definições",
+        (Text::ImportSettings, PtBr) => "Importar configurações",
+        (Text::ImportSettings, Nl) => "Instellingen importeren",
         (Text::ImportSettings, It) => "Importa le impostazioni",
         (Text::ExportFilter, Fr) => "Export Pharos",
         (Text::ExportFilter, En) => "Pharos export",
         (Text::ExportFilter, Es) => "Exportación de Pharos",
         (Text::ExportFilter, De) => "Pharos-Export",
-        (Text::ExportFilter, Pt) => "Exportação do Pharos",
+        (Text::ExportFilter, PtBr) => "Exportação do Pharos",
+        (Text::ExportFilter, Nl) => "Pharos-export",
         (Text::ExportFilter, It) => "Esportazione di Pharos",
     }
 }

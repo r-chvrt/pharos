@@ -99,7 +99,7 @@ Open Pharos from the notification area, then open **Settings**.
 
 1. In **Monitoring**, add a Prometheus source and test the connection to discover servers. One address is enough when an aggregator such as promxy combines several sources. Under **Monitored servers**, choose which servers appear in the widget and which contribute alerts to the summary.
 2. In **SSH servers**, add a server. On first connection, check the host key fingerprint against a trusted source before saving it. If Prometheus reports this server, select its **Prometheus probe** in the server settings.
-3. **General** includes language, appearance, security and import/export. French, English, Spanish, German, Portuguese and Italian are available. The notification area menu follows that choice.
+3. **General** includes language, appearance, security and import/export. French, English, Spanish, German, Brazilian Portuguese, Italian and Dutch are available. The notification area menu follows that choice.
 4. **Terminal & files** contains terminal and SFTP transfer settings.
 
 > **Updating from a build older than the published 0.2.0**: the application identifier changed once, before the first release (`io.github.r-chvrt.pharos`). Uninstall the previous build first: the configuration starts from a new folder and SSH passwords or passphrases must be entered again once.
