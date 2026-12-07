@@ -1,0 +1,97 @@
+<script lang="ts">
+  import { appLockApi, type LockStatus } from "../lib/app-lock";
+  import { errorText } from "../lib/errors";
+  import { t } from "../lib/locale";
+
+  interface Props {
+    onunlocked: (status: LockStatus) => void;
+  }
+
+  let { onunlocked }: Props = $props();
+
+  let password = $state("");
+  let busy = $state(false);
+  let error = $state<string | null>(null);
+  let input = $state<HTMLInputElement | null>(null);
+
+  $effect(() => {
+    if (!busy) input?.focus();
+  });
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (!password || busy) return;
+    const attempt = password;
+    password = "";
+    busy = true;
+    error = null;
+    try {
+      onunlocked(await appLockApi.unlock(attempt));
+    } catch (err) {
+      error = errorText(err);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<div class="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+  <form class="lock-card" onsubmit={submit}>
+    <span class="lock-mark" aria-hidden="true">◆</span>
+    <h1 id="lock-title">{t("lock.title")}</h1>
+    <p class="hint">{t("lock.hint")}</p>
+    <label for="lock-password">{t("lock.passwordLabel")}</label>
+    <input
+      id="lock-password"
+      type="password"
+      bind:this={input}
+      bind:value={password}
+      autocomplete="current-password"
+      disabled={busy}
+    />
+    {#if error}<p class="lock-error" role="alert">{error}</p>{/if}
+    <button type="submit" class="btn-primary" disabled={busy || !password}>
+      {busy ? t("lock.unlocking") : t("lock.unlock")}
+    </button>
+  </form>
+</div>
+
+<style>
+  .lock-screen {
+    position: absolute;
+    inset: 38px 0 0 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+  }
+  .lock-card {
+    width: min(340px, calc(100% - 32px));
+    display: grid;
+    gap: 10px;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .lock-mark {
+    color: var(--accent);
+    font-size: 22px;
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--font-size-xl);
+  }
+  .hint {
+    margin: 0;
+  }
+  label {
+    font-size: var(--font-size-sm);
+    color: var(--muted);
+  }
+  .lock-error {
+    margin: 0;
+    color: var(--crit);
+    font-size: var(--font-size-sm);
+  }
+</style>

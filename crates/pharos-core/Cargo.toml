@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "Core Prometheus client, configuration, and health evaluation for Pharos"
 
 [dependencies]
+argon2 = "0.6.0"
 base64 = "0.23"
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "native-tls"] }
 russh = { version = "0.66.1", default-features = false, features = [

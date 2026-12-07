@@ -18,6 +18,7 @@
   import { dockerAllowRootPatch } from "../lib/docker-ssh";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
   import AppearanceSettings from "./AppearanceSettings.svelte";
+  import AppLockSettings from "./AppLockSettings.svelte";
   import SettingsImportExport from "./SettingsImportExport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
   import { t, tn } from "../lib/locale";
@@ -911,8 +912,10 @@
 
   <AppearanceSettings />
 
-  <form class="section-block" onsubmit={handleSaveSecurity}>
+  <div class="section-block">
     <div class="section-head"><h2>{t("settings.security.title")}</h2></div>
+    <AppLockSettings />
+  <form class="security-form" onsubmit={handleSaveSecurity}>
     <div class="docker-root-setting">
       <label class="checkbox-inline">
         <input
@@ -952,6 +955,7 @@
       <p class="banner banner-ok">{securityNotice}</p>
     {/if}
   </form>
+  </div>
 
   <SettingsImportExport {onConfigSaved} />
   {/if}
@@ -999,6 +1003,10 @@
   }
   .widget-options:disabled {
     opacity: 0.5;
+  }
+  .security-form {
+    display: grid;
+    gap: 12px;
   }
   .nodes-table {
     width: 100%;

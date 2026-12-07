@@ -187,6 +187,10 @@ pub struct AppConfig {
     /// Interface language; `system` follows the OS language.
     #[serde(default)]
     pub language: Language,
+    /// A console password is set (its hash is in the vault). Decides the
+    /// lock at startup, even when the vault cannot be read.
+    #[serde(default)]
+    pub app_lock: bool,
 }
 
 /// Language setting saved in the config. Unknown values fall back to `system`.
@@ -255,6 +259,7 @@ impl Default for AppConfig {
             multi_exec_allow_root: false,
             command_aliases: Vec::new(),
             language: Language::System,
+            app_lock: false,
         }
     }
 }

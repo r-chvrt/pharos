@@ -9,6 +9,8 @@
   import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
   import SshServerForm from "./SshServerForm.svelte";
+  import LockScreen from "./LockScreen.svelte";
+  import { appLockApi, readAutoLockMinutes, shouldAutoLock, type LockStatus } from "../lib/app-lock";
   import TerminalView from "./TerminalView.svelte";
   import FilesView from "./FilesView.svelte";
   import ServerDockerView from "./ServerDockerView.svelte";
@@ -60,6 +62,8 @@
   let unlistenSnapshot: (() => void) | null = null;
   let unlistenClose: (() => void) | null = null;
   let unlistenSettings: (() => void) | null = null;
+  let unlistenLock: (() => void) | null = null;
+  let lock = $state<LockStatus>({ enabled: false, locked: false });
   let unlistenResize: (() => void) | null = null;
   let appWindow: ReturnType<typeof getCurrentWindow> | null = null;
   let maximized = $state(false);
@@ -97,6 +101,8 @@
         showSettings = true;
       });
     }
+    lock = await appLockApi.status().catch(() => lock);
+    unlistenLock = await appLockApi.onChange((next) => (lock = next));
     config = await getConfig();
     snapshot = await getSnapshot();
     showSettings ||= config.sources.length === 0;
@@ -114,6 +120,23 @@
     unlistenClose?.();
     unlistenSettings?.();
     unlistenResize?.();
+    unlistenLock?.();
+  });
+
+  // Auto-lock after the chosen inactivity (Settings › General › Security), checked every 15 s.
+  $effect(() => {
+    if (!lock.enabled || lock.locked) return;
+    let lastActivity = Date.now();
+    const touch = () => (lastActivity = Date.now());
+    const events = ["pointerdown", "pointermove", "keydown", "wheel"] as const;
+    for (const name of events) window.addEventListener(name, touch, { passive: true });
+    const timer = window.setInterval(() => {
+      if (shouldAutoLock(lastActivity, Date.now(), readAutoLockMinutes())) void appLockApi.lockNow().catch(() => {});
+    }, 15_000);
+    return () => {
+      for (const name of events) window.removeEventListener(name, touch);
+      window.clearInterval(timer);
+    };
   });
 
   // Docker over SSH is refused for root unless explicitly enabled in settings and on the server.
@@ -327,7 +350,7 @@
       <span>Pharos</span>
       <span class="titlebar-sub">{t("full.subtitle")}</span>
     </span>
-    {#if showSession && activeServer}
+    {#if showSession && activeServer && !lock.locked}
       {@const target = `${activeServer.username}@${activeServer.host}:${activeServer.port}`}
       {@const label = connection.status === "connected" ? t("full.connectedTo", { label: activeServer.label }) : activeServer.label}
       <div class="session-identity" role="status" title={`${label} — ${target}${connection.status === "connected" ? "" : ` — ${statusLabel(connection)}`}`}>
@@ -364,7 +387,7 @@
     </div>
   </header>
 
-  <div class="full-shell">
+  <div class="full-shell" inert={lock.locked} class:locked={lock.locked}>
   <aside class="sidebar" class:collapsed aria-label={t("full.navigation")}>
     <header class="sidebar-head">
       {#if !collapsed}<strong>{t("full.servers")}</strong>{/if}
@@ -577,6 +600,7 @@
     </div>
   </main>
   </div>
+  {#if lock.locked}<LockScreen onunlocked={(next) => (lock = next)} />{/if}
 </div>
 
 {#snippet toolTab(view: "terminal" | "files" | "commands" | "docker", label: string)}
@@ -640,6 +664,7 @@
   .session-workspace { display: contents; }
   .session-workspace.hidden { display: none; }
   .window-shell {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100vh;
@@ -804,6 +829,9 @@
     stroke-width: 1.2;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  .full-shell.locked {
+    visibility: hidden;
   }
   .full-shell {
     display: flex;

@@ -13,6 +13,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Command library in Run on servers and Commands tabs: lists saved aliases alongside 9 built-in read-only examples (`uptime`, `df -h`, `free -h`, `uname -a`, `ip -br address`, `who`, `systemctl --failed --no-pager`, `journalctl -p err -n 20 --no-pager`, `docker ps --format '{{.Names}}\t{{.Status}}'`) with shared text filtering and "Add to my commands".
 - Alerts per server: in Settings › Monitoring, each server reported by the collector can be shown in the widget or not and have its alerts turned on or off. A server with alerts off keeps its metrics but no longer changes the tray icon or the summary.
 - SSH server sheet: the "Prometheus probe" field suggests the servers the collector knows and tells which one the sheet is linked to.
+- Optional password lock of the console (Settings › General › Security). When a password is set, the console starts locked, can be locked on demand or after 1 to 60 minutes of inactivity, and its actions (terminal, files, commands, settings changes) are refused by the backend until it is unlocked. Only an Argon2id hash is kept, in the system vault; it is never exported. Repeated wrong passwords make the next attempt wait (5 s, doubling, up to 5 min). The widget and the companion stay visible.
 
 ### Changed
 

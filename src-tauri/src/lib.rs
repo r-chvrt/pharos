@@ -1,3 +1,4 @@
+mod app_lock;
 mod docker;
 mod full_window;
 mod i18n;
@@ -276,6 +277,7 @@ async fn save_general_settings(
     docker_allow_root: Option<bool>,
     multi_exec_allow_root: Option<bool>,
 ) -> Result<AppConfig, String> {
+    app_lock::ensure_unlocked(&app)?;
     let saved = {
         let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         let normalized = update_general_settings(
@@ -305,6 +307,7 @@ fn save_command_aliases(
     state: State<'_, AppState>,
     aliases: Vec<CommandAlias>,
 ) -> Result<AppConfig, String> {
+    app_lock::ensure_unlocked(&app)?;
     let saved = {
         let mut config = state.config.lock().map_err(|_| "config_lock".to_string())?;
         update_command_aliases(&state.config_path, &mut config, aliases)
@@ -320,6 +323,7 @@ async fn upsert_source(
     state: State<'_, AppState>,
     input: SourceSaveInput,
 ) -> Result<AppConfig, String> {
+    app_lock::ensure_unlocked(&app)?;
     let saved = {
         let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         upsert_source_in_config(&mut lock, input, &state.secrets).map_err(|e| e.to_string())?;
@@ -339,6 +343,7 @@ async fn delete_source(
     state: State<'_, AppState>,
     source_id: String,
 ) -> Result<AppConfig, String> {
+    app_lock::ensure_unlocked(&app)?;
     let saved = {
         let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         delete_source_in_config(&mut lock, &source_id, &state.secrets)
@@ -559,6 +564,7 @@ pub fn run() {
             let refresh_wake = Arc::new(Notify::new());
 
             app.manage(ssh::Console::default());
+            app.manage(pharos_core::app_lock::AppLock::new(config.app_lock));
             app.manage(AppState {
                 config_path,
                 config: Mutex::new(config),
@@ -832,6 +838,10 @@ pub fn run() {
             ssh::ssh_docker_ps,
             ssh::ssh_docker_logs,
             ssh::ssh_multi_exec,
+            app_lock::app_lock_status,
+            app_lock::app_lock_now,
+            app_lock::app_unlock,
+            app_lock::app_lock_set,
             ssh::ssh_sudo_available,
             ssh::ssh_sudo_exec,
             ssh::sftp_roots,

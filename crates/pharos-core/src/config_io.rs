@@ -20,7 +20,13 @@ pub const EXPORT_VERSION: u64 = 1;
 pub const MAX_IMPORT_BYTES: usize = 1024 * 1024;
 const MAX_TEXT_INDEX: usize = 10_000;
 /// Global opt-ins that a file must never carry.
-const NEVER_EXPORTED: [&str; 3] = ["sshServers", "dockerAllowRoot", "multiExecAllowRoot"];
+// The lock flag stays on this machine: its password hash lives in the local vault.
+const NEVER_EXPORTED: [&str; 4] = [
+    "sshServers",
+    "dockerAllowRoot",
+    "multiExecAllowRoot",
+    "appLock",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -487,6 +493,7 @@ mod tests {
             ssh_servers: vec![server("arcturus", "deploy"), root],
             docker_allow_root: true,
             refresh_interval_sec: 30,
+            app_lock: true,
             ..Default::default()
         };
         cfg.command_aliases = vec![CommandAlias {
@@ -505,6 +512,7 @@ mod tests {
             assert!(!text.contains("hasSecret"), "{format:?}");
             assert!(!text.contains("dockerAllowRoot"), "{format:?}");
             assert!(!text.contains("multiExecAllowRoot"), "{format:?}");
+            assert!(!text.contains("appLock"), "{format:?}");
             assert_eq!(parse(&text, format).unwrap(), doc, "{format:?} round trip");
         }
         let servers_only = export_document(&sample(), ExportScope::Servers).unwrap();

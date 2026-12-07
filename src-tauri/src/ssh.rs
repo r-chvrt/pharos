@@ -657,12 +657,12 @@ pub async fn ssh_sudo_exec(
 // deletes, creates or chmods anything on a server.
 
 /// Commands of the full window refuse calls from the flyout or the widget.
+/// Console commands: from the console window only, and never while it is locked.
 pub(crate) fn require_full(window: &tauri::WebviewWindow) -> Result<(), String> {
-    if window.label() == FULL_WINDOW {
-        Ok(())
-    } else {
-        Err("console_only".to_string())
+    if window.label() != FULL_WINDOW {
+        return Err("console_only".to_string());
     }
+    crate::app_lock::ensure_unlocked(window.app_handle())
 }
 
 pub const SFTP_EVENT: &str = "pharos://sftp";

@@ -1,3 +1,4 @@
+pub mod app_lock;
 pub mod config;
 pub mod config_io;
 pub mod docker;
