@@ -2,6 +2,7 @@ mod app_lock;
 mod docker;
 mod full_window;
 mod i18n;
+mod multi_exec_export;
 mod secrets;
 mod settings_io;
 mod ssh;
@@ -810,6 +811,7 @@ pub fn run() {
             save_command_aliases,
             settings_io::export_settings,
             settings_io::import_settings,
+            multi_exec_export::export_multi_exec_results,
             upsert_source,
             delete_source,
             save_widget_settings,

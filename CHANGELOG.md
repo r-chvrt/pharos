@@ -9,6 +9,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- Export of multi-server command results: copy all server outputs at once or save them to a `.txt` file with per-server status, failure markers, exit codes, duration and a reminder to review output before sharing.
 - German, Brazilian Portuguese, Italian and Dutch interface translations, including the notification area menu, status summary, file dialogs and Windows installer.
 - Appearance settings: subtle UI animations (view/tab transitions, staggered server cards, smooth metric bars, connecting pulse, modal zoom, sliding tab underline) with System / Enabled / Disabled control (`prefers-reduced-motion`), 6 WCAG-checked accent color presets, and 3 application background modes (solid, subtle gradient, subtle pattern).
 - Command library in Run on servers and Commands tabs: lists saved aliases alongside 9 built-in read-only examples (`uptime`, `df -h`, `free -h`, `uname -a`, `ip -br address`, `who`, `systemctl --failed --no-pager`, `journalctl -p err -n 20 --no-pager`, `docker ps --format '{{.Names}}\t{{.Status}}'`) with shared text filtering and "Add to my commands".
