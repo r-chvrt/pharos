@@ -29,5 +29,6 @@ test("SettingsImportExport wires exportSettings, importSettings, skippedRootServ
   expect(view).toContain("importSettings(importScope, importMode)");
   expect(view).toContain("skippedRootServers");
   expect(view).toContain("Aucun secret ni clé SSH");
+  expect(view).toContain("Remplacer supprime aussi");
   expect(panel).toContain("<SettingsImportExport {onConfigSaved} />");
 });

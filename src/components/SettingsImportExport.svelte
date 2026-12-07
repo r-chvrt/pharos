@@ -120,6 +120,11 @@
           <option value="replace">Remplacer</option>
         </select>
       </label>
+      {#if importMode === "replace"}
+        <p class="banner" role="note">
+          Remplacer supprime aussi les serveurs, sources et alias absents du fichier. Exportez d'abord pour garder une copie.
+        </p>
+      {/if}
       <div class="form-actions">
         <button type="button" class="btn-secondary" onclick={handleImport}>
           {importing ? "Import…" : "Importer…"}
