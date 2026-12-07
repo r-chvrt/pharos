@@ -119,7 +119,7 @@ pub enum Text {
     ImportSettings,
     ExportFilter,
     ExportMultiExec,
-    TextFileFilter,
+    PlainTextFilter,
 }
 
 pub fn text(locale: Locale, key: Text) -> &'static str {
@@ -251,13 +251,13 @@ pub fn text(locale: Locale, key: Text) -> &'static str {
         (Text::ExportMultiExec, PtBr) => "Exportar resultados",
         (Text::ExportMultiExec, Nl) => "Resultaten exporteren",
         (Text::ExportMultiExec, It) => "Esporta i risultati",
-        (Text::TextFileFilter, Fr) => "Fichier texte",
-        (Text::TextFileFilter, En) => "Text file",
-        (Text::TextFileFilter, Es) => "Archivo de texto",
-        (Text::TextFileFilter, De) => "Textdatei",
-        (Text::TextFileFilter, PtBr) => "Arquivo de texto",
-        (Text::TextFileFilter, Nl) => "Tekstbestand",
-        (Text::TextFileFilter, It) => "File di testo",
+        (Text::PlainTextFilter, Fr) => "Fichier texte",
+        (Text::PlainTextFilter, En) => "Text file",
+        (Text::PlainTextFilter, Es) => "Archivo de texto",
+        (Text::PlainTextFilter, De) => "Textdatei",
+        (Text::PlainTextFilter, PtBr) => "Arquivo de texto",
+        (Text::PlainTextFilter, Nl) => "Tekstbestand",
+        (Text::PlainTextFilter, It) => "File di testo",
     }
 }
 

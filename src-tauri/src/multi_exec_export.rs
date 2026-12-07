@@ -44,7 +44,7 @@ pub async fn export_multi_exec_results(
         .file()
         .set_title(tr(&app, Text::ExportMultiExec))
         .set_file_name(file_name)
-        .add_filter(tr(&app, Text::TextFileFilter), &["txt"])
+        .add_filter(tr(&app, Text::PlainTextFilter), &["txt"])
         .save_file(move |path| {
             let _ = tx.send(path);
         });
