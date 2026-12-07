@@ -31,6 +31,10 @@ flowchart LR
   PC -->|"SSH"| B
 ```
 
+## Comment ce projet est construit
+
+Pharos est un projet piloté par l'IA, pas une application « vibe-codée ». Je suis ingénieur DevOps : j'écris une partie du code moi-même et j'orchestre le reste, développé par des agents IA sous ma direction. Rien n'arrive sur `main` sans merge request, relecture du code, tests automatisés et compilation en CI sous Windows et Linux.
+
 ## Fonctionnalités
 
 ### Surveillance d'un coup d'œil

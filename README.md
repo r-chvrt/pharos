@@ -31,6 +31,10 @@ flowchart LR
   PC -->|"SSH"| B
 ```
 
+## How this project is built
+
+Pharos is an AI-driven project, not a vibe-coded app. I'm a DevOps engineer: I write part of the code myself and orchestrate the rest, built by AI agents under my direction. Nothing reaches `main` without a merge request, a code review, automated tests and a CI build on Windows and Linux.
+
 ## Features
 
 ### Monitoring at a glance
