@@ -526,6 +526,11 @@ export const es: Dictionary = {
     rootExcludedNote: "Sin cuentas root",
     commandLabel: "Comando",
     timeoutLabel: "Tiempo límite por servidor",
+    loadShellConfig: "Cargar la configuración del shell (.zshrc, .bashrc)",
+    loadShellConfigHint:
+      "Los alias y funciones del terminal quedan disponibles. Lo que estos archivos muestran al iniciar se quita del resultado.",
+    commandNotFoundHint:
+      "Código 127: comando no encontrado. Si es un alias o una función de ~/.zshrc o ~/.bashrc, marca «Cargar la configuración del shell» y vuelve a ejecutarlo.",
     useSudoOn: "Ejecutar con sudo en {label}",
     sudoPasswordLabel: "Contraseña de sudo (se pide cada vez, nunca se guarda)",
     checkingSudo: "Comprobando el grupo sudo…",

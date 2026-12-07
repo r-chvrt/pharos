@@ -112,6 +112,25 @@ export function selectableServers(servers: SshServerConfig[], allowRootSetting =
   return servers.filter((server) => rootAllowed(server, allowRootSetting));
 }
 
+/** Exit status 127: the shell did not find the command. */
+export const COMMAND_NOT_FOUND = 127;
+
+const SHELL_CONFIG_KEY = "pharos.multiExec.loadShellConfig";
+
+/** Remembered per machine, off by default. */
+export function readLoadShellConfig(storage: Pick<Storage, "getItem"> = localStorage): boolean {
+  return storage.getItem(SHELL_CONFIG_KEY) === "1";
+}
+
+export function writeLoadShellConfig(value: boolean, storage: Pick<Storage, "setItem"> = localStorage): void {
+  storage.setItem(SHELL_CONFIG_KEY, value ? "1" : "0");
+}
+
+/** A "not found" without the startup files may be an alias or a function of ~/.zshrc or ~/.bashrc. */
+export function needsShellConfigHint(outcomes: readonly ServerOutcome[], loadShellConfig: boolean): boolean {
+  return !loadShellConfig && outcomes.some((o) => o.exitStatus === COMMAND_NOT_FOUND);
+}
+
 export function summarize(outcomes: ServerOutcome[]): string {
   const ok = outcomes.filter((o) => o.status === "ok").length;
   return `${ok}/${outcomes.length} OK`;
@@ -127,7 +146,8 @@ export function formatDuration(ms: number): string {
 }
 
 export const multiExecApi = {
-  run(serverIds: string[], command: string, timeoutSec: number): Promise<ServerOutcome[]> {
+  /** `loadShellConfig`: run in an interactive shell so ~/.zshrc or ~/.bashrc aliases and functions exist. */
+  run(serverIds: string[], command: string, timeoutSec: number, loadShellConfig = false): Promise<ServerOutcome[]> {
     if (!isTauriRuntime()) {
       // Labeled example for the browser preview only; never returned inside the app.
       return Promise.resolve(
@@ -141,7 +161,7 @@ export const multiExecApi = {
         })),
       );
     }
-    return invoke<ServerOutcome[]>("ssh_multi_exec", { serverIds, command, timeoutSec });
+    return invoke<ServerOutcome[]>("ssh_multi_exec", { serverIds, command, timeoutSec, loadShellConfig });
   },
   /** Read-only `id -nG` check: true when the account is in sudo or wheel. */
   sudoAvailable(serverId: string): Promise<boolean> {

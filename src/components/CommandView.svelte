@@ -17,6 +17,8 @@
     CONCURRENCY,
     connectBlocker,
     DEFAULT_TIMEOUT,
+    readLoadShellConfig,
+    writeLoadShellConfig,
     MAX_COMMAND_LEN,
     MAX_TARGETS,
     multiExecApi,
@@ -55,13 +57,14 @@
     untrack(() => (server.username !== "root" && !blocker(server) ? [server.id] : [])),
   );
   let timeoutSec = $state<number>(DEFAULT_TIMEOUT);
+  let loadShellConfig = $state(readLoadShellConfig());
 
   // Send confirmation & execution state
   let confirmingSend = $state(false);
   let reviewedKey = $state("");
   let running = $state(false);
   let sendError = $state<string | null>(null);
-  let results = $state<{ command: string; outcomes: ServerOutcome[] } | null>(null);
+  let results = $state<{ command: string; outcomes: ServerOutcome[]; loadShellConfig: boolean } | null>(null);
   let confirmSendBtn = $state<HTMLButtonElement | null>(null);
 
   // Alias create / edit dialog state
@@ -109,7 +112,7 @@
   });
 
   const requestKey = $derived(
-    JSON.stringify([activeAlias?.id ?? null, activeAlias?.command ?? "", targets.map((s) => s.id), timeoutSec]),
+    JSON.stringify([activeAlias?.id ?? null, activeAlias?.command ?? "", targets.map((s) => s.id), timeoutSec, loadShellConfig]),
   );
 
   $effect(() => {
@@ -330,8 +333,9 @@
         targets.map((s) => s.id),
         cmd,
         timeoutSec,
+        loadShellConfig,
       );
-      results = { command: cmd, outcomes };
+      results = { command: cmd, outcomes, loadShellConfig };
     } catch (err) {
       sendError = multiExecErrorMessage(err);
     } finally {
@@ -487,6 +491,15 @@
                   <option value={option}>{t("common.seconds", { count: option })}</option>
                 {/each}
               </select>
+              <label class="shell-config" title={t("multiExec.loadShellConfigHint")}>
+                <input
+                  type="checkbox"
+                  bind:checked={loadShellConfig}
+                  disabled={running}
+                  onchange={() => writeLoadShellConfig(loadShellConfig)}
+                />
+                {t("multiExec.loadShellConfig")}
+              </label>
               <button type="submit" class="btn-primary" disabled={running}>{t("multiExec.reviewAndSend")}</button>
             </div>
           </form>
@@ -531,7 +544,7 @@
           {/if}
 
           {#if results}
-            <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} />
+            <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} loadShellConfig={results.loadShellConfig} />
           {/if}
         {/if}
       </div>
@@ -645,6 +658,7 @@
   .preview-cmd { margin: 0; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); font-size: var(--font-size-sm); white-space: pre-wrap; word-break: break-word; }
   .send-form { display: grid; gap: 10px; }
   .send-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .shell-config { display: flex; align-items: center; gap: 6px; }
   .mono { font-family: var(--font-mono); }
   .error { margin: 0; color: var(--crit); font-size: var(--font-size-sm); }
   .confirm { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; background: var(--surface); }

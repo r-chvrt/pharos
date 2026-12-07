@@ -12,6 +12,8 @@
     connectBlocker,
     CONCURRENCY,
     DEFAULT_TIMEOUT,
+    readLoadShellConfig,
+    writeLoadShellConfig,
     MAX_COMMAND_LEN,
     MAX_TARGETS,
     multiExecApi,
@@ -68,10 +70,11 @@
   let selected = $state<string[]>([]);
   let command = $state("");
   let timeoutSec = $state<number>(DEFAULT_TIMEOUT);
+  let loadShellConfig = $state(readLoadShellConfig());
   let confirming = $state(false);
   let running = $state(false);
   let error = $state<string | null>(null);
-  let results = $state<{ command: string; outcomes: ServerOutcome[] } | null>(null);
+  let results = $state<{ command: string; outcomes: ServerOutcome[]; loadShellConfig: boolean } | null>(null);
   let confirmButton = $state<HTMLButtonElement | null>(null);
   // sudo: one server only, offered after a read-only `id -nG` check; the password
   // lives in this field until the send, then is cleared whatever the outcome.
@@ -89,7 +92,7 @@
   const targets = $derived(candidates.filter((s) => selected.includes(s.id) && !blocker(s)));
   // What the confirmation showed; a change afterwards cancels it.
   let reviewed = $state("");
-  const requestKey = $derived(JSON.stringify([targets.map((s) => s.id), command.trim(), timeoutSec, useSudo]));
+  const requestKey = $derived(JSON.stringify([targets.map((s) => s.id), command.trim(), timeoutSec, useSudo, loadShellConfig]));
   $effect(() => {
     if (confirming && requestKey !== reviewed) confirming = false;
   });
@@ -150,8 +153,9 @@
             targets.map((s) => s.id),
             sent,
             timeoutSec,
+            loadShellConfig,
           );
-      results = { command: sudoTarget ? `sudo ${sent}` : sent, outcomes };
+      results = { command: sudoTarget ? `sudo ${sent}` : sent, outcomes, loadShellConfig: !sudoTarget && loadShellConfig };
     } catch (err) {
       error = multiExecErrorMessage(err);
     } finally {
@@ -251,6 +255,16 @@
           <option value={option}>{t("common.seconds", { count: option })}</option>
         {/each}
       </select>
+      <span></span>
+      <label class="shell-config" title={t("multiExec.loadShellConfigHint")}>
+        <input
+          type="checkbox"
+          bind:checked={loadShellConfig}
+          disabled={useSudo}
+          onchange={() => writeLoadShellConfig(loadShellConfig)}
+        />
+        {t("multiExec.loadShellConfig")}
+      </label>
       {#if sudoServer}
         <span></span>
         <div class="sudo">
@@ -293,7 +307,7 @@
   {#if running}<p class="meta" role="status">{t("multiExec.sending")}</p>{/if}
 
   {#if results}
-    <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} />
+    <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} loadShellConfig={results.loadShellConfig} />
   {/if}
 </section>
 
@@ -325,4 +339,5 @@
   .library-item:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-hover); }
   .library-label { font-weight: 600; white-space: nowrap; }
   .library-item code { color: var(--muted); font-size: var(--font-size-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+  .shell-config { display: flex; align-items: center; gap: 6px; }
 </style>

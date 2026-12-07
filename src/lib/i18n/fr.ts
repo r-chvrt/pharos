@@ -527,6 +527,11 @@ export const fr = {
     rootExcludedNote: "Pas de compte root",
     commandLabel: "Commande",
     timeoutLabel: "Délai par serveur",
+    loadShellConfig: "Charger la configuration du shell (.zshrc, .bashrc)",
+    loadShellConfigHint:
+      "Les alias et fonctions du terminal deviennent disponibles. Ce que ces fichiers affichent au démarrage est retiré du résultat.",
+    commandNotFoundHint:
+      "Code 127 : commande introuvable. Si c'est un alias ou une fonction de ~/.zshrc ou ~/.bashrc, coche « Charger la configuration du shell » et relance.",
     useSudoOn: "Exécuter avec sudo sur {label}",
     sudoPasswordLabel: "Mot de passe sudo (demandé à chaque fois, jamais enregistré)",
     checkingSudo: "Vérification du groupe sudo…",

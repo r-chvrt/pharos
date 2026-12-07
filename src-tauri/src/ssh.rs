@@ -465,10 +465,17 @@ pub async fn ssh_multi_exec(
     server_ids: Vec<String>,
     command: String,
     timeout_sec: Option<u64>,
+    load_shell_config: Option<bool>,
 ) -> Result<Vec<ServerOutcome>, String> {
     require_full(&window)?;
     let code = |e: MultiExecError| e.code().to_string();
     let command = multi_exec::validate_command(&command).map_err(code)?;
+    // Checked as typed; the wrapper only loads the account's own startup files.
+    let command = if load_shell_config.unwrap_or(false) {
+        multi_exec::with_shell_config(&command)
+    } else {
+        command
+    };
     let mut ids: Vec<String> = Vec::new();
     for id in server_ids {
         if !ids.contains(&id) {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SshServerConfig } from "../lib/types";
-  import { formatDuration, outcomeStatusLabel, summarize, type ServerOutcome } from "../lib/multi-exec";
+  import { formatDuration, needsShellConfigHint, outcomeStatusLabel, summarize, type ServerOutcome } from "../lib/multi-exec";
   import { errorText } from "../lib/errors";
   import { t } from "../lib/locale";
 
@@ -8,9 +8,11 @@
     command: string;
     outcomes: ServerOutcome[];
     servers: SshServerConfig[];
+    /** The run loaded the shell's startup files. */
+    loadShellConfig?: boolean;
   }
 
-  let { command, outcomes, servers }: Props = $props();
+  let { command, outcomes, servers, loadShellConfig = false }: Props = $props();
 
   let headingEl = $state<HTMLHeadingElement | null>(null);
   const labelOf = (id: string) => servers.find((s) => s.id === id)?.label ?? id;
@@ -30,6 +32,9 @@
 
 <section class="results" aria-label={t("multiExec.resultsAria")}>
   <h2 tabindex="-1" bind:this={headingEl} aria-live="polite"><code>{command}</code> · {summarize(outcomes)}</h2>
+  {#if needsShellConfigHint(outcomes, loadShellConfig)}
+    <p class="hint" role="note">{t("multiExec.commandNotFoundHint")}</p>
+  {/if}
   {#each outcomes as outcome (outcome.serverId)}
     <details open={outcome.status !== "ok"}>
       <summary>
@@ -53,6 +58,7 @@
   .results { display: grid; gap: 6px; }
   .results h2 { margin: 0; font-size: var(--font-size-lg); }
   .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
+  .hint { margin: 0; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--surface); font-size: var(--font-size-sm); }
   .mono { font-family: var(--font-mono); }
   details { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
   summary { display: flex; align-items: center; gap: 10px; cursor: pointer; }

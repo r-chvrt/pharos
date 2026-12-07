@@ -7,8 +7,11 @@ import {
   connectBlocker,
   formatDuration,
   multiExecErrorMessage,
+  needsShellConfigHint,
+  readLoadShellConfig,
   selectableServers,
   summarize,
+  writeLoadShellConfig,
   type ServerOutcome,
 } from "./multi-exec";
 import type { SshServerConfig } from "./types";
@@ -127,4 +130,31 @@ test("a server without terminal needs a pinned key and, with password auth, a st
   expect(connectBlocker(pinned)).toBeNull();
   expect(connectBlocker({ ...pinned, authMethod: "password", hasSecret: false })).toContain("mot de passe");
   expect(connectBlocker({ ...pinned, authMethod: "password", hasSecret: true })).toBeNull();
+});
+
+describe("shell configuration option", () => {
+  const outcome = (exitStatus: number | null): ServerOutcome => ({
+    serverId: "srv-alpha",
+    status: exitStatus === 0 ? "ok" : "error",
+    exitStatus,
+    output: "",
+    truncated: false,
+    durationMs: 10,
+  });
+
+  test("hints at the option only for a command not found without it", () => {
+    expect(needsShellConfigHint([outcome(0), outcome(127)], false)).toBe(true);
+    expect(needsShellConfigHint([outcome(127)], true)).toBe(false);
+    expect(needsShellConfigHint([outcome(1), outcome(null)], false)).toBe(false);
+  });
+
+  test("is remembered, off by default", () => {
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    expect(readLoadShellConfig(storage)).toBe(false);
+    writeLoadShellConfig(true, storage);
+    expect(readLoadShellConfig(storage)).toBe(true);
+    writeLoadShellConfig(false, storage);
+    expect(readLoadShellConfig(storage)).toBe(false);
+  });
 });

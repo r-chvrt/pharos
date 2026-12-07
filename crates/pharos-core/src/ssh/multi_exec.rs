@@ -77,6 +77,26 @@ pub fn validate_command(command: &str) -> Result<String, MultiExecError> {
     Ok(command.to_string())
 }
 
+/// Printed right before the command when the shell's startup files are loaded:
+/// whatever they print first (banners, job-control warnings) is dropped.
+pub const SHELL_CONFIG_MARKER: &str = "__PHAROS_COMMAND_START__";
+
+/// Runs a validated command in an interactive shell of the account, so the
+/// aliases and functions of `~/.zshrc` or `~/.bashrc` exist, like in the
+/// terminal. A plain SSH exec only gets a non-interactive shell. stdin is
+/// closed so a startup file waiting for input cannot hang the run.
+pub fn with_shell_config(command: &str) -> String {
+    let inner = format!("printf '%s\\n' {SHELL_CONFIG_MARKER}; {command}");
+    let quoted = inner.replace('\'', r"'\''");
+    format!("exec \"${{SHELL:-/bin/sh}}\" -i -c '{quoted}' </dev/null")
+}
+
+/// Drops what the startup files printed before the marker, marker included.
+fn after_marker(text: &str) -> Option<&str> {
+    let line = format!("{SHELL_CONFIG_MARKER}\n");
+    text.find(&line).map(|pos| &text[pos + line.len()..])
+}
+
 pub fn clamp_timeout(secs: Option<u64>) -> Duration {
     Duration::from_secs(
         secs.unwrap_or(DEFAULT_TIMEOUT_SECS)
@@ -192,8 +212,9 @@ async fn run_one(
         Ok(Ok(out)) => {
             let text = String::from_utf8_lossy(&out.output);
             // Only the newest bytes are kept: drop the cut first line.
-            let output = match (out.truncated, text.find('\n')) {
-                (true, Some(pos)) => text[pos + 1..].to_string(),
+            let output = match (after_marker(&text), out.truncated, text.find('\n')) {
+                (Some(rest), _, _) => rest.to_string(),
+                (None, true, Some(pos)) => text[pos + 1..].to_string(),
                 _ => text.into_owned(),
             };
             ServerOutcome {
@@ -356,6 +377,59 @@ mod tests {
         assert!(outcomes[2].duration_ms >= 200);
         // The root server never received the command.
         assert_eq!(ok.seen.lock().unwrap().as_slice(), ["uptime"]);
+    }
+
+    #[tokio::test]
+    async fn drops_what_startup_files_print_before_the_marker() {
+        let text = format!("Welcome to box\nuptime: 4 days\n{SHELL_CONFIG_MARKER}\nACTIVE\n");
+        let exec = Arc::new(FakeExec::ok(text.as_bytes(), 0));
+        let outcomes = run_on_servers(
+            vec![target("arcturus", Some(exec.clone()))],
+            &with_shell_config("helper status"),
+            Duration::from_secs(5),
+            3,
+        )
+        .await;
+        assert_eq!(outcomes[0].output, "ACTIVE\n");
+        assert!(exec.seen.lock().unwrap()[0].starts_with("exec \"${SHELL:-/bin/sh}\" -i -c "));
+    }
+
+    /// Runs the wrapped command through a real sh, with an interactive bash
+    /// whose startup file prints a banner and defines a function.
+    #[cfg(unix)]
+    #[test]
+    fn startup_file_functions_exist_and_quotes_survive() {
+        let Ok(bash) = which_bash() else { return };
+        let home = std::env::temp_dir().join(format!("pharos-rc-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(
+            home.join(".bashrc"),
+            "echo 'Welcome banner'\nhelper() { echo \"helper:$1:$2\"; }\n",
+        )
+        .unwrap();
+        let wrapped = with_shell_config("helper on 'a b' && echo \"it's $((1 + 1))\"");
+        let out = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&wrapped)
+            .env_clear()
+            .env("HOME", &home)
+            .env("SHELL", &bash)
+            .env("PATH", "/usr/bin:/bin")
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&home);
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{text}");
+        assert_eq!(after_marker(&text), Some("helper:on:a b\nit's 2\n"));
+    }
+
+    #[cfg(unix)]
+    fn which_bash() -> Result<String, ()> {
+        ["/bin/bash", "/usr/bin/bash"]
+            .into_iter()
+            .find(|p| std::path::Path::new(p).exists())
+            .map(str::to_string)
+            .ok_or(())
     }
 
     #[tokio::test]
