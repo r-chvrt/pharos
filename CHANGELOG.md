@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 
 - Interface language setting in Settings › General: system language (default), French, English or Spanish. The notification area menu follows it.
@@ -79,6 +81,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/r-chvrt/pharos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/r-chvrt/pharos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/r-chvrt/pharos/releases/tag/v0.2.0
