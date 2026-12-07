@@ -7,6 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Linux x64 packages: `.deb` (Debian 12, Ubuntu 22.04 and later) and AppImage. Secrets go to the Secret Service (GNOME Keyring, KWallet); the tray needs AppIndicator support.
+- Release notes are taken from this changelog, and each release lists the SHA-256 of its files in `SHA256SUMS.txt`.
+
+### Changed
+
+- Interface texts no longer assume Windows: "system secret store", "start at login".
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

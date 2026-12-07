@@ -137,6 +137,7 @@ linux-build:
   artifacts:
     when: on_success
     expire_in: 14 days
+    # The AppImage (~100 MiB) exceeds the instance artifact limit: it is built here as a check
+    # and published by the GitHub release workflow.
     paths:
       - target/release/bundle/deb/*.deb
-      - target/release/bundle/appimage/*.AppImage

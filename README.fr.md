@@ -2,13 +2,13 @@
 
 # Pharos
 
-**Une application native de la zone de notification Windows pour surveiller des serveurs Linux via Prometheus, avec une console SSH intégrée.**
+**Une application native de la zone de notification, pour Windows et Linux, qui surveille des serveurs Linux via Prometheus, avec une console SSH intégrée.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/r-chvrt/pharos/ci.yml?branch=main&label=CI&logo=github)](https://github.com/r-chvrt/pharos/actions/workflows/ci.yml)
 [![Dernière version](https://img.shields.io/github/v/release/r-chvrt/pharos?sort=semver&label=version)](https://github.com/r-chvrt/pharos/releases/latest)
 [![Téléchargements](https://img.shields.io/github/downloads/r-chvrt/pharos/total)](https://github.com/r-chvrt/pharos/releases)
 [![Licence : GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Plateforme](https://img.shields.io/badge/plateforme-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](#pr%C3%A9requis)
+[![Plateforme](https://img.shields.io/badge/plateforme-Windows%20%7C%20Linux-0078D6)](#pr%C3%A9requis)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](#technologies)
 [![Svelte 5](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](#technologies)
 [![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)](#technologies)
@@ -18,7 +18,7 @@
 
 </div>
 
-Pharos vit dans la zone de notification de Windows et remplit deux rôles dans une seule petite application : montrer d'un coup d'œil l'état de vos machines, alimenté par Prometheus et `node_exporter`, et garder à un clic une console serveur — terminal SSH, navigateur SFTP, vue Docker.
+Pharos vit dans la zone de notification de Windows ou de Linux et remplit deux rôles dans une seule petite application : montrer d'un coup d'œil l'état de vos machines, alimenté par Prometheus et `node_exporter`, et garder à un clic une console serveur — terminal SSH, navigateur SFTP, vue Docker.
 
 C'est un outil de bureau pour un seul utilisateur : aucun agent à installer sur les serveurs, aucune base de données, aucun compte dans le cloud. Rien ne quitte votre réseau hormis les connexions HTTP et SSH que vous configurez vous-même.
 
@@ -52,7 +52,7 @@ flowchart LR
 
 | Point | Traitement |
 |---|---|
-| Secrets | Phrases de passe SSH, mots de passe SSH et jetons Prometheus dans le **Gestionnaire d'identifiants Windows**, jamais dans le fichier de configuration, les journaux ou l'interface |
+| Secrets | Phrases de passe SSH, mots de passe SSH et jetons Prometheus dans le coffre du système (**Gestionnaire d'identifiants Windows**, Secret Service sous Linux : GNOME Keyring ou KWallet), jamais dans le fichier de configuration, les journaux ou l'interface |
 | Identité du serveur | L'empreinte est affichée et doit être confirmée à la première connexion, puis épinglée ; une clé différente est **refusée** avec la comparaison côte à côte |
 | Connexion `root` | Refusée par défaut. Activation serveur par serveur, clé uniquement, empreinte saisie à l'avance, compte à rebours de 5 s à chaque connexion. Une option peut sauter le compte à rebours, jamais le reste. Chaque tentative est inscrite dans `audit.log` |
 | Webview | CSP stricte, aucune capacité `fs` ni `dialog` : les dialogues de fichiers et les écritures passent par Rust |
@@ -73,21 +73,26 @@ flowchart LR
 | Interface | [Svelte 5](https://svelte.dev) (runes), TypeScript strict, [Vite](https://vite.dev), CSS écrit à la main, aucun framework d'interface, aucune bibliothèque de graphiques |
 | Terminal | [xterm.js](https://xtermjs.org) avec l'extension *fit* |
 | Cœur (Rust) | Crate `pharos-core` : `reqwest` pour Prometheus, `russh` + `russh-sftp` pour SSH et SFTP, `tokio`, `serde`, `thiserror` |
-| Secrets | Crate `keyring` sur le Gestionnaire d'identifiants Windows |
+| Secrets | Crate `keyring` sur le Gestionnaire d'identifiants Windows ou le Secret Service Linux |
 | Tests | `bun test` pour l'interface, `cargo test` pour le cœur (avec un serveur HTTP Prometheus simulé) |
 | Compilation | Bun pour l'interface, `cargo tauri build` et NSIS pour l'installateur, GitHub Actions pour la CI et les versions |
 
 ## Prérequis
 
 - **Windows 10 ou 11, x64.** WebView2 est présent sur Windows 11 et installé par l'installateur sur Windows 10.
+- **Linux x64** (paquet `.deb` pour Debian 12, Ubuntu 22.04 et suivantes ; AppImage pour les autres distributions) : WebKitGTK 4.1, un service de secrets (GNOME Keyring ou KWallet) pour garder les mots de passe, et une zone de notification compatible AppIndicator. Sous GNOME, il faut l'extension « AppIndicator and KStatusNotifierItem Support ».
 - Un point d'accès **Prometheus** (ou compatible) exposant les métriques `node_exporter`, si vous voulez la surveillance. La console serveur ne demande que SSH.
-- Pour compiler : Rust stable, Bun 1.3+, les [prérequis Tauri](https://tauri.app/start/prerequisites/) (outils de compilation MSVC) et NSIS, que `cargo tauri build` récupère seul.
+- Pour compiler : Rust stable, Bun 1.3+, les [prérequis Tauri](https://tauri.app/start/prerequisites/) (outils de compilation MSVC) et NSIS, que `cargo tauri build` récupère seul. Sous Linux : `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libdbus-1-dev`, `libssl-dev`.
 
 ## Installation
 
-1. Téléchargez `Pharos_x.y.z_x64-setup.exe` depuis la [dernière version](https://github.com/r-chvrt/pharos/releases/latest).
-2. Lancez-le. L'installation est par utilisateur, sans droits administrateur.
-3. Ouvrez l'icône, allez dans **Paramètres**, ajoutez une source Prometheus, puis **Tester** et **Découvrir**.
+Les fichiers sont joints à la [dernière version](https://github.com/r-chvrt/pharos/releases/latest), avec leurs empreintes dans `SHA256SUMS.txt`.
+
+- **Windows** : lancez `Pharos_x.y.z_x64-setup.exe`. L'installation est par utilisateur, sans droits administrateur.
+- **Debian, Ubuntu** : `sudo apt install ./Pharos_x.y.z_amd64.deb`.
+- **Autres distributions** : `chmod +x Pharos_x.y.z_amd64.AppImage`, puis lancez-le.
+
+Ensuite, ouvrez l'icône, allez dans **Paramètres**, ajoutez une source Prometheus, puis **Tester** et **Découvrir**.
 
 > **Mise à jour depuis une version antérieure à la 0.2.0 publiée** : l'identifiant de l'application a changé une seule fois, avant la première publication (`io.github.r-chvrt.pharos`). Désinstallez l'ancienne version avant d'installer celle-ci : la configuration repart d'un dossier neuf et les mots de passe ou phrases de passe SSH sont à ressaisir une fois.
 
@@ -97,7 +102,7 @@ flowchart LR
 bun install
 bun run dev        # aperçu web sur http://localhost:1420
 bun tauri dev      # application de bureau avec l'icône de notification
-bun tauri build    # installateur NSIS dans target/release/bundle/nsis
+bun tauri build    # installateur NSIS (Windows) ou paquets deb et AppImage (Linux) dans target/release/bundle
 ```
 
 Contrôles, les mêmes que la CI :
@@ -112,8 +117,8 @@ cargo test -p pharos-core
 
 ## Configuration
 
-- Les réglages sont dans `config.json`, dans le dossier de l'application sous `%APPDATA%` : sources Prometheus, serveurs SSH, position du widget, thème.
-- Les secrets ne sont **pas** dans ce fichier : ils sont lus dans le Gestionnaire d'identifiants Windows, sous une clé par serveur.
+- Les réglages sont dans `config.json`, dans le dossier de l'application (`%APPDATA%\io.github.r-chvrt.pharos` sous Windows, `~/.config/io.github.r-chvrt.pharos` sous Linux) : sources Prometheus, serveurs SSH, position du widget, thème.
+- Les secrets ne sont **pas** dans ce fichier : ils sont lus dans le coffre du système (Gestionnaire d'identifiants Windows ou Secret Service Linux), sous une clé par serveur.
 - `audit.log`, à côté de la configuration, garde la trace des tentatives de connexion `root` (date, serveur, hôte — jamais une commande, un chemin ou un secret).
 
 ## Versionnage et publications
@@ -149,7 +154,7 @@ Le workflow **Release** refuse alors un tag qui ne correspond pas à `package.js
 | Chemin | Contenu |
 |---|---|
 | `src/` | Interface Svelte 5 et TypeScript, une seule arborescence de composants pour le flyout, le widget et la console |
-| `src-tauri/` | Coquille Tauri : icône de notification, fenêtres, commandes IPC, intégration Windows |
+| `src-tauri/` | Coquille Tauri : icône de notification, fenêtres, commandes IPC, intégration Windows et Linux |
 | `crates/pharos-core/` | Rust indépendant de la plateforme : configuration, client Prometheus, règles de santé, SSH et SFTP, commandes Docker — compile et se teste sous Linux |
 | `scripts/generate-icons.py` | Générateur reproductible d'icônes PNG/ICO, sans dépendance externe |
 | `.github/workflows/` | CI sur push et demande de fusion, publication sur tag |

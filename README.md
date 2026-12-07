@@ -2,13 +2,13 @@
 
 # Pharos
 
-**A native Windows tray app that watches your Linux servers through Prometheus, with an SSH console built in.**
+**A native tray app for Windows and Linux that watches your Linux servers through Prometheus, with an SSH console built in.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/r-chvrt/pharos/ci.yml?branch=main&label=CI&logo=github)](https://github.com/r-chvrt/pharos/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/r-chvrt/pharos?sort=semver&label=release)](https://github.com/r-chvrt/pharos/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/r-chvrt/pharos/total)](https://github.com/r-chvrt/pharos/releases)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D6)](#requirements)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](#tech-stack)
 [![Svelte 5](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](#tech-stack)
 [![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)](#tech-stack)
@@ -18,13 +18,13 @@
 
 </div>
 
-Pharos lives in the Windows notification area and does two jobs in one small app: it shows the health of your machines at a glance, fed by Prometheus and `node_exporter`, and it keeps a server console — SSH terminal, SFTP browser, Docker view — one click away.
+Pharos lives in the Windows or Linux notification area and does two jobs in one small app: it shows the health of your machines at a glance, fed by Prometheus and `node_exporter`, and it keeps a server console — SSH terminal, SFTP browser, Docker view — one click away.
 
 It is a single-user desktop tool: no agent to install on the servers, no database, no cloud account. Nothing leaves your network except the HTTP and SSH connections you configure yourself.
 
 ```mermaid
 flowchart LR
-  PC["Pharos — Windows tray"] -->|"PromQL over HTTP(S)"| P["Prometheus"]
+  PC["Pharos — tray app"] -->|"PromQL over HTTP(S)"| P["Prometheus"]
   P -->|scrape| A["node_exporter · host A"]
   P -->|scrape| B["node_exporter · host B"]
   PC -->|"SSH: terminal, SFTP, Docker"| A
@@ -54,7 +54,7 @@ flowchart LR
 
 | Concern | How Pharos handles it |
 |---|---|
-| Secrets | SSH passphrases, SSH passwords and Prometheus tokens live in the **Windows Credential Manager**, never in the config file, the logs or the frontend |
+| Secrets | SSH passphrases, SSH passwords and Prometheus tokens live in the system secret store (**Windows Credential Manager**, Secret Service on Linux: GNOME Keyring or KWallet), never in the config file, the logs or the frontend |
 | Host identity | The server fingerprint is shown and must be confirmed on first connection, then pinned; a different key is **refused** with a side-by-side comparison |
 | `root` login | Refused by default. Opt-in per server, key only, fingerprint entered in advance, 5-second countdown on every connection. An option can skip the countdown, never the rest. Every attempt is written to `audit.log` |
 | Webview | Strict CSP, no `fs` or `dialog` capability: file dialogs and writes happen in Rust |
@@ -75,21 +75,26 @@ flowchart LR
 | Interface | [Svelte 5](https://svelte.dev) runes, TypeScript (strict), [Vite](https://vite.dev), hand-written CSS, no UI framework, no chart library |
 | Terminal | [xterm.js](https://xtermjs.org) with the fit addon |
 | Core (Rust) | `pharos-core` crate: `reqwest` for Prometheus, `russh` + `russh-sftp` for SSH and SFTP, `tokio`, `serde`, `thiserror` |
-| Secrets | `keyring` crate over the Windows Credential Manager |
+| Secrets | `keyring` crate over the Windows Credential Manager or the Linux Secret Service |
 | Tests | `bun test` for the frontend, `cargo test` for the core (with a mock Prometheus HTTP server) |
 | Build | Bun for the frontend, `cargo tauri build` and NSIS for the installer, GitHub Actions for CI and releases |
 
 ## Requirements
 
 - **Windows 10 or 11, x64.** WebView2 is preinstalled on Windows 11 and installed by the installer on Windows 10.
+- **Linux x64** (`.deb` package for Debian 12, Ubuntu 22.04 and later; AppImage for other distributions): WebKitGTK 4.1, a secret service (GNOME Keyring or KWallet) to keep passwords, and an AppIndicator-compatible tray. On GNOME, install the "AppIndicator and KStatusNotifierItem Support" extension.
 - A **Prometheus** (or compatible) endpoint exposing `node_exporter` metrics, if you want monitoring. The server console only needs SSH.
-- To build from source: Rust stable, Bun 1.3+, the [Tauri prerequisites](https://tauri.app/start/prerequisites/) (MSVC build tools) and NSIS, which `cargo tauri build` fetches for you.
+- To build from source: Rust stable, Bun 1.3+, the [Tauri prerequisites](https://tauri.app/start/prerequisites/) (MSVC build tools) and NSIS, which `cargo tauri build` fetches for you. On Linux: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libdbus-1-dev`, `libssl-dev`.
 
 ## Install
 
-1. Download `Pharos_x.y.z_x64-setup.exe` from the [latest release](https://github.com/r-chvrt/pharos/releases/latest).
-2. Run it. The install is per user, no administrator rights.
-3. Open the tray icon, go to **Settings**, add a Prometheus source, then **Test** and **Discover**.
+The files are attached to the [latest release](https://github.com/r-chvrt/pharos/releases/latest), with their checksums in `SHA256SUMS.txt`.
+
+- **Windows**: run `Pharos_x.y.z_x64-setup.exe`. The install is per user, no administrator rights.
+- **Debian, Ubuntu**: `sudo apt install ./Pharos_x.y.z_amd64.deb`.
+- **Other distributions**: `chmod +x Pharos_x.y.z_amd64.AppImage`, then run it.
+
+Then open the tray icon, go to **Settings**, add a Prometheus source, then **Test** and **Discover**.
 
 > **Updating from a build older than the published 0.2.0**: the application identifier changed once, before the first release (`io.github.r-chvrt.pharos`). Uninstall the previous build first: the configuration starts from a new folder and SSH passwords or passphrases must be entered again once.
 
@@ -99,7 +104,7 @@ flowchart LR
 bun install
 bun run dev        # web preview on http://localhost:1420
 bun tauri dev      # desktop app with the tray icon
-bun tauri build    # NSIS installer in target/release/bundle/nsis
+bun tauri build    # NSIS installer (Windows) or deb and AppImage packages (Linux) in target/release/bundle
 ```
 
 Checks, the same ones CI runs:
@@ -114,8 +119,8 @@ cargo test -p pharos-core
 
 ## Configuration
 
-- Settings are stored in `config.json` inside the application folder under `%APPDATA%`: Prometheus sources, SSH servers, widget position, theme.
-- Secrets are **not** in that file: they are read from the Windows Credential Manager under a per-server key.
+- Settings are stored in `config.json` inside the application folder (`%APPDATA%\io.github.r-chvrt.pharos` on Windows, `~/.config/io.github.r-chvrt.pharos` on Linux): Prometheus sources, SSH servers, widget position, theme.
+- Secrets are **not** in that file: they are read from the system secret store (Windows Credential Manager or Linux Secret Service) under a per-server key.
 - `audit.log`, next to the configuration, records `root` connection attempts (date, server, host — never a command, a path or a secret).
 - **Export / import**: the SSH servers, the app settings or both, as JSON, YAML or plain `path = value` text (1 MiB max). No secret is ever exported (passwords, passphrases, tokens and keys stay in the Credential Manager). An import never grants anything: root access, the root confirmation skip and uploads are kept only when the same server already has them on this PC, the global root options are neither exported nor imported, and a root server not already allowed is left out and listed. *Merge* adds and updates; *Replace* also removes the servers, sources and aliases missing from the file.
 
@@ -152,7 +157,7 @@ The **Release** workflow then refuses a tag that does not match `package.json`, 
 | Path | Content |
 |---|---|
 | `src/` | Svelte 5 and TypeScript interface, one component tree for the flyout, the widget and the console |
-| `src-tauri/` | Tauri shell: tray, windows, IPC commands, Windows integration |
+| `src-tauri/` | Tauri shell: tray, windows, IPC commands, Windows and Linux integration |
 | `crates/pharos-core/` | Platform-independent Rust: configuration, Prometheus client, health rules, SSH and SFTP, Docker commands — compiles and tests on Linux |
 | `scripts/generate-icons.py` | Reproducible PNG/ICO icon generator, no external dependency |
 | `.github/workflows/` | CI on push and pull request, release on tag |
