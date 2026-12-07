@@ -114,7 +114,7 @@ async fn connect_and_auth(
         }
         Ok(Ok(handle)) => handle,
     };
-    let fingerprint = seen_fp().ok_or_else(|| SshError::Protocol("empreinte absente".into()))?;
+    let fingerprint = seen_fp().ok_or_else(|| SshError::Protocol("no host key".into()))?;
 
     let auth = async {
         match &req.auth {
@@ -125,14 +125,11 @@ async fn connect_and_auth(
             ResolvedAuth::Key { path, passphrase } => {
                 let key =
                     keys::load_secret_key(path, passphrase.as_deref()).map_err(|e| match e {
-                        keys::Error::KeyIsEncrypted => SshError::MissingSecret(
-                            "Clé protégée par une passphrase : enregistre-la dans les réglages"
-                                .into(),
-                        ),
-                        keys::Error::IO(_) => SshError::KeyUnusable("fichier illisible".into()),
-                        _ => SshError::KeyUnusable(
-                            "format non reconnu ou passphrase incorrecte".into(),
-                        ),
+                        keys::Error::KeyIsEncrypted => {
+                            SshError::MissingSecret("passphrase_missing".into())
+                        }
+                        keys::Error::IO(_) => SshError::KeyUnusable("key_unreadable".into()),
+                        _ => SshError::KeyUnusable("key_format".into()),
                     })?;
                 let hash = if key.algorithm().is_rsa() {
                     handle
@@ -407,13 +404,13 @@ impl RusshFs {
                 .map_err(|e| FsError::Unavailable(e.to_string()))?;
             let sftp = SftpSession::new(channel.into_stream())
                 .await
-                .map_err(|_| FsError::Unavailable("le sous-système sftp ne répond pas".into()))?;
+                .map_err(|_| FsError::Unavailable("sftp subsystem".into()))?;
             sftp.set_timeout(SFTP_TIMEOUT_SECS);
             Ok::<_, FsError>(Arc::new(sftp))
         };
         tokio::time::timeout(CHANNEL_TIMEOUT, open)
             .await
-            .map_err(|_| FsError::Unavailable("délai dépassé".into()))?
+            .map_err(|_| FsError::Unavailable("timeout".into()))?
     }
 
     async fn session(&self) -> Result<Arc<SftpSession>, FsError> {
@@ -461,11 +458,11 @@ fn map_sftp_error(err: SftpClientError) -> FsError {
             StatusCode::PermissionDenied => FsError::PermissionDenied,
             StatusCode::NoSuchFile => FsError::NotFound,
             StatusCode::ConnectionLost | StatusCode::NoConnection => {
-                FsError::Unavailable("connexion perdue".into())
+                FsError::Unavailable("connection lost".into())
             }
             other => FsError::Other(other.to_string()),
         },
-        SftpClientError::Timeout => FsError::Interrupted("délai dépassé".into()),
+        SftpClientError::Timeout => FsError::Interrupted("timeout".into()),
         SftpClientError::IO(msg) => FsError::Unavailable(msg),
         other => FsError::Other(other.to_string()),
     }
@@ -622,9 +619,7 @@ impl RusshUploadFile {
                 .await
                 .map_err(map_sftp_error)?;
             if !atomic {
-                return Err(FsError::Other(
-                    "ce serveur ne permet pas de remplacer un fichier de façon sûre".into(),
-                ));
+                return Err(FsError::UnsafeReplace);
             }
         } else {
             if self.sftp.symlink_metadata(to.clone()).await.is_ok() {

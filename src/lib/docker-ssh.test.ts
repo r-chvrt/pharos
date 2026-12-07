@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import type { DockerContainer } from "./docker";
 import {
   countContainers,
@@ -10,6 +10,10 @@ import {
   pollIntervalMs,
   type SshDockerContainer,
 } from "./docker-ssh";
+import { applyLanguage } from "./locale";
+
+// These assertions check the French texts.
+beforeAll(() => applyLanguage("fr"));
 
 const row = (name: string, state: SshDockerContainer["state"], health: SshDockerContainer["health"]): SshDockerContainer => ({
   id: name.padEnd(12, "0").replace(/[^0-9a-f]/g, "a").slice(0, 12),

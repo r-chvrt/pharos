@@ -144,9 +144,7 @@ fn validate_host(raw: &str) -> Result<String, ConfigError> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'));
     if !ok {
-        return Err(invalid(
-            "Hôte SSH invalide (nom ou adresse IP, sans espace ni @)",
-        ));
+        return Err(invalid("ssh_host_invalid"));
     }
     Ok(host.to_string())
 }
@@ -161,12 +159,10 @@ fn validate_username(raw: &str, allow_root: bool) -> Result<String, ConfigError>
         && chars
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-' | '.'));
     if !ok {
-        return Err(invalid("Utilisateur SSH invalide"));
+        return Err(invalid("ssh_user_invalid"));
     }
     if user == root::ROOT_USER && !allow_root {
-        return Err(invalid(
-            "Connexion root refusée : utilise un compte non-root, ou active « Autoriser root »",
-        ));
+        return Err(invalid("root_not_allowed"));
     }
     Ok(user.to_string())
 }
@@ -180,9 +176,7 @@ pub fn validate_key_file_name(raw: &str) -> Result<String, ConfigError> {
         && !name.contains(['/', '\\', ':'])
         && !name.ends_with(".pub");
     if !ok {
-        return Err(invalid(
-            "Fichier de clé invalide : choisis une clé du dossier .ssh",
-        ));
+        return Err(invalid("ssh_key_file_invalid"));
     }
     Ok(name.to_string())
 }
@@ -197,9 +191,7 @@ pub fn normalize_fingerprint(raw: &str) -> Result<String, ConfigError> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/');
     if !ok {
-        return Err(invalid(
-            "Empreinte invalide : format attendu SHA256:… (ssh-keygen -lf)",
-        ));
+        return Err(invalid("fingerprint_invalid"));
     }
     Ok(format!("SHA256:{body}"))
 }
@@ -238,7 +230,7 @@ pub fn upsert_ssh_server(
 ) -> Result<SshServerConfig, ConfigError> {
     let label = input.label.trim().to_string();
     if label.is_empty() || label.chars().count() > 64 {
-        return Err(invalid("Nom du serveur requis (64 caractères max)"));
+        return Err(invalid("server_name_invalid"));
     }
     let host = validate_host(&input.host)?;
     let prometheus_label = input
@@ -251,18 +243,16 @@ pub fn upsert_ssh_server(
         .as_ref()
         .is_some_and(|label| label.chars().count() > 128 || label.chars().any(char::is_control))
     {
-        return Err(invalid(
-            "Label Prometheus invalide (128 caractères max, sans contrôle)",
-        ));
+        return Err(invalid("prometheus_label_invalid"));
     }
     let port = input.port.unwrap_or(DEFAULT_SSH_PORT);
     if port == 0 {
-        return Err(invalid("Port SSH invalide"));
+        return Err(invalid("ssh_port_invalid"));
     }
     let username = validate_username(&input.username, input.allow_root)?;
     let is_root = username == root::ROOT_USER;
     if is_root && input.auth_method != SshAuthMethod::Key {
-        return Err(invalid("Root : authentification par clé uniquement"));
+        return Err(invalid("root_key_only"));
     }
     let key_path = match input.auth_method {
         SshAuthMethod::Key => Some(validate_key_file_name(
@@ -290,9 +280,7 @@ pub fn upsert_ssh_server(
         .or(existing.as_ref().map(|s| s.keepalive_sec))
         .unwrap_or(DEFAULT_KEEPALIVE_SEC);
     if keepalive_sec != 0 && !(10..=600).contains(&keepalive_sec) {
-        return Err(invalid(
-            "Keepalive : 0 (désactivé) ou entre 10 et 600 secondes",
-        ));
+        return Err(invalid("keepalive_invalid"));
     }
     let sftp_roots = match input.sftp_roots.as_deref() {
         Some(raw) => sftp::validate_roots(raw).map_err(|e| invalid(&e))?,
@@ -384,9 +372,7 @@ pub fn delete_ssh_server(
 pub fn pin_host_key(server: &mut SshServerConfig, fingerprint: &str) -> Result<(), ConfigError> {
     let fp = normalize_fingerprint(fingerprint)?;
     match &server.host_key_fingerprint {
-        Some(existing) if *existing != fp => Err(invalid(
-            "Une autre empreinte est déjà épinglée : modifie-la dans les réglages si le changement est attendu",
-        )),
+        Some(existing) if *existing != fp => Err(invalid("fingerprint_already_pinned")),
         _ => {
             server.host_key_fingerprint = Some(fp);
             Ok(())
@@ -450,7 +436,7 @@ pub fn resolve_key_path(dir: &Path, name: &str) -> Result<PathBuf, ConfigError> 
     let name = validate_key_file_name(name)?;
     let path = dir.join(name);
     if !path.is_file() {
-        return Err(invalid("Clé introuvable dans le dossier .ssh"));
+        return Err(invalid("ssh_key_not_found"));
     }
     Ok(path)
 }

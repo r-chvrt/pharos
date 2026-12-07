@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "../lib/errors";
   import { onMount } from "svelte";
   import {
     emptyForm,
@@ -57,7 +58,7 @@
       if (saved) saveServerIcon(saved.id, icon);
       onsaved(config, saved?.id ?? null);
     } catch (err) {
-      error = String(err);
+      error = errorText(err);
     } finally {
       saving = false;
     }
@@ -70,7 +71,7 @@
     try {
       testResult = await sshApi.test(server.id);
     } catch (err) {
-      error = String(err);
+      error = errorText(err);
     } finally {
       testing = false;
     }
@@ -281,7 +282,7 @@
         </button>
       </div>
     {:else}
-      <p class="form-error" role="alert">{testResult.error?.message}</p>
+      <p class="form-error" role="alert">{testResult.error ? errorText(testResult.error) : ""}</p>
     {/if}
   {/if}
 

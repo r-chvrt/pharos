@@ -32,35 +32,57 @@ pub fn default_roots() -> Vec<String> {
     vec![HOME_ROOT.to_string(), "/opt/stacks".to_string()]
 }
 
+/// Displayed as `code` or `code: detail`; the interface translates the code.
+/// Details are raw values (names, library messages), never sentences.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum FsError {
-    #[error("Permission refusée")]
+    #[error("permission_denied")]
     PermissionDenied,
-    #[error("Fichier ou dossier introuvable (supprimé ou déplacé ?)")]
+    #[error("not_found")]
     NotFound,
-    #[error("SFTP indisponible : {0}")]
+    #[error("sftp_unavailable: {0}")]
     Unavailable(String),
-    #[error("Chemin hors des racines autorisées")]
+    #[error("outside_root")]
     OutsideRoot,
-    #[error("Chemin invalide : {0}")]
+    #[error("invalid_path: {0}")]
     InvalidPath(String),
-    #[error("Transfert interrompu : {0}")]
+    #[error("not_a_file")]
+    NotAFile,
+    #[error("not_a_dir")]
+    NotADir,
+    #[error("upload_name_refused: {0}")]
+    UploadNameRefused(String),
+    #[error("remote_is_dir: {0}")]
+    RemoteIsDir(String),
+    #[error("remote_special: {0}")]
+    RemoteSpecial(String),
+    #[error("local_changed")]
+    LocalChanged,
+    #[error("part_exists: {0}")]
+    PartExists(String),
+    #[error("unsafe_replace")]
+    UnsafeReplace,
+    #[error("upload_disabled")]
+    UploadDisabled,
+    #[error("upload_reconnect")]
+    UploadNeedsReconnect,
+    #[error("interrupted: {0}")]
     Interrupted(String),
-    #[error("Transfert annulé")]
+    #[error("cancelled")]
     Cancelled,
-    #[error("Le fichier local existe déjà")]
+    #[error("exists")]
     Exists,
-    #[error("Un fichier du même nom est apparu pendant le transfert : relance pour le remplacer")]
+    #[error("appeared_meanwhile")]
     AppearedMeanwhile,
-    #[error("Le fichier existe déjà sur le serveur")]
+    #[error("remote_exists")]
     RemoteExists,
-    #[error("Aucune racine accessible sur ce serveur (vérifie les racines SFTP du serveur)")]
+    #[error("no_roots")]
     NoRoots,
-    #[error("Erreur locale : {0}")]
+    #[error("local_io: {0}")]
     LocalIo(String),
-    #[error("Fichier binaire : aperçu impossible, télécharge-le")]
+    #[error("not_text")]
     NotText,
-    #[error("Erreur SFTP : {0}")]
+    #[error("sftp_error: {0}")]
     Other(String),
 }
 
@@ -72,9 +94,21 @@ impl FsError {
             Self::Unavailable(_) => "sftp_unavailable",
             Self::OutsideRoot => "outside_root",
             Self::InvalidPath(_) => "invalid_path",
+            Self::NotAFile => "not_a_file",
+            Self::NotADir => "not_a_dir",
+            Self::UploadNameRefused(_) => "upload_name_refused",
+            Self::RemoteIsDir(_) => "remote_is_dir",
+            Self::RemoteSpecial(_) => "remote_special",
+            Self::LocalChanged => "local_changed",
+            Self::PartExists(_) => "part_exists",
+            Self::UnsafeReplace => "unsafe_replace",
+            Self::UploadDisabled => "upload_disabled",
+            Self::UploadNeedsReconnect => "upload_reconnect",
             Self::Interrupted(_) => "interrupted",
             Self::Cancelled => "cancelled",
-            Self::Exists | Self::AppearedMeanwhile | Self::RemoteExists => "exists",
+            Self::Exists => "exists",
+            Self::AppearedMeanwhile => "appeared_meanwhile",
+            Self::RemoteExists => "remote_exists",
             Self::NoRoots => "no_roots",
             Self::LocalIo(_) => "local_io",
             Self::NotText => "not_text",
@@ -85,7 +119,7 @@ impl FsError {
     pub fn view(&self) -> FsErrorView {
         FsErrorView {
             code: self.code(),
-            message: self.to_string(),
+            detail: error_detail(&self.to_string()),
         }
     }
 }
@@ -93,7 +127,13 @@ impl FsError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FsErrorView {
     pub code: &'static str,
-    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// The `detail` part of a `code: detail` error text.
+pub fn error_detail(text: &str) -> Option<String> {
+    text.split_once(": ").map(|(_, detail)| detail.to_string())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -137,16 +177,16 @@ pub trait RemoteFs: Send + Sync {
 /// refuses `..`, NUL and relative paths.
 pub fn normalize_remote_path(raw: &str) -> Result<String, FsError> {
     if !raw.starts_with('/') {
-        return Err(FsError::InvalidPath("chemin absolu attendu".into()));
+        return Err(FsError::InvalidPath(raw.to_string()));
     }
     if raw.contains('\0') {
-        return Err(FsError::InvalidPath("caractère nul".into()));
+        return Err(FsError::InvalidPath("NUL".into()));
     }
     let mut parts = Vec::new();
     for part in raw.split('/') {
         match part {
             "" | "." => {}
-            ".." => return Err(FsError::InvalidPath("« .. » interdit".into())),
+            ".." => return Err(FsError::InvalidPath("..".into())),
             p => parts.push(p),
         }
     }
@@ -164,9 +204,10 @@ pub fn validate_roots(raw: &[String]) -> Result<Vec<String>, String> {
         let normalized = if root == HOME_ROOT {
             HOME_ROOT.to_string()
         } else {
-            let n = normalize_remote_path(root).map_err(|e| format!("Racine « {root} » : {e}"))?;
+            let n =
+                normalize_remote_path(root).map_err(|_| format!("root_path_invalid: {root}"))?;
             if is_forbidden_root(&n) {
-                return Err(format!("Racine « {n} » interdite (/ et /root exclus)"));
+                return Err(format!("root_path_forbidden: {n}"));
             }
             n
         };
@@ -178,7 +219,7 @@ pub fn validate_roots(raw: &[String]) -> Result<Vec<String>, String> {
         return Ok(default_roots());
     }
     if out.len() > MAX_ROOTS {
-        return Err(format!("{MAX_ROOTS} racines maximum"));
+        return Err(format!("too_many_roots: {MAX_ROOTS}"));
     }
     Ok(out)
 }
@@ -400,9 +441,7 @@ impl<'a> ReadOnlyBrowser<'a> {
         let (path, _root) = self.resolve(raw).await?;
         let attrs = self.fs.stat(path.clone()).await?;
         if attrs.kind != EntryKind::File {
-            return Err(FsError::InvalidPath(
-                "seuls les fichiers s'affichent".into(),
-            ));
+            return Err(FsError::NotAFile);
         }
         let reader = self.fs.open_read(path).await?;
         let mut bytes = Vec::new();
@@ -433,19 +472,19 @@ impl<'a> ReadOnlyBrowser<'a> {
         let (path, _root) = self.resolve(raw).await?;
         let attrs = self.fs.stat(path.clone()).await?;
         if attrs.kind != EntryKind::File {
-            return Err(FsError::InvalidPath(
-                "seuls les fichiers se téléchargent".into(),
-            ));
+            return Err(FsError::NotAFile);
         }
         if dest.exists() && !overwrite {
             return Err(FsError::Exists);
         }
         let part = part_path(dest);
         if part.exists() {
-            return Err(FsError::LocalIo(format!(
-                "un fichier temporaire « {} » existe déjà",
-                part.file_name().unwrap_or_default().to_string_lossy()
-            )));
+            return Err(FsError::PartExists(
+                part.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+            ));
         }
         let result = self
             .copy_to(&path, &part, attrs.size, cancel, progress)
@@ -509,9 +548,7 @@ impl<'a> ReadOnlyBrowser<'a> {
         }
         if let Some(expected) = total {
             if received < expected {
-                return Err(FsError::Interrupted(format!(
-                    "{received} octets reçus sur {expected}"
-                )));
+                return Err(FsError::Interrupted(format!("{received}/{expected}")));
             }
         }
         file.flush()
@@ -627,7 +664,7 @@ pub(crate) mod fake {
                 while let Some(Node::Link(target)) = self.nodes.get(&current) {
                     hops += 1;
                     if hops > 8 {
-                        return Err(FsError::Other("boucle".into()));
+                        return Err(FsError::Other("symlink loop".into()));
                     }
                     current = target.clone();
                 }
@@ -693,7 +730,7 @@ pub(crate) mod fake {
                         })
                     })
                     .collect()),
-                Some(_) => Err(FsError::Other("pas un dossier".into())),
+                Some(_) => Err(FsError::NotADir),
                 None => Err(FsError::NotFound),
             };
             Box::pin(async move { r })
@@ -721,7 +758,7 @@ pub(crate) mod fake {
                     };
                     Ok(Box::new(std::io::Cursor::new(data)) as RemoteReader)
                 }
-                Ok(_) => Err(FsError::InvalidPath("pas un fichier".into())),
+                Ok(_) => Err(FsError::NotAFile),
                 Err(e) => Err(e),
             };
             Box::pin(async move { r })
@@ -947,10 +984,10 @@ mod tests {
         ] {
             assert_eq!(b.read_text(path).await.unwrap_err(), err, "{path}");
         }
-        assert!(matches!(
+        assert_eq!(
             b.read_text("/home/deploy").await.unwrap_err(),
-            FsError::InvalidPath(_)
-        ));
+            FsError::NotAFile
+        );
     }
 
     #[tokio::test]
@@ -1043,7 +1080,7 @@ mod tests {
             .download("/home/deploy/sub", &dest, false, &flag, &|_, _| {})
             .await
             .unwrap_err();
-        assert!(matches!(err, FsError::InvalidPath(_)));
+        assert_eq!(err, FsError::NotAFile);
 
         flag.store(true, Ordering::Relaxed);
         let err = b

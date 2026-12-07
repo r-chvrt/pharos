@@ -50,7 +50,7 @@ impl TransferGate {
                 let mut active = self
                     .active
                     .lock()
-                    .map_err(|_| FsError::Other("verrou des transferts".into()))?;
+                    .map_err(|_| FsError::Other("transfer lock".into()))?;
                 if *active < usize::from(clamp_concurrency(limit())) {
                     *active += 1;
                     return Ok(TransferPermit {

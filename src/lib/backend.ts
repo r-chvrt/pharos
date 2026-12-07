@@ -17,6 +17,7 @@ import type {
   TimeRange,
   WidgetConfig,
 } from "./types";
+import { errorText } from "./errors";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -425,7 +426,7 @@ export async function testSource(params: {
       ok: false,
       normalizedUrl: raw,
       latencyMs: 0,
-      error: err instanceof Error ? err.message : "URL invalide",
+      error: err instanceof Error ? err.message : "url_parse",
       nodes: [],
     };
   }
@@ -581,20 +582,9 @@ export interface ImportResult {
   report: ImportReport;
 }
 
-export const SETTINGS_IO_ERRORS: Record<string, string> = {
-  import_unreadable: "Fichier illisible : choisis un export Pharos (.json, .yaml ou .txt).",
-  import_too_large: "Fichier trop volumineux (1 Mio au plus).",
-  import_invalid: "Fichier invalide",
-  export_failed: "Export impossible : vérifie le dossier choisi.",
-};
-
 /** Turns a backend error (`code` or `code: detail`) into a sentence. */
 export function settingsIoErrorMessage(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  const [code, ...detail] = text.split(": ");
-  const base = SETTINGS_IO_ERRORS[code ?? ""];
-  if (!base) return text;
-  return detail.length ? `${base} : ${detail.join(": ")}` : base;
+  return errorText(error);
 }
 
 /** Returns the saved path, or null when the dialog was cancelled. */

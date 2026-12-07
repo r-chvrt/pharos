@@ -67,8 +67,8 @@ fn current_unix() -> u64 {
         .unwrap_or(0)
 }
 
-fn empty_fleet(range: TimeRange) -> FleetSnapshot {
-    let (status, summary) = evaluate_fleet_health(&[]);
+fn empty_fleet(range: TimeRange, language: Language) -> FleetSnapshot {
+    let (status, summary) = evaluate_fleet_health(&[], i18n::resolve(language));
     FleetSnapshot {
         status,
         summary,
@@ -145,10 +145,7 @@ async fn run_refresh_cycle(app: &AppHandle) -> Result<FleetSnapshot, String> {
     let _guard = state.refresh_lock.lock().await;
 
     let cfg = {
-        let lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         lock.clone()
     };
 
@@ -181,7 +178,7 @@ async fn run_refresh_cycle(app: &AppHandle) -> Result<FleetSnapshot, String> {
         }
     }
 
-    let (status, summary) = evaluate_fleet_health(&source_snapshots);
+    let (status, summary) = evaluate_fleet_health(&source_snapshots, i18n::resolve(cfg.language));
     let fleet = FleetSnapshot {
         status,
         summary,
@@ -201,10 +198,7 @@ async fn run_refresh_cycle(app: &AppHandle) -> Result<FleetSnapshot, String> {
 
 #[tauri::command]
 fn get_config(state: State<'_, AppState>) -> Result<AppConfig, String> {
-    let lock = state
-        .config
-        .lock()
-        .map_err(|_| "Verrou configuration indisponible".to_string())?;
+    let lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
     Ok(lock.clone())
 }
 
@@ -215,10 +209,7 @@ fn save_language(
     language: Language,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         let mut next = lock.clone();
         next.language = language;
         let saved = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
@@ -227,6 +218,11 @@ fn save_language(
     };
     i18n::refresh_tray(&app, TRAY_ID, saved.language);
     let _ = app.emit("pharos://config", &saved);
+    // The tray tooltip and the summary follow the new language.
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = run_refresh_cycle(&handle).await;
+    });
     Ok(saved)
 }
 
@@ -247,10 +243,7 @@ async fn save_general_settings(
     multi_exec_allow_root: Option<bool>,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         let normalized = update_general_settings(
             &state.config_path,
             &mut lock,
@@ -279,10 +272,7 @@ fn save_command_aliases(
     aliases: Vec<CommandAlias>,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut config = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut config = state.config.lock().map_err(|_| "config_lock".to_string())?;
         update_command_aliases(&state.config_path, &mut config, aliases)
             .map_err(|e| e.to_string())?
     };
@@ -297,10 +287,7 @@ async fn upsert_source(
     input: SourceSaveInput,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         upsert_source_in_config(&mut lock, input, &state.secrets).map_err(|e| e.to_string())?;
         let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
         *lock = normalized.clone();
@@ -319,10 +306,7 @@ async fn delete_source(
     source_id: String,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         delete_source_in_config(&mut lock, &source_id, &state.secrets)
             .map_err(|e| e.to_string())?;
         let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
@@ -342,10 +326,7 @@ async fn save_widget_settings(
     mut widget: WidgetConfig,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         if widget.x.is_none() {
             widget.x = lock.widget.x;
         }
@@ -368,10 +349,7 @@ async fn reset_widget_position(
     state: State<'_, AppState>,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         lock.widget.x = None;
         lock.widget.y = None;
         let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
@@ -463,7 +441,7 @@ fn get_snapshot(state: State<'_, AppState>) -> Result<FleetSnapshot, String> {
     let lock = state
         .snapshot
         .lock()
-        .map_err(|_| "Verrou snapshot indisponible".to_string())?;
+        .map_err(|_| "snapshot_lock".to_string())?;
     Ok(lock.clone())
 }
 
@@ -528,9 +506,7 @@ pub fn run() {
             #[cfg(windows)]
             if app.autolaunch().is_enabled().unwrap_or(false) {
                 if let Err(error) = app.autolaunch().enable() {
-                    eprintln!(
-                        "Pharos: impossible de mettre à jour le démarrage automatique : {error}"
-                    );
+                    eprintln!("Pharos: could not update autostart: {error}");
                 }
             }
 
@@ -545,7 +521,7 @@ pub fn run() {
             let has_startup_warning = startup_warning.is_some();
             let initial_widget = config.widget.clone();
             let initial_language = config.language;
-            let initial_snapshot = empty_fleet(config.time_range);
+            let initial_snapshot = empty_fleet(config.time_range, config.language);
             let refresh_wake = Arc::new(Notify::new());
 
             app.manage(ssh::Console::default());
@@ -825,5 +801,5 @@ pub fn run() {
             docker::docker_snapshot
         ])
         .run(tauri::generate_context!())
-        .expect("erreur lors du lancement de Pharos");
+        .expect("error while running Pharos");
 }

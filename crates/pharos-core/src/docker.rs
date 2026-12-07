@@ -86,7 +86,7 @@ pub struct DockerSourceSnapshot {
     pub status: DockerSourceStatus,
     /// `Some` with `Error` (fatal) and with `Partial` (first failed query, for diagnosis).
     pub error: Option<String>,
-    /// Queries that failed on a `Partial` source, by UI label ("CPU", "mémoire"...).
+    /// Queries that failed on a `Partial` source, by metric key (`cpu`, `memory`…), translated by the UI.
     pub missing: Vec<String>,
     pub containers: Vec<DockerContainer>,
     pub fetched_at_unix: u64,
@@ -456,19 +456,19 @@ pub async fn fetch_snapshot(
 
     let mut missing: Vec<String> = Vec::new();
     let mut first_error: Option<String> = None;
-    let cpu = collect(cpu, "CPU", &mut missing, &mut first_error);
-    let memory = collect(memory, "mémoire", &mut missing, &mut first_error);
-    let limit = collect(limit, "limite mémoire", &mut missing, &mut first_error);
+    let cpu = collect(cpu, "cpu", &mut missing, &mut first_error);
+    let memory = collect(memory, "memory", &mut missing, &mut first_error);
+    let limit = collect(limit, "memory_limit", &mut missing, &mut first_error);
     let uptime = collect(uptime, "uptime", &mut missing, &mut first_error);
-    let last_seen = collect(last_seen, "dernier vu", &mut missing, &mut first_error);
-    let restarts = collect(restarts, "redémarrages", &mut missing, &mut first_error);
+    let last_seen = collect(last_seen, "last_seen", &mut missing, &mut first_error);
+    let restarts = collect(restarts, "restarts", &mut missing, &mut first_error);
 
     if missing.len() == 6 {
-        let detail = first_error.unwrap_or_else(|| "erreur inconnue".to_string());
+        let detail = first_error.unwrap_or_else(|| "unknown".to_string());
         return DockerSourceSnapshot::failed(
             source,
             now,
-            format!("Métriques des conteneurs illisibles : {detail}"),
+            format!("docker_metrics_unreadable: {detail}"),
         );
     }
 
@@ -1022,7 +1022,7 @@ mod tests {
         let listing = fetch_snapshot(&PrometheusClient::new(), &src, None, 1).await;
 
         assert_eq!(listing.status, DockerSourceStatus::Partial);
-        assert_eq!(listing.missing, vec!["CPU".to_string()]);
+        assert_eq!(listing.missing, vec!["cpu".to_string()]);
         assert!(listing.error.as_deref().unwrap_or("").contains("500"));
         assert_eq!(listing.containers.len(), 1);
         assert_eq!(listing.containers[0].cpu_percent, None);

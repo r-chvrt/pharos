@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -28,6 +28,10 @@ import {
   parseRoots,
   validateRoots,
 } from "./ssh";
+import { applyLanguage } from "./locale";
+
+// These assertions check the French texts.
+beforeAll(() => applyLanguage("fr"));
 
 function entry(name: string, extra: Partial<RemoteEntry> = {}): RemoteEntry {
   return {
@@ -137,13 +141,14 @@ describe("downloads", () => {
     expect(pruneStarted({ 1: "/a", 2: "/b" }, done)).toEqual({ 2: "/b" });
   });
 
-  test("errors show the backend message", () => {
-    const failed = { ...base, state: "error" as const, error: { code: "interrupted", message: "Téléchargement interrompu : connexion perdue" } };
-    expect(downloadLabel(failed)).toContain("interrompu");
+  test("errors show the translated backend code", () => {
+    const failed = { ...base, state: "error" as const, error: { code: "interrupted", detail: null } };
+    expect(downloadLabel(failed)).toBe("Transfert interrompu.");
     expect(downloadLabel({ ...base, state: "done" })).toBe("Terminé");
     expect(progressPercent({ received: 10, total: null })).toBeNull();
-    expect(toFsError({ code: "permission_denied", message: "Permission refusée" }).code).toBe("permission_denied");
-    expect(toFsError("x").code).toBe("unknown");
+    expect(toFsError({ code: "permission_denied" }).code).toBe("permission_denied");
+    expect(toFsError("not_a_file: /etc")).toEqual({ code: "not_a_file", detail: "/etc" });
+    expect(toFsError("x")).toEqual({ code: "unknown", detail: "x" });
   });
 });
 

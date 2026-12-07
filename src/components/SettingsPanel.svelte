@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "../lib/errors";
   import { untrack } from "svelte";
   import { mergeDiscoveredNodes } from "../lib/discovery";
   import {
@@ -73,7 +74,7 @@
     try {
       onConfigSaved(await sshApi.setTransferConcurrency(value));
     } catch (err) {
-      transferNotice = err instanceof Error ? err.message : String(err);
+      transferNotice = errorText(err);
     }
   }
 
@@ -144,7 +145,7 @@
       });
       onConfigSaved(nextCfg);
     } catch (err) {
-      widgetNotice = err instanceof Error ? err.message : String(err);
+      widgetNotice = errorText(err);
     }
   }
 
@@ -177,7 +178,7 @@
       onConfigSaved(nextCfg);
       widgetNotice = "Position du widget réinitialisée.";
     } catch (err) {
-      widgetNotice = err instanceof Error ? err.message : String(err);
+      widgetNotice = errorText(err);
     }
   }
 
@@ -256,7 +257,7 @@
         formNodes = mergeDiscoveredNodes(formNodes, res.nodes);
       }
     } catch (err) {
-      sourceError = err instanceof Error ? err.message : String(err);
+      sourceError = errorText(err);
     } finally {
       testing = false;
     }
@@ -281,7 +282,7 @@
       onConfigSaved(nextCfg);
       startNewSource();
     } catch (err) {
-      sourceError = err instanceof Error ? err.message : String(err);
+      sourceError = errorText(err);
     } finally {
       savingSource = false;
     }
@@ -302,7 +303,7 @@
       });
       onConfigSaved(nextCfg);
     } catch (err) {
-      sourceError = err instanceof Error ? err.message : String(err);
+      sourceError = errorText(err);
     }
   }
 
@@ -314,7 +315,7 @@
         startNewSource();
       }
     } catch (err) {
-      sourceError = err instanceof Error ? err.message : String(err);
+      sourceError = errorText(err);
     }
   }
 
@@ -325,7 +326,7 @@
       onConfigSaved(await saveLanguage(language));
     } catch (err) {
       generalNotice = t("language.saveFailed", {
-        error: err instanceof Error ? err.message : String(err),
+        error: errorText(err),
       });
     }
   }
@@ -335,7 +336,7 @@
     try {
       autostart = await setAutostart(checked);
     } catch (err) {
-      generalNotice = err instanceof Error ? err.message : String(err);
+      generalNotice = errorText(err);
     }
   }
 
@@ -368,7 +369,7 @@
       }
       generalNotice = "Paramètres enregistrés.";
     } catch (err) {
-      generalNotice = err instanceof Error ? err.message : String(err);
+      generalNotice = errorText(err);
     } finally {
       savingGeneral = false;
     }
@@ -546,7 +547,7 @@
           </p>
         {:else}
           <p class="banner banner-error" role="alert">
-            Échec : {testResult.error ?? "source injoignable"}
+            Échec : {testResult.error ? errorText(testResult.error) : "source injoignable"}
           </p>
         {/if}
       {/if}

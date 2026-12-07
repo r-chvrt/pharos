@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "../lib/errors";
   import { onDestroy, onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -284,7 +285,7 @@
       hostKeyPrompt = null;
       await terminals[serverId]?.connect();
     } catch (err) {
-      promptError = String(err);
+      promptError = errorText(err);
     }
   }
 

@@ -5,6 +5,7 @@
 // password on stdin, asked each time. This module prepares the request and labels results.
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "./backend";
+import { areaErrorText, errorText } from "./errors";
 import type { SshServerConfig } from "./types";
 
 export type OutcomeStatus = "ok" | "error" | "timeout" | "unavailable" | "root_refused" | "auth_failed";
@@ -34,27 +35,47 @@ export const STATUS_LABELS: Record<OutcomeStatus, string> = {
   auth_failed: "Mot de passe sudo refusé",
 };
 
-const ERROR_MESSAGES = {
-  empty_command: "Saisis une commande.",
-  command_too_long: `Commande trop longue (${MAX_COMMAND_LEN} octets au plus).`,
-  multi_line: "Une seule ligne : enchaîne avec ; ou && si besoin.",
-  sudo_refused: "N'écris pas sudo : coche « Exécuter avec sudo » (un seul serveur).",
-  no_target: "Choisis au moins un serveur.",
-  too_many_targets: `${MAX_TARGETS} serveurs au plus par envoi.`,
-  empty_password: "Saisis le mot de passe sudo.",
-  invalid_password: "Mot de passe sudo illisible (une seule ligne, 1024 caractères au plus).",
-  not_in_sudo_group: "Ce compte n'est pas dans le groupe sudo ou wheel.",
-  ssh_unavailable: "Connexion SSH indisponible : connecte le terminal puis réessaie.",
-  root_refused: "Refusé pour le compte root.",
-  timeout: "Le serveur n'a pas répondu à temps.",
+/** Limit shown in each message (`{max}`), when the code has one. */
+const ERROR_LIMITS: Record<string, number> = {
+  command_too_long: MAX_COMMAND_LEN,
+  too_many_targets: MAX_TARGETS,
 };
+const ERROR_CODES = [
+  "empty_command",
+  "command_too_long",
+  "multi_line",
+  "sudo_refused",
+  "no_target",
+  "too_many_targets",
+  "empty_password",
+  "invalid_password",
+  "not_in_sudo_group",
+  "ssh_unavailable",
+  "root_refused",
+  "timeout",
+] as const;
+
+function codeMessage(code: string): string {
+  const max = ERROR_LIMITS[code];
+  return areaErrorText("multiExec", code, max === undefined ? undefined : { max });
+}
+
+/** Default messages for commandProblem, in the current language. */
+function commandMessages(): CommandProblems<string> {
+  return {
+    empty_command: codeMessage("empty_command"),
+    command_too_long: codeMessage("command_too_long"),
+    multi_line: codeMessage("multi_line"),
+    sudo_refused: codeMessage("sudo_refused"),
+  };
+}
 
 type CommandProblems<T> = Record<"empty_command" | "command_too_long" | "multi_line" | "sudo_refused", T>;
 
 /** Mirrors the Rust checks, to explain a refusal before anything is sent. */
 export function commandProblem(command: string): string | null;
 export function commandProblem<T>(command: string, problems: CommandProblems<T>): T | null;
-export function commandProblem(command: string, problems: CommandProblems<unknown> = ERROR_MESSAGES): unknown {
+export function commandProblem(command: string, problems: CommandProblems<unknown> = commandMessages()): unknown {
   const text = command.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
   if (!text) return problems.empty_command;
   if (new TextEncoder().encode(text).length > MAX_COMMAND_LEN) return problems.command_too_long;
@@ -66,7 +87,8 @@ export function commandProblem(command: string, problems: CommandProblems<unknow
 
 export function multiExecErrorMessage(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
-  return Object.entries(ERROR_MESSAGES).find(([code]) => text.includes(code))?.[1] ?? text;
+  const code = ERROR_CODES.find((candidate) => text.includes(candidate));
+  return code ? codeMessage(code) : errorText(err);
 }
 
 /**

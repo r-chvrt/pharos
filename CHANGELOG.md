@@ -11,6 +11,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 - Interface language setting in Settings › General: system language (default), French, English or Spanish. The notification area menu follows it.
 
+### Changed
+
+- Error messages follow the interface language: the backend sends stable error codes (plus raw details such as a path or a library message) and the interface turns them into sentences. File dialogs and the tray tooltip summary are translated too.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

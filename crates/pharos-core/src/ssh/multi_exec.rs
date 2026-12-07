@@ -260,7 +260,7 @@ mod tests {
             allow_root: false,
             source: match exec {
                 Some(exec) => ExecSource::Session(exec),
-                None => ExecSource::Unavailable("serveur inconnu".to_string()),
+                None => ExecSource::Unavailable("server_not_found".to_string()),
             },
         }
     }
@@ -406,10 +406,7 @@ mod tests {
         .await;
         assert_eq!(outcomes[0].status, OutcomeStatus::Ok);
         assert_eq!(outcomes[1].status, OutcomeStatus::Unavailable);
-        assert_eq!(
-            outcomes[1].output,
-            "Authentification refusée par le serveur"
-        );
+        assert_eq!(outcomes[1].output, "auth_rejected");
         assert_eq!(outcomes[2].status, OutcomeStatus::RootRefused);
     }
 

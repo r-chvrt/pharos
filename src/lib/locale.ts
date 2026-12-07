@@ -48,3 +48,8 @@ export function t(key: MessageKey, params?: Params): string {
 export function tn(key: PluralKey, count: number, params?: Params): string {
   return translatePlural(locale(), key, count, params);
 }
+
+/** True when `key` is a known message: lets callers translate codes coming from the backend. */
+export function hasMessage(key: string): boolean {
+  return t(key as MessageKey) !== key;
+}

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -11,6 +11,10 @@ import {
   type ServerOutcome,
 } from "./multi-exec";
 import type { SshServerConfig } from "./types";
+import { applyLanguage } from "./locale";
+
+// These assertions check the French texts.
+beforeAll(() => applyLanguage("fr"));
 
 const server = (id: string, username: string): SshServerConfig => ({
   id,

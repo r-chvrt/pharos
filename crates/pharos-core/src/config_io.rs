@@ -92,6 +92,12 @@ pub enum ConfigIoError {
     Invalid(String),
     #[error("export_failed")]
     ExportFailed,
+    #[error("import_not_pharos")]
+    NotPharosExport,
+    #[error("import_no_servers")]
+    NoServers,
+    #[error("import_no_settings")]
+    NoSettings,
 }
 
 fn invalid(detail: impl Into<String>) -> ConfigIoError {
@@ -153,8 +159,7 @@ pub fn render(doc: &Value, format: ExportFormat) -> Result<String, ConfigIoError
         }
         ExportFormat::Yaml => serde_norway::to_string(doc).map_err(|_| ConfigIoError::ExportFailed),
         ExportFormat::Text => {
-            let mut out =
-                String::from("# Export Pharos : une valeur JSON par ligne, sans aucun secret.\n");
+            let mut out = String::from("# Pharos export: one JSON value per line, no secret.\n");
             flatten("", doc, &mut out);
             Ok(out)
         }
@@ -173,7 +178,7 @@ pub fn parse(content: &str, format: ExportFormat) -> Result<Value, ConfigIoError
         ExportFormat::Text => unflatten(content)?,
     };
     if doc.get("pharos").and_then(Value::as_u64) != Some(EXPORT_VERSION) {
-        return Err(invalid("ce fichier n'est pas un export Pharos (version 1)"));
+        return Err(ConfigIoError::NotPharosExport);
     }
     Ok(doc)
 }
@@ -213,19 +218,19 @@ fn parse_path(path: &str) -> Result<Vec<Segment>, ConfigIoError> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
         if !valid_name {
-            return Err(invalid(format!("chemin invalide : {path}")));
+            return Err(invalid(format!("bad path {path}")));
         }
         segments.push(Segment::Key(name.to_string()));
         while !rest.is_empty() {
             let close = rest
                 .find(']')
                 .filter(|_| rest.starts_with('['))
-                .ok_or_else(|| invalid(format!("chemin invalide : {path}")))?;
+                .ok_or_else(|| invalid(format!("bad path {path}")))?;
             let index: usize = rest[1..close]
                 .parse()
-                .map_err(|_| invalid(format!("indice invalide : {path}")))?;
+                .map_err(|_| invalid(format!("bad index {path}")))?;
             if index > MAX_TEXT_INDEX {
-                return Err(invalid(format!("indice trop grand : {path}")));
+                return Err(invalid(format!("index too large {path}")));
             }
             segments.push(Segment::Index(index));
             rest = &rest[close + 1..];
@@ -243,7 +248,7 @@ fn insert(root: &mut Value, path: &str, value: Value) -> Result<(), ConfigIoErro
                     *node = Value::Object(Map::new());
                 }
                 node.as_object_mut()
-                    .ok_or_else(|| invalid(format!("chemin incohérent : {path}")))?
+                    .ok_or_else(|| invalid(format!("inconsistent path {path}")))?
                     .entry(key)
                     .or_insert(Value::Null)
             }
@@ -253,19 +258,19 @@ fn insert(root: &mut Value, path: &str, value: Value) -> Result<(), ConfigIoErro
                 }
                 let items = node
                     .as_array_mut()
-                    .ok_or_else(|| invalid(format!("chemin incohérent : {path}")))?;
+                    .ok_or_else(|| invalid(format!("inconsistent path {path}")))?;
                 // Indices come in order: no gap, so no oversized allocation.
                 if index == items.len() {
                     items.push(Value::Null);
                 } else if index > items.len() {
-                    return Err(invalid(format!("indice hors ordre : {path}")));
+                    return Err(invalid(format!("index out of order {path}")));
                 }
                 &mut items[index]
             }
         };
     }
     if !node.is_null() {
-        return Err(invalid(format!("valeur en double : {path}")));
+        return Err(invalid(format!("duplicate value {path}")));
     }
     *node = value;
     Ok(())
@@ -278,21 +283,18 @@ fn unflatten(text: &str) -> Result<Value, ConfigIoError> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let (path, value) = line.split_once(" = ").ok_or_else(|| {
-            invalid(format!(
-                "ligne {} : « chemin = valeur » attendu",
-                number + 1
-            ))
-        })?;
+        let (path, value) = line
+            .split_once(" = ")
+            .ok_or_else(|| invalid(format!("line {}: expected `path = value`", number + 1)))?;
         let value: Value = serde_json::from_str(value.trim())
-            .map_err(|_| invalid(format!("ligne {} : valeur JSON attendue", number + 1)))?;
+            .map_err(|_| invalid(format!("line {}: JSON value expected", number + 1)))?;
         insert(&mut root, path.trim(), value)?;
     }
     Ok(root)
 }
 
 fn field<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> Result<T, ConfigIoError> {
-    serde_json::from_value(value.clone()).map_err(|e| invalid(format!("{what} : {e}")))
+    serde_json::from_value(value.clone()).map_err(|e| invalid(format!("{what}: {e}")))
 }
 
 /// Applies an import to `cfg` (a copy: the caller saves it, then publishes).
@@ -306,9 +308,7 @@ pub fn apply_import(
 ) -> Result<ImportReport, ConfigIoError> {
     let mut report = ImportReport::default();
     if scope.servers() {
-        let list = doc
-            .get("sshServers")
-            .ok_or_else(|| invalid("aucun serveur dans ce fichier"))?;
+        let list = doc.get("sshServers").ok_or(ConfigIoError::NoServers)?;
         let servers: Vec<SshServerConfig> = field(list, "serveurs")?;
         import_servers(cfg, servers, mode, secrets, &mut report)?;
     }
@@ -316,7 +316,7 @@ pub fn apply_import(
         let settings = doc
             .get("settings")
             .and_then(Value::as_object)
-            .ok_or_else(|| invalid("aucun réglage dans ce fichier"))?;
+            .ok_or(ConfigIoError::NoSettings)?;
         import_settings(cfg, settings, mode, secrets, &mut report)?;
     }
     Ok(report)
@@ -362,7 +362,7 @@ fn import_servers(
             allow_writes: granted(server.allow_writes, |s| s.allow_writes),
         };
         let saved = upsert_ssh_server(&mut cfg.ssh_servers, input, secrets)
-            .map_err(|e| invalid(format!("{} : {e}", server.label)))?;
+            .map_err(|e| invalid(format!("{}: {e}", server.label)))?;
         kept.push(saved.id);
         report.servers += 1;
     }
@@ -424,7 +424,7 @@ fn import_settings(
                 nodes: source.nodes,
             };
             let saved = upsert_source_in_config(cfg, input, secrets)
-                .map_err(|e| invalid(format!("{} : {e}", source.name)))?;
+                .map_err(|e| invalid(format!("{}: {e}", source.name)))?;
             kept.push(saved.id);
             report.sources += 1;
         }
@@ -517,7 +517,7 @@ mod tests {
     fn rejects_foreign_oversized_and_malformed_files() {
         assert_eq!(
             parse("{}", ExportFormat::Json).unwrap_err(),
-            invalid("ce fichier n'est pas un export Pharos (version 1)")
+            ConfigIoError::NotPharosExport
         );
         let huge = " ".repeat(MAX_IMPORT_BYTES + 1);
         assert_eq!(

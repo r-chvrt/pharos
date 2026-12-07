@@ -27,15 +27,13 @@ pub fn check_root_policy(server: &SshServerConfig) -> Result<(), String> {
         return Ok(());
     }
     if !server.allow_root {
-        return Err("Connexion root refusée : active « Autoriser root » pour ce serveur".into());
+        return Err("root_not_allowed".into());
     }
     if server.auth_method != SshAuthMethod::Key {
-        return Err("Root : authentification par clé uniquement".into());
+        return Err("root_key_only".into());
     }
     if server.host_key_fingerprint.is_none() {
-        return Err(
-            "Root : épingle d'abord l'empreinte de l'hôte (saisie dans les réglages)".into(),
-        );
+        return Err("root_fingerprint_required".into());
     }
     Ok(())
 }
@@ -97,22 +95,22 @@ impl RootGate {
         let mut map = self
             .pending
             .lock()
-            .map_err(|_| "Verrou de confirmation indisponible".to_string())?;
+            .map_err(|_| "root_confirm_lock".to_string())?;
         let (issued_for, at) = map
             .get(token)
             .cloned()
-            .ok_or_else(|| "Confirmation root absente ou déjà utilisée".to_string())?;
+            .ok_or_else(|| "root_confirm_missing".to_string())?;
         if issued_for != server_id {
-            return Err("Confirmation root émise pour un autre serveur".into());
+            return Err("root_confirm_other_server".into());
         }
         let age = at.elapsed();
         if age < self.min_wait {
             // Keep the token: the user may still confirm once the countdown ends.
-            return Err("Attends la fin du compte à rebours avant de confirmer".into());
+            return Err("root_confirm_too_early".into());
         }
         map.remove(token);
         if age > self.max_age {
-            return Err("Confirmation root expirée : recommence".into());
+            return Err("root_confirm_expired".into());
         }
         Ok(())
     }
@@ -227,11 +225,11 @@ mod tests {
         assert!(gate
             .redeem(&token, "zephyr")
             .unwrap_err()
-            .contains("compte à rebours"));
+            .contains("root_confirm_too_early"));
         assert!(gate
             .redeem(&token, "arcturus")
             .unwrap_err()
-            .contains("autre serveur"));
+            .contains("root_confirm_other_server"));
         std::thread::sleep(Duration::from_millis(100));
         gate.redeem(&token, "zephyr").unwrap();
         assert!(gate.redeem(&token, "zephyr").is_err(), "token reused");
@@ -246,7 +244,7 @@ mod tests {
         assert!(gate
             .redeem(&token, "zephyr")
             .unwrap_err()
-            .contains("expirée"));
+            .contains("root_confirm_expired"));
     }
 
     #[test]

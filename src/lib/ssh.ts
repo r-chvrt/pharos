@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AppConfig, SshAuthMethod, SshServerConfig, SshServerInput } from "./types";
+import { toCodedError } from "./errors";
 
 export const DEFAULT_SSH_PORT = 22;
 export const ROOT_USER = "root";
@@ -19,7 +20,8 @@ export const SSH_EVENT = "pharos://ssh";
 
 export interface SshErrorView {
   code: string;
-  message: string;
+  /** Raw value; the code is translated with errors.<code> (see errorText). */
+  detail?: string | null;
   fingerprint: string | null;
   expected: string | null;
 }
@@ -283,8 +285,8 @@ export function secretLabel(method: SshAuthMethod): string {
 
 /** Thrown values from Tauri commands are either a string or an SshErrorView. */
 export function toErrorView(err: unknown): SshErrorView {
-  if (err && typeof err === "object" && "code" in err && "message" in err) return err as SshErrorView;
-  return { code: "unknown", message: String(err), fingerprint: null, expected: null };
+  if (err && typeof err === "object" && "code" in err) return err as SshErrorView;
+  return { ...toCodedError(err), fingerprint: null, expected: null };
 }
 
 // ---- Tauri bindings -------------------------------------------------------

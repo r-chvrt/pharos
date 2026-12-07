@@ -303,7 +303,7 @@ export function mockDockerSnapshot(): DockerSnapshot {
         url: "http://192.168.50.20:9095",
         status: "partial",
         error: null,
-        missing: ["CPU", "dernier vu"],
+        missing: ["cpu", "last_seen"],
         fetchedAtUnix: now,
         containers: [
           {

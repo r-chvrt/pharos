@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "./lib/errors";
   import NodeCard from "./components/NodeCard.svelte";
   import {
     getConfig,
@@ -39,10 +40,10 @@
         config = cfg;
         snapshot = snap;
         if (warning) {
-          loadError = warning;
+          loadError = errorText(warning);
         }
       } catch (err) {
-        loadError = err instanceof Error ? err.message : String(err);
+        loadError = errorText(err);
       }
 
       stopSnap = await onSnapshotEvent((next) => {
@@ -105,7 +106,7 @@
         {#each snapshot.sources as source (source.sourceId)}
           {#if source.error}
             <p class="banner banner-error" role="alert">
-              <strong>{source.sourceName}</strong> : {source.error}
+              <strong>{source.sourceName}</strong> : {errorText(source.error)}
             </p>
           {/if}
           {#each source.nodes as node (`${source.sourceId}:${node.instance}`)}

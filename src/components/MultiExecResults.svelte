@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SshServerConfig } from "../lib/types";
   import { formatDuration, STATUS_LABELS, summarize, type ServerOutcome } from "../lib/multi-exec";
+  import { errorText } from "../lib/errors";
 
   interface Props {
     command: string;
@@ -12,6 +13,9 @@
 
   let headingEl = $state<HTMLHeadingElement | null>(null);
   const labelOf = (id: string) => servers.find((s) => s.id === id)?.label ?? id;
+  // An unavailable server reports why as an error code, not as command output.
+  const shownOutput = (outcome: ServerOutcome) =>
+    outcome.status === "unavailable" ? errorText(outcome.output) : outcome.output;
 
   // Keyboard users land on the results once they arrive.
   $effect(() => {
@@ -19,7 +23,7 @@
   });
 
   async function copy(outcome: ServerOutcome) {
-    await navigator.clipboard?.writeText(outcome.output).catch(() => {});
+    await navigator.clipboard?.writeText(shownOutput(outcome)).catch(() => {});
   }
 </script>
 
@@ -35,7 +39,7 @@
       </summary>
       {#if outcome.output}
         {#if outcome.truncated}<p class="meta">Sortie tronquée : dernières lignes seulement.</p>{/if}
-        <pre class="mono">{outcome.output}</pre>
+        <pre class="mono">{shownOutput(outcome)}</pre>
         <button type="button" class="btn-ghost" onclick={() => copy(outcome)}>Copier la sortie</button>
       {:else}
         <p class="meta">Aucune sortie.</p>

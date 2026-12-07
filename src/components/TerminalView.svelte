@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "../lib/errors";
   import { onDestroy, onMount } from "svelte";
   import { Terminal } from "@xterm/xterm";
   import { FitAddon } from "@xterm/addon-fit";
@@ -115,7 +116,7 @@
       if (rootToken === null) {
         setTab({
           status: "error",
-          error: { code: "root_cancelled", message: "Connexion root annulée", fingerprint: null, expected: null },
+          error: { code: "root_cancelled", fingerprint: null, expected: null },
           exitStatus: null,
         });
         return;
@@ -265,7 +266,7 @@
 <section class="terminal-pane" class:hidden={!active} aria-label={`Terminal ${server.label}`}>
   {#if tab.error}
     <div class="term-alert" role="alert">
-      <strong>{tab.error.message}</strong>
+      <strong>{errorText(tab.error)}</strong>
       {#if tab.error.code === "host_key_mismatch"}
         <p>
           Quelqu'un peut se faire passer pour ce serveur. Vérifie l'empreinte avec l'administrateur avant de

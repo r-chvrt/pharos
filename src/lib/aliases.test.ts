@@ -1,6 +1,10 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 import { aliasErrorMessage, aliasListProblem, newAliasId, sortAliases } from "./aliases";
 import type { CommandAlias } from "./types";
+import { applyLanguage } from "./locale";
+
+// These assertions check the French texts.
+beforeAll(() => applyLanguage("fr"));
 
 const alias: CommandAlias = { id: "status", label: "État", command: "uptime" };
 

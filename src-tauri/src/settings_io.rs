@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
+use crate::i18n::{tr, Text};
 use crate::ssh::require_full;
 use crate::AppState;
 
@@ -48,7 +49,7 @@ pub async fn export_settings(
     let (tx, rx) = oneshot::channel();
     app.dialog()
         .file()
-        .set_title("Exporter les paramètres")
+        .set_title(tr(&app, Text::ExportSettings))
         .set_file_name(format!("pharos-export.{ext}"))
         .add_filter(ext.to_uppercase(), &[ext])
         .save_file(move |path| {
@@ -73,8 +74,11 @@ pub async fn import_settings(
     let (tx, rx) = oneshot::channel();
     app.dialog()
         .file()
-        .set_title("Importer des paramètres")
-        .add_filter("Export Pharos", &["json", "yaml", "yml", "txt", "conf"])
+        .set_title(tr(&app, Text::ImportSettings))
+        .add_filter(
+            tr(&app, Text::ExportFilter),
+            &["json", "yaml", "yml", "txt", "conf"],
+        )
         .pick_file(move |path| {
             let _ = tx.send(path);
         });
@@ -94,10 +98,7 @@ pub async fn import_settings(
     let content = std::fs::read_to_string(&path).map_err(|_| code(ConfigIoError::Unreadable))?;
     let doc = config_io::parse(&content, format).map_err(code)?;
     let result = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         // Work on a copy; memory is updated only once the file is written.
         let mut next = lock.clone();
         let report =

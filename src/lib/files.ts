@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { errorText, toCodedError } from "./errors";
 
 export const SFTP_EVENT = "pharos://sftp";
 
@@ -75,7 +76,8 @@ export function filterPreviewLines(text: string, query: string): string[] {
 
 export interface FsErrorView {
   code: string;
-  message: string;
+  /** Raw value (name, path, library message); the code is translated with errors.<code>. */
+  detail?: string | null;
 }
 
 /** A transfer in either direction. */
@@ -213,13 +215,12 @@ export function downloadLabel(d: DownloadEvent): string {
     case "cancelled":
       return "Annulé";
     case "error":
-      return d.error?.message ?? "Échec";
+      return d.error ? errorText(d.error) : errorText("transfer_failed");
   }
 }
 
 export function toFsError(err: unknown): FsErrorView {
-  if (err && typeof err === "object" && "code" in err && "message" in err) return err as FsErrorView;
-  return { code: "unknown", message: String(err) };
+  return toCodedError(err);
 }
 
 /**

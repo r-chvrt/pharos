@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { errorText } from "../lib/errors";
+  import type { MessageKey } from "../lib/i18n";
+  import { hasMessage, t, tn } from "../lib/locale";
   import { onMount } from "svelte";
   import type { SshServerConfig } from "../lib/types";
   import { formatBytes, formatUptime } from "../lib/format";
@@ -60,7 +63,7 @@
       onSnapshot?.(next);
       refreshedAt = Math.floor(Date.now() / 1000);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       loading = false;
     }
@@ -102,7 +105,10 @@
   }
 
   function missingLabel(source: DockerSourceSnapshot): string {
-    return `${source.missing.join(", ")} indisponible${source.missing.length === 1 ? "" : "s"}`;
+    const metrics = source.missing
+      .map((code) => (hasMessage(`dockerMetrics.${code}`) ? t(`dockerMetrics.${code}` as MessageKey) : code))
+      .join(", ");
+    return tn("dockerMetrics.unavailable", source.missing.length, { metrics });
   }
 
   function stateClass(state: DockerContainer["state"]): string {
@@ -179,7 +185,7 @@
 
           {#if source.status === "error"}
             <p class="banner error" role="alert">
-              {source.error ?? "Lecture impossible sur cette source."}
+              {source.error ? errorText(source.error) : "Lecture impossible sur cette source."}
             </p>
           {:else if source.status === "noCadvisor"}
             <p class="banner warn">
@@ -191,7 +197,7 @@
               <p class="banner warn" role="status">
                 Lecture partielle : {missingLabel(source)}. Les colonnes concernées affichent « — ».
                 {#if source.error}
-                  <span class="detail">Dernière erreur : {source.error}</span>
+                  <span class="detail">Dernière erreur : {errorText(source.error)}</span>
                 {/if}
               </p>
             {/if}

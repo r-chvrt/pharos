@@ -18,21 +18,25 @@ static SOURCE_SEQ: AtomicU64 = AtomicU64::new(1);
 const MAX_COMMAND_ALIASES: usize = 50;
 const MAX_ALIAS_LABEL_LEN: usize = 60;
 
+/// Displayed as `code` or `code: detail`: the interface translates the code
+/// (`errors.<code>`) and shows the detail as is.
 #[derive(Debug, Error)]
 pub enum ConfigError {
-    #[error("URL invalide : {0}")]
-    InvalidUrl(String),
-    #[error("Nom de source requis")]
+    /// The payload is the reason code (`url_empty`, `url_scheme`…).
+    #[error("{0}")]
+    InvalidUrl(&'static str),
+    #[error("source_name_required")]
     EmptyName,
-    #[error("Nom d'utilisateur requis pour l'authentification Basic")]
+    #[error("basic_username_required")]
     MissingUsername,
-    #[error("Erreur I/O de configuration : {0}")]
+    #[error("config_io: {0}")]
     Io(#[from] std::io::Error),
-    #[error("JSON de configuration invalide : {0}")]
+    #[error("config_json: {0}")]
     Json(#[from] serde_json::Error),
+    /// The payload is a stable error code.
     #[error("{0}")]
     Invalid(String),
-    #[error("Erreur du coffre d'identifiants : {0}")]
+    #[error("secret_store: {0}")]
     SecretStore(String),
 }
 
@@ -58,7 +62,7 @@ impl SecretStore for MemorySecretStore {
         let guard = self
             .entries
             .lock()
-            .map_err(|_| ConfigError::SecretStore("Verrou interne corrompu".to_string()))?;
+            .map_err(|_| ConfigError::SecretStore("poisoned lock".to_string()))?;
         Ok(guard.get(key).cloned())
     }
 
@@ -66,7 +70,7 @@ impl SecretStore for MemorySecretStore {
         let mut guard = self
             .entries
             .lock()
-            .map_err(|_| ConfigError::SecretStore("Verrou interne corrompu".to_string()))?;
+            .map_err(|_| ConfigError::SecretStore("poisoned lock".to_string()))?;
         guard.insert(key.to_string(), secret.to_string());
         Ok(())
     }
@@ -75,7 +79,7 @@ impl SecretStore for MemorySecretStore {
         let mut guard = self
             .entries
             .lock()
-            .map_err(|_| ConfigError::SecretStore("Verrou interne corrompu".to_string()))?;
+            .map_err(|_| ConfigError::SecretStore("poisoned lock".to_string()))?;
         guard.remove(key);
         Ok(())
     }
@@ -88,33 +92,25 @@ pub fn secret_key_for_source(source_id: &str) -> String {
 pub fn validate_source_url(raw: &str) -> Result<String, ConfigError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err(ConfigError::InvalidUrl("URL vide".to_string()));
+        return Err(ConfigError::InvalidUrl("url_empty"));
     }
-    let parsed = Url::parse(trimmed).map_err(|err| ConfigError::InvalidUrl(err.to_string()))?;
+    let parsed = Url::parse(trimmed).map_err(|_| ConfigError::InvalidUrl("url_parse"))?;
     match parsed.scheme() {
         "http" | "https" => {}
-        other => {
-            return Err(ConfigError::InvalidUrl(format!(
-                "schéma « {other} » refusé (http ou https uniquement)"
-            )))
-        }
+        _ => return Err(ConfigError::InvalidUrl("url_scheme")),
     }
     if !parsed.has_host() {
-        return Err(ConfigError::InvalidUrl("hôte manquant".to_string()));
+        return Err(ConfigError::InvalidUrl("url_host_missing"));
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(ConfigError::InvalidUrl(
-            "les identifiants dans l'URL ne sont pas autorisés".to_string(),
-        ));
+        return Err(ConfigError::InvalidUrl("url_credentials"));
     }
     if parsed.query().is_some()
         || parsed.fragment().is_some()
         || trimmed.contains('?')
         || trimmed.contains('#')
     {
-        return Err(ConfigError::InvalidUrl(
-            "les paramètres (?…) et fragments (#…) ne sont pas autorisés dans l'URL".to_string(),
-        ));
+        return Err(ConfigError::InvalidUrl("url_query"));
     }
     Ok(parsed.as_str().trim_end_matches('/').to_string())
 }
@@ -189,7 +185,7 @@ fn backup_corrupt_config(path: &Path) -> Result<String, std::io::Error> {
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::AlreadyExists,
-        "impossible de choisir un nom de sauvegarde libre",
+        "no free backup name",
     ))
 }
 
@@ -200,17 +196,14 @@ pub fn load_config_or_recover(path: &Path) -> ConfigLoadOutcome {
             warning: None,
         },
         Err(err) => {
+            // `code: detail`, translated by the interface.
             let warning = if path.exists() {
                 match backup_corrupt_config(path) {
-                    Ok(backup_name) => format!(
-                        "Configuration invalide ({err}). Sauvegarde créée : {backup_name}. Paramètres par défaut chargés."
-                    ),
-                    Err(backup_err) => format!(
-                        "Configuration invalide ({err}) ; impossible de la sauvegarder ({backup_err})."
-                    ),
+                    Ok(backup_name) => format!("config_recovered: {backup_name} ({err})"),
+                    Err(backup_err) => format!("config_backup_failed: {err} / {backup_err}"),
                 }
             } else {
-                format!("Impossible de charger la configuration : {err}")
+                format!("config_load_failed: {err}")
             };
             ConfigLoadOutcome {
                 config: AppConfig::default(),

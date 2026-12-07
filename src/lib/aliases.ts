@@ -1,18 +1,20 @@
+import { areaErrorText } from "./errors";
 import { commandProblem, MAX_COMMAND_LEN } from "./multi-exec";
 import type { CommandAlias } from "./types";
 
 export const MAX_ALIASES = 50;
 export const MAX_ALIAS_LABEL_LEN = 60;
 
-const ERROR_MESSAGES = {
-  alias_label_empty: "Saisis un libellé.",
-  alias_label_too_long: `Libellé trop long (${MAX_ALIAS_LABEL_LEN} caractères au plus).`,
-  alias_command_empty: "Saisis une commande.",
-  alias_command_too_long: `Commande trop longue (${MAX_COMMAND_LEN} octets au plus).`,
-  alias_command_multi_line: "Saisis une commande sur une seule ligne, sans caractère NUL.",
-  alias_command_sudo: "Retire sudo de la commande.",
-  alias_duplicate_id: "Deux alias ont le même identifiant.",
-  alias_too_many: `${MAX_ALIASES} alias au plus.`,
+/** Limit shown in each message (`{max}`), when the code has one. */
+const ERROR_LIMITS = {
+  alias_label_empty: undefined,
+  alias_label_too_long: MAX_ALIAS_LABEL_LEN,
+  alias_command_empty: undefined,
+  alias_command_too_long: MAX_COMMAND_LEN,
+  alias_command_multi_line: undefined,
+  alias_command_sudo: undefined,
+  alias_duplicate_id: undefined,
+  alias_too_many: MAX_ALIASES,
 };
 
 const COMMAND_PROBLEMS = {
@@ -22,7 +24,7 @@ const COMMAND_PROBLEMS = {
   sudo_refused: "alias_command_sudo",
 } as const;
 
-type AliasProblemCode = keyof typeof ERROR_MESSAGES;
+type AliasProblemCode = keyof typeof ERROR_LIMITS;
 
 export function aliasProblem(alias: Pick<CommandAlias, "label" | "command">): AliasProblemCode | null {
   const label = alias.label.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
@@ -47,7 +49,8 @@ export function aliasListProblem(aliases: readonly CommandAlias[]): AliasProblem
 
 export function aliasErrorMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
-  return Object.entries(ERROR_MESSAGES).find(([code]) => code === text)?.[1] ?? text;
+  const max = ERROR_LIMITS[text as AliasProblemCode];
+  return areaErrorText("alias", error, max === undefined ? undefined : { max });
 }
 
 export function sortAliases(aliases: readonly CommandAlias[]): CommandAlias[] {

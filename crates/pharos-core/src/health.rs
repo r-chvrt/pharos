@@ -1,4 +1,4 @@
-use crate::models::{HealthStatus, NodeMetrics, SourceSnapshot, Thresholds};
+use crate::models::{HealthStatus, Locale, NodeMetrics, SourceSnapshot, Thresholds};
 
 pub fn evaluate_node_health(node: &NodeMetrics, thresholds: &Thresholds) -> HealthStatus {
     if !node.up {
@@ -42,12 +42,83 @@ fn threshold_status(value: f64, warn: f64, crit: f64) -> HealthStatus {
     }
 }
 
-pub fn evaluate_fleet_health(sources: &[SourceSnapshot]) -> (HealthStatus, String) {
+/// Fleet status and the tray tooltip text, in the interface language.
+pub fn evaluate_fleet_health(sources: &[SourceSnapshot], locale: Locale) -> (HealthStatus, String) {
+    let (status, summary) = fleet_summary(sources);
+    (status, summary.text(locale))
+}
+
+enum FleetSummary {
+    NoSource,
+    SourcesUnreachable(usize),
+    NoServer,
+    Offline {
+        issues: usize,
+        ok: usize,
+        total: usize,
+    },
+    Critical(usize),
+    Warning(usize),
+    AllOk {
+        ok: usize,
+        total: usize,
+    },
+}
+
+impl FleetSummary {
+    fn text(&self, locale: Locale) -> String {
+        // One of two forms: singular for 1, plural otherwise (true for fr, en and es).
+        let pick = |n: usize, one: &str, other: &str| {
+            if n == 1 {
+                one.to_string()
+            } else {
+                other.replace("{n}", &n.to_string())
+            }
+        };
+        let body = match (locale, self) {
+            (Locale::Fr, Self::NoSource) => "aucune source configurée".to_string(),
+            (Locale::En, Self::NoSource) => "no source configured".to_string(),
+            (Locale::Es, Self::NoSource) => "ninguna fuente configurada".to_string(),
+            (Locale::Fr, Self::SourcesUnreachable(n)) => {
+                pick(*n, "1 source injoignable", "{n} sources injoignables")
+            }
+            (Locale::En, Self::SourcesUnreachable(n)) => {
+                pick(*n, "1 source unreachable", "{n} sources unreachable")
+            }
+            (Locale::Es, Self::SourcesUnreachable(n)) => {
+                pick(*n, "1 fuente inaccesible", "{n} fuentes inaccesibles")
+            }
+            (Locale::Fr, Self::NoServer) => "aucun serveur remonté".to_string(),
+            (Locale::En, Self::NoServer) => "no server reported".to_string(),
+            (Locale::Es, Self::NoServer) => "ningún servidor reportado".to_string(),
+            (Locale::Fr, Self::Offline { issues, ok, total }) => {
+                format!("{issues} hors ligne ({ok}/{total} OK)")
+            }
+            (Locale::En, Self::Offline { issues, ok, total }) => {
+                format!("{issues} offline ({ok}/{total} OK)")
+            }
+            (Locale::Es, Self::Offline { issues, ok, total }) => {
+                format!("{issues} sin conexión ({ok}/{total} OK)")
+            }
+            (Locale::Fr, Self::Critical(n)) => {
+                pick(*n, "1 alerte critique", "{n} alertes critiques")
+            }
+            (Locale::En, Self::Critical(n)) => pick(*n, "1 critical alert", "{n} critical alerts"),
+            (Locale::Es, Self::Critical(n)) => pick(*n, "1 alerta crítica", "{n} alertas críticas"),
+            (Locale::Fr, Self::Warning(n)) => pick(*n, "1 alerte", "{n} alertes"),
+            (Locale::En, Self::Warning(n)) => pick(*n, "1 alert", "{n} alerts"),
+            (Locale::Es, Self::Warning(n)) => pick(*n, "1 alerta", "{n} alertas"),
+            (Locale::Fr, Self::AllOk { ok, total }) => format!("{ok}/{total} serveurs OK"),
+            (Locale::En, Self::AllOk { ok, total }) => format!("{ok}/{total} servers OK"),
+            (Locale::Es, Self::AllOk { ok, total }) => format!("{ok}/{total} servidores OK"),
+        };
+        format!("Pharos — {body}")
+    }
+}
+
+fn fleet_summary(sources: &[SourceSnapshot]) -> (HealthStatus, FleetSummary) {
     if sources.is_empty() {
-        return (
-            HealthStatus::Unknown,
-            "Pharos — aucune source configurée".to_string(),
-        );
+        return (HealthStatus::Unknown, FleetSummary::NoSource);
     }
 
     let mut total_nodes = 0usize;
@@ -76,42 +147,34 @@ pub fn evaluate_fleet_health(sources: &[SourceSnapshot]) -> (HealthStatus, Strin
     if source_errors > 0 && total_nodes == 0 {
         return (
             HealthStatus::Offline,
-            format!("Pharos — {source_errors} source(s) injoignable(s)"),
+            FleetSummary::SourcesUnreachable(source_errors),
         );
     }
-
     if total_nodes == 0 {
-        return (
-            HealthStatus::Unknown,
-            "Pharos — aucun serveur remonté".to_string(),
-        );
+        return (HealthStatus::Unknown, FleetSummary::NoServer);
     }
-
     if offline_nodes > 0 || source_errors > 0 {
-        let issues = offline_nodes + source_errors;
         return (
             HealthStatus::Offline,
-            format!("Pharos — {issues} hors ligne ({ok_nodes}/{total_nodes} OK)"),
+            FleetSummary::Offline {
+                issues: offline_nodes + source_errors,
+                ok: ok_nodes,
+                total: total_nodes,
+            },
         );
     }
-
     if crit_nodes > 0 {
-        return (
-            HealthStatus::Critical,
-            format!("Pharos — {crit_nodes} alerte(s) critique(s)"),
-        );
+        return (HealthStatus::Critical, FleetSummary::Critical(crit_nodes));
     }
-
     if warn_nodes > 0 {
-        return (
-            HealthStatus::Warning,
-            format!("Pharos — {warn_nodes} alerte(s)"),
-        );
+        return (HealthStatus::Warning, FleetSummary::Warning(warn_nodes));
     }
-
     (
         HealthStatus::Ok,
-        format!("Pharos — {ok_nodes}/{total_nodes} serveurs OK"),
+        FleetSummary::AllOk {
+            ok: ok_nodes,
+            total: total_nodes,
+        },
     )
 }
 
@@ -171,9 +234,13 @@ mod tests {
 
     #[test]
     fn fleet_health_aggregates_statuses() {
-        let (st, msg) = evaluate_fleet_health(&[]);
+        let (st, msg) = evaluate_fleet_health(&[], Locale::Fr);
         assert_eq!(st, HealthStatus::Unknown);
-        assert!(msg.contains("aucune source"));
+        assert_eq!(msg, "Pharos — aucune source configurée");
+        assert_eq!(
+            evaluate_fleet_health(&[], Locale::En).1,
+            "Pharos — no source configured"
+        );
 
         let mut n1 = sample_node(true, 20.0, 40.0, 50.0);
         n1.status = HealthStatus::Ok;
@@ -190,8 +257,12 @@ mod tests {
             fetched_at_unix: 100,
             nodes: vec![n1, n2],
         };
-        let (st, msg) = evaluate_fleet_health(&[snap]);
+        let (st, msg) = evaluate_fleet_health(std::slice::from_ref(&snap), Locale::Fr);
         assert_eq!(st, HealthStatus::Warning);
-        assert!(msg.contains("1 alerte"));
+        assert_eq!(msg, "Pharos — 1 alerte");
+        assert_eq!(
+            evaluate_fleet_health(&[snap], Locale::Es).1,
+            "Pharos — 1 alerta"
+        );
     }
 }

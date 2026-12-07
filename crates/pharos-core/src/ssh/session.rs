@@ -127,25 +127,29 @@ struct SessionSlot {
     exec: Option<Arc<dyn RemoteExec>>,
 }
 
+/// Displayed as `code` or `code: detail`; the interface translates the code.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum SshError {
-    #[error("Hôte injoignable : {0}")]
+    #[error("unreachable: {0}")]
     Unreachable(String),
-    #[error("Délai dépassé : le serveur ne répond pas")]
+    #[error("timeout")]
     Timeout,
-    #[error("Authentification refusée par le serveur")]
+    #[error("auth_rejected")]
     AuthRejected,
-    #[error("Première connexion : vérifie l'empreinte {fingerprint} avant de l'épingler")]
+    #[error("host_key_unknown: {fingerprint}")]
     HostKeyUnknown { fingerprint: String },
-    #[error("Empreinte différente ! Attendue {expected}, reçue {actual}. Connexion refusée.")]
+    #[error("host_key_mismatch: {actual}")]
     HostKeyMismatch { expected: String, actual: String },
-    #[error("Clé SSH inutilisable : {0}")]
+    /// The payload is a code: `key_unreadable`, `key_format`…
+    #[error("{0}")]
     KeyUnusable(String),
+    /// The payload is a code: `password_missing`, `passphrase_missing`.
     #[error("{0}")]
     MissingSecret(String),
-    #[error("Configuration SSH : {0}")]
+    /// The payload is a code, or a `code: detail` text from another error.
+    #[error("{0}")]
     Config(String),
-    #[error("Erreur SSH : {0}")]
+    #[error("protocol: {0}")]
     Protocol(String),
 }
 
@@ -164,6 +168,18 @@ impl SshError {
         }
     }
 
+    /// `code` as sent to the interface: the code part of the text for coded payloads.
+    fn ui_code(&self) -> String {
+        match self {
+            Self::KeyUnusable(_) | Self::MissingSecret(_) | Self::Config(_) => {
+                let text = self.to_string();
+                text.split_once(": ")
+                    .map_or(text.clone(), |(code, _)| code.to_string())
+            }
+            _ => self.code().to_string(),
+        }
+    }
+
     pub fn view(&self) -> SshErrorView {
         let (fingerprint, expected) = match self {
             Self::HostKeyUnknown { fingerprint } => (Some(fingerprint.clone()), None),
@@ -173,8 +189,8 @@ impl SshError {
             _ => (None, None),
         };
         SshErrorView {
-            code: self.code(),
-            message: self.to_string(),
+            code: self.ui_code(),
+            detail: crate::ssh::sftp::error_detail(&self.to_string()),
             fingerprint,
             expected,
         }
@@ -185,8 +201,9 @@ impl SshError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SshErrorView {
-    pub code: &'static str,
-    pub message: String,
+    pub code: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
     pub fingerprint: Option<String>,
     pub expected: Option<String>,
 }
@@ -203,11 +220,7 @@ pub trait SshTransport: Send + Sync + 'static {
         req: ConnectRequest,
     ) -> BoxFuture<'static, Result<Arc<dyn RemoteExec>, SshError>> {
         let _ = req;
-        Box::pin(async {
-            Err(SshError::Config(
-                "connexion sans terminal indisponible".into(),
-            ))
-        })
+        Box::pin(async { Err(SshError::Config("exec_unsupported".into())) })
     }
 }
 
@@ -348,10 +361,10 @@ impl SessionManager {
     fn sender(&self, session_id: u64) -> Result<mpsc::Sender<ShellInput>, String> {
         self.sessions
             .lock()
-            .map_err(|_| "Verrou des sessions indisponible".to_string())?
+            .map_err(|_| "sessions_lock".to_string())?
             .get(&session_id)
             .map(|slot| slot.input.clone())
-            .ok_or_else(|| "Session fermée".to_string())
+            .ok_or_else(|| "session_closed".to_string())
     }
 
     pub async fn write(&self, session_id: u64, data: Vec<u8>) -> Result<(), String> {
@@ -361,7 +374,7 @@ impl SessionManager {
         self.sender(session_id)?
             .send(ShellInput::Data(data))
             .await
-            .map_err(|_| "Session fermée".to_string())
+            .map_err(|_| "session_closed".to_string())
     }
 
     pub async fn resize(&self, session_id: u64, cols: u16, rows: u16) -> Result<(), String> {
@@ -370,7 +383,7 @@ impl SessionManager {
         self.sender(session_id)?
             .send(ShellInput::Resize { cols, rows })
             .await
-            .map_err(|_| "Session fermée".to_string())
+            .map_err(|_| "session_closed".to_string())
     }
 
     pub async fn close(&self, session_id: u64) {
@@ -384,14 +397,14 @@ impl SessionManager {
         let map = self
             .sessions
             .lock()
-            .map_err(|_| "Verrou des sessions indisponible".to_string())?;
+            .map_err(|_| "sessions_lock".to_string())?;
         let slot = map
             .get(&session_id)
-            .ok_or_else(|| "Session fermée : reconnecte le terminal".to_string())?;
+            .ok_or_else(|| "session_closed".to_string())?;
         let fs = slot
             .fs
             .clone()
-            .ok_or_else(|| "Session pas encore connectée".to_string())?;
+            .ok_or_else(|| "session_not_ready".to_string())?;
         Ok((slot.server_id.clone(), fs))
     }
 
@@ -428,7 +441,7 @@ impl SessionManager {
 pub fn decode_input(data_b64: &str) -> Result<Vec<u8>, String> {
     base64::engine::general_purpose::STANDARD
         .decode(data_b64)
-        .map_err(|_| "Données terminal invalides".to_string())
+        .map_err(|_| "terminal_input_invalid".to_string())
 }
 
 #[cfg(test)]
@@ -734,8 +747,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"sessionId":1,"serverId":"zephyr","type":"error","error":{"code":"auth_rejected","message":"Authentification refusée par le serveur","fingerprint":null,"expected":null}}"#
+            r#"{"sessionId":1,"serverId":"zephyr","type":"error","error":{"code":"auth_rejected","fingerprint":null,"expected":null}}"#
         );
+        let unreachable = SshError::Unreachable("connection refused".into()).view();
+        assert_eq!(unreachable.code, "unreachable");
+        assert_eq!(unreachable.detail.as_deref(), Some("connection refused"));
     }
 
     #[tokio::test]

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "../lib/errors";
   import { onDestroy, onMount, tick } from "svelte";
   import { formatBytes } from "../lib/format";
   import {
@@ -152,7 +153,7 @@
     if (err.code === "not_text") {
       return "Ce fichier n'est pas du texte lisible : contenu binaire ou encodage autre qu'UTF-8.";
     }
-    return err.message;
+    return errorText(err);
   }
 
   async function openPreview(entry: RemoteEntry) {
@@ -291,7 +292,7 @@
     </div>
 
     {#if error}
-      <p class="files-error" role="alert">{error.message}</p>
+      <p class="files-error" role="alert">{errorText(error)}</p>
     {/if}
     {#if listing?.truncated}
       <p class="files-truncated" role="status">

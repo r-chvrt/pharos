@@ -98,7 +98,7 @@ fn save_now(window: &Window) {
     };
     let geometry = window_geometry::remember(window_geometry::load(&state.path), current);
     if let Err(err) = window_geometry::save(&state.path, &geometry) {
-        eprintln!("Pharos: géométrie de la console non enregistrée : {err}");
+        eprintln!("Pharos: console geometry not saved: {err}");
     }
 }
 

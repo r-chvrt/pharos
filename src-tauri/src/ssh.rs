@@ -31,6 +31,8 @@ use pharos_core::ssh::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+use crate::i18n::{tr, Text};
 use tokio::sync::oneshot;
 
 use crate::AppState;
@@ -74,10 +76,7 @@ fn update_config<T>(
     change: impl FnOnce(&mut AppConfig) -> Result<T, String>,
 ) -> Result<AppConfig, String> {
     let saved = {
-        let mut lock = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
         let mut next = lock.clone();
         change(&mut next)?;
         let normalized = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
@@ -124,7 +123,7 @@ pub fn trust_ssh_host_key(
             .ssh_servers
             .iter_mut()
             .find(|s| s.id == server_id)
-            .ok_or_else(|| "Serveur SSH introuvable".to_string())?;
+            .ok_or_else(|| "server_not_found".to_string())?;
         pin_host_key(server, &fingerprint).map_err(|e| e.to_string())
     })
 }
@@ -133,12 +132,12 @@ fn find_server(state: &AppState, server_id: &str) -> Result<SshServerConfig, Ssh
     state
         .config
         .lock()
-        .map_err(|_| SshError::Config("verrou indisponible".into()))?
+        .map_err(|_| SshError::Config("config_lock".into()))?
         .ssh_servers
         .iter()
         .find(|s| s.id == server_id)
         .cloned()
-        .ok_or_else(|| SshError::Config("serveur introuvable".into()))
+        .ok_or_else(|| SshError::Config("server_not_found".into()))
 }
 
 fn build_request(
@@ -157,12 +156,12 @@ fn build_request(
         None
     };
     let auth = match server.auth_method {
-        SshAuthMethod::Password => ResolvedAuth::Password(secret.ok_or_else(|| {
-            SshError::MissingSecret("Mot de passe non enregistré pour ce serveur".into())
-        })?),
+        SshAuthMethod::Password => ResolvedAuth::Password(
+            secret.ok_or_else(|| SshError::MissingSecret("password_missing".into()))?,
+        ),
         SshAuthMethod::Key => {
-            let dir = default_ssh_dir()
-                .ok_or_else(|| SshError::Config("dossier utilisateur introuvable".into()))?;
+            let dir =
+                default_ssh_dir().ok_or_else(|| SshError::Config("home_dir_missing".into()))?;
             let name = server.key_path.as_deref().unwrap_or("");
             let path =
                 resolve_key_path(&dir, name).map_err(|e| SshError::KeyUnusable(e.to_string()))?;
@@ -203,9 +202,7 @@ pub async fn test_ssh_server(
     let request = find_server(&state, &server_id).and_then(|server| {
         if is_root(&server) {
             // Every root connection goes through the confirmation panel.
-            return Err(SshError::Config(
-                "pas de test en root : utilise « Connecter » (confirmation requise)".into(),
-            ));
+            return Err(SshError::Config("root_no_test".into()));
         }
         build_request(&state, server, 80, 24)
     });
@@ -240,7 +237,7 @@ pub struct Console {
 fn audit(app: &AppHandle, event: &str, server: &SshServerConfig) -> Result<(), String> {
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
     append_audit(&dir.join("audit.log"), event, server)
-        .map_err(|e| format!("Journal d'audit indisponible : {e}"))
+        .map_err(|e| format!("audit_unavailable: {e}"))
 }
 
 #[derive(Serialize)]
@@ -545,15 +542,12 @@ fn multi_exec_source(
     {
         SessionLookup::Match(exec) => ExecSource::Session(exec),
         SessionLookup::Unreadable => {
-            return ExecSource::Unavailable("état des sessions illisible".to_string())
+            return ExecSource::Unavailable("sessions_unreadable".to_string())
         }
         // No terminal, or one opened before the sheet changed.
         SessionLookup::None | SessionLookup::Stale => {
             if root && !server.skip_root_confirm {
-                return ExecSource::Unavailable(
-                    "root : ouvre d'abord le terminal de ce serveur (confirmation de 5 s)"
-                        .to_string(),
-                );
+                return ExecSource::Unavailable("root_open_terminal_first".to_string());
             }
             match build_request(state, server.clone(), 80, 24) {
                 Ok(req) => ExecSource::Connect(state.ssh.transport().open_exec(req)),
@@ -660,7 +654,7 @@ pub(crate) fn require_full(window: &tauri::WebviewWindow) -> Result<(), String> 
     if window.label() == FULL_WINDOW {
         Ok(())
     } else {
-        Err("Commande réservée à la console".to_string())
+        Err("console_only".to_string())
     }
 }
 
@@ -689,12 +683,12 @@ fn server_roots(state: &AppState, server_id: &str) -> Result<Vec<String>, FsErro
     state
         .config
         .lock()
-        .map_err(|_| fs_view("verrou configuration".into()))?
+        .map_err(|_| fs_view("config lock".into()))?
         .ssh_servers
         .iter()
         .find(|s| s.id == server_id)
         .map(|s| s.sftp_roots.clone())
-        .ok_or_else(|| fs_view("serveur introuvable".into()))
+        .ok_or_else(|| fs_view("server not found".into()))
 }
 
 fn session_files(
@@ -766,7 +760,7 @@ async fn ask_save_path(app: &AppHandle, file_name: &str) -> Option<PathBuf> {
     let (tx, rx) = oneshot::channel();
     app.dialog()
         .file()
-        .set_title("Enregistrer sous")
+        .set_title(tr(app, Text::SaveAs))
         .set_file_name(file_name)
         .save_file(move |path| {
             let _ = tx.send(path);
@@ -774,15 +768,16 @@ async fn ask_save_path(app: &AppHandle, file_name: &str) -> Option<PathBuf> {
     rx.await.ok().flatten()?.into_path().ok()
 }
 
-async fn confirm(app: &AppHandle, title: &str, message: String, ok_label: &str) -> bool {
+/// Asks before replacing files; the confirm button reads "Replace".
+async fn confirm(app: &AppHandle, title: String, message: String) -> bool {
     let (tx, rx) = oneshot::channel();
     app.dialog()
         .message(message)
         .title(title)
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            ok_label.into(),
-            "Annuler".into(),
+            tr(app, Text::Replace),
+            tr(app, Text::Cancel),
         ))
         .show(move |ok| {
             let _ = tx.send(ok);
@@ -866,8 +861,8 @@ pub async fn sftp_download(
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
-        let question = format!("« {shown} » existe déjà. Le remplacer ?");
-        if !confirm(&app, "Fichier existant", question, "Remplacer").await {
+        let question = tr(&app, Text::ReplaceLocal).replace("{name}", &shown);
+        if !confirm(&app, tr(&app, Text::ExistingFileTitle), question).await {
             return Ok(None);
         }
     }
@@ -928,7 +923,7 @@ pub fn sftp_cancel(
     if let Some(flag) = console
         .running
         .lock()
-        .map_err(|_| "Verrou indisponible".to_string())?
+        .map_err(|_| "config_lock".to_string())?
         .get(&download_id)
     {
         flag.store(true, Ordering::Relaxed);
@@ -940,11 +935,11 @@ pub fn sftp_cancel(
 // The only command that writes on a server. It refuses unless the server's
 // switch is on *now* and the session was opened with it.
 
-fn upload_server(state: &AppState, session_id: u64) -> Result<SshServerConfig, FsErrorView> {
-    let (server_id, _) = state.ssh.files(session_id).map_err(fs_view)?;
-    let server = find_server(state, &server_id).map_err(|e| fs_view(e.to_string()))?;
+fn upload_server(state: &AppState, session_id: u64) -> Result<SshServerConfig, FsError> {
+    let (server_id, _) = state.ssh.files(session_id).map_err(FsError::Unavailable)?;
+    let server = find_server(state, &server_id).map_err(|e| FsError::Unavailable(e.to_string()))?;
     if !server.may_upload() {
-        return Err(FsError::Other("envoi désactivé pour ce serveur".into()).view());
+        return Err(FsError::UploadDisabled);
     }
     Ok(server)
 }
@@ -979,10 +974,11 @@ pub async fn sftp_upload(
     dir: String,
 ) -> Result<Vec<u64>, FsErrorView> {
     require_full(&window).map_err(fs_view)?;
-    let server = upload_server(&state, session_id)?;
-    let target: Arc<dyn UploadTarget> = state.ssh.uploader(session_id).ok_or_else(|| {
-        FsError::Other("reconnecte le terminal pour activer l'envoi".into()).view()
-    })?;
+    let server = upload_server(&state, session_id).map_err(|e| e.view())?;
+    let target: Arc<dyn UploadTarget> = state
+        .ssh
+        .uploader(session_id)
+        .ok_or_else(|| FsError::UploadNeedsReconnect.view())?;
     let (fs, roots) = session_files(&state, session_id)?;
     let browser = console
         .roots
@@ -991,7 +987,12 @@ pub async fn sftp_upload(
         .map_err(|e| e.view())?;
     let dir = browser.resolve(&dir).await.map_err(|e| e.view())?.0;
 
-    let picked = pick_files(&app, format!("Envoyer vers {}:{dir}", server.label)).await;
+    let target_label = format!("{}:{dir}", server.label);
+    let picked = pick_files(
+        &app,
+        tr(&app, Text::UploadTo).replace("{target}", &target_label),
+    )
+    .await;
     let mut plans: Vec<(PathBuf, UploadPlan)> = Vec::new();
     for local in picked {
         let plan = plan_upload(&browser, target.as_ref(), &local, &dir)
@@ -1012,14 +1013,22 @@ pub async fn sftp_upload(
             .collect::<Vec<_>>()
             .join("\n");
         if existing.len() > 10 {
-            names.push_str(&format!("\n… et {} autres", existing.len() - 10));
+            let more =
+                tr(&app, Text::MoreFiles).replace("{count}", &(existing.len() - 10).to_string());
+            names.push('\n');
+            names.push_str(&more);
         }
-        let question = format!(
-            "{} fichier(s) existent déjà sur {} dans {dir} :\n{names}\n\nLes remplacer ?",
-            existing.len(),
-            server.label
-        );
-        if !confirm(&app, "Remplacer sur le serveur ?", question, "Remplacer").await {
+        let template = if existing.len() == 1 {
+            Text::ReplaceRemoteOne
+        } else {
+            Text::ReplaceRemoteMany
+        };
+        let question = tr(&app, template)
+            .replace("{count}", &existing.len().to_string())
+            .replace("{server}", &server.label)
+            .replace("{dir}", &dir)
+            .replace("{names}", &names);
+        if !confirm(&app, tr(&app, Text::ReplaceRemoteTitle), question).await {
             return Ok(Vec::new());
         }
     }
@@ -1064,8 +1073,7 @@ pub async fn sftp_upload(
             let result = async {
                 let _permit = gate.acquire(|| concurrency(&app), &cancel).await?;
                 // The switch may have been turned off while the file was queued.
-                upload_server(&app.state::<AppState>(), session_id)
-                    .map_err(|e| FsError::Other(e.message))?;
+                upload_server(&app.state::<AppState>(), session_id)?;
                 upload(target.as_ref(), &local, &plan, replace, &cancel, &progress).await
             }
             .await;

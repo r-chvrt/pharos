@@ -22,10 +22,7 @@ struct Spawned {
 pub async fn docker_snapshot(state: State<'_, AppState>) -> Result<DockerSnapshot, String> {
     let now = current_unix_secs();
     let sources: Vec<SourceConfig> = {
-        let config = state
-            .config
-            .lock()
-            .map_err(|_| "Verrou configuration indisponible".to_string())?;
+        let config = state.config.lock().map_err(|_| "config_lock".to_string())?;
         config
             .sources
             .iter()
@@ -45,11 +42,7 @@ pub async fn docker_snapshot(state: State<'_, AppState>) -> Result<DockerSnapsho
                 Err(err) => {
                     rows.push((
                         index,
-                        DockerSourceSnapshot::failed(
-                            &source,
-                            now,
-                            format!("Coffre de secrets indisponible : {err}"),
-                        ),
+                        DockerSourceSnapshot::failed(&source, now, err.to_string()),
                     ));
                     continue;
                 }
@@ -76,11 +69,7 @@ pub async fn docker_snapshot(state: State<'_, AppState>) -> Result<DockerSnapsho
             Ok(snapshot) => rows.push((task.index, snapshot)),
             Err(err) => rows.push((
                 task.index,
-                DockerSourceSnapshot::failed(
-                    &task.source,
-                    now,
-                    format!("Lecture interrompue : {err}"),
-                ),
+                DockerSourceSnapshot::failed(&task.source, now, format!("task_interrupted: {err}")),
             )),
         }
     }

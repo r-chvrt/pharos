@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "./backend";
 import type { DockerContainer } from "./docker";
 import type { SshServerConfig } from "./types";
+import { areaErrorText, errorText } from "./errors";
 
 export interface SshDockerContainer {
   /** 12 hex characters. */
@@ -76,18 +77,12 @@ export function dockerAllowRootPatch(value: boolean, touched: boolean): boolean 
   return touched ? value : undefined;
 }
 
-const ERROR_MESSAGES: Record<string, string> = {
-  docker_unavailable: "Docker non accessible pour ce compte.",
-  root_refused: "Docker par SSH est refusé pour le compte root (active l'option dans Paramètres → Général).",
-  ssh_unavailable: "Connexion SSH indisponible : connecte le terminal puis réessaie.",
-  invalid_argument: "Requête refusée : identifiant de conteneur invalide.",
-  timeout: "Docker n'a pas répondu en 15 s.",
-};
+const ERROR_CODES = ["docker_unavailable", "root_refused", "ssh_unavailable", "invalid_argument", "timeout"];
 
 export function dockerErrorMessage(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
-  const code = Object.keys(ERROR_MESSAGES).find((key) => text.includes(key));
-  return code ? ERROR_MESSAGES[code] : text;
+  const code = ERROR_CODES.find((key) => text.includes(key));
+  return code ? areaErrorText("docker", code) : errorText(err);
 }
 
 function fold(value: string): string {

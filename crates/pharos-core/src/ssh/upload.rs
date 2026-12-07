@@ -45,9 +45,7 @@ pub fn validate_upload_name(name: &str) -> Result<(), FsError> {
         || name.contains(['/', '\0', '\n', '\r'])
         || name.starts_with(TEMP_PREFIX);
     if bad {
-        return Err(FsError::InvalidPath(format!(
-            "nom de fichier refusé : {name}"
-        )));
+        return Err(FsError::UploadNameRefused(name.to_string()));
     }
     Ok(())
 }
@@ -79,37 +77,25 @@ pub async fn plan_upload(
     let (dir, _root) = browser.resolve(remote_dir).await?;
     match target.lstat(dir.clone()).await? {
         Some(a) if a.kind == EntryKind::Dir => {}
-        _ => {
-            return Err(FsError::InvalidPath(
-                "la destination n'est pas un dossier".into(),
-            ))
-        }
+        _ => return Err(FsError::NotADir),
     }
     let name = local
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| FsError::InvalidPath("nom de fichier local illisible".into()))?
+        .ok_or_else(|| FsError::InvalidPath(local.to_string_lossy().into_owned()))?
         .to_string();
     validate_upload_name(&name)?;
     let meta = std::fs::metadata(local).map_err(|e| FsError::LocalIo(e.to_string()))?;
     if !meta.is_file() {
-        return Err(FsError::InvalidPath("seuls les fichiers s'envoient".into()));
+        return Err(FsError::NotAFile);
     }
     let dest = join_remote(&dir, &name);
     let existing_mode = match target.lstat(dest.clone()).await? {
         None => None,
         Some(a) => match a.kind {
             EntryKind::File => Some(a.mode.unwrap_or(DEFAULT_MODE) & 0o777),
-            EntryKind::Dir => {
-                return Err(FsError::InvalidPath(format!(
-                    "« {name} » est un dossier sur le serveur"
-                )))
-            }
-            _ => {
-                return Err(FsError::InvalidPath(format!(
-                    "« {name} » est un lien ou un fichier spécial : envoi refusé"
-                )))
-            }
+            EntryKind::Dir => return Err(FsError::RemoteIsDir(name.clone())),
+            _ => return Err(FsError::RemoteSpecial(name.clone())),
         },
     };
     Ok(UploadPlan {
@@ -158,9 +144,7 @@ pub async fn upload(
         };
         if n == 0 {
             break if sent < plan.size {
-                Err(FsError::Interrupted(
-                    "le fichier local a changé pendant l'envoi".into(),
-                ))
+                Err(FsError::LocalChanged)
             } else {
                 Ok(())
             };

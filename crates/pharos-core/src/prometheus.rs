@@ -24,15 +24,16 @@ const EXCLUDED_MOUNT_PREFIXES: [&str; 7] = [
     "/snap",
 ];
 
+/// Displayed as `code: detail`; the interface translates the code.
 #[derive(Debug, Error)]
 pub enum PromError {
-    #[error("URL invalide : {0}")]
+    #[error("prom_url: {0}")]
     InvalidUrl(String),
-    #[error("Requête réseau impossible : {0}")]
+    #[error("prom_network: {0}")]
     Request(#[from] reqwest::Error),
-    #[error("Prometheus a répondu HTTP {0}")]
+    #[error("prom_http: {0}")]
     HttpStatus(u16),
-    #[error("Erreur API Prometheus : {0}")]
+    #[error("prom_api: {0}")]
     Api(String),
 }
 
@@ -105,7 +106,7 @@ impl PrometheusClient {
         let body: PromApiResponse<PromVectorSample> = res.json().await?;
         if body.status != "success" {
             return Err(PromError::Api(
-                body.error.unwrap_or_else(|| "statut invalide".to_string()),
+                body.error.unwrap_or_else(|| "bad status".to_string()),
             ));
         }
         Ok(body.data.map(|d| d.result).unwrap_or_default())
@@ -139,7 +140,7 @@ impl PrometheusClient {
         let body: PromApiResponse<PromMatrixSample> = res.json().await?;
         if body.status != "success" {
             return Err(PromError::Api(
-                body.error.unwrap_or_else(|| "statut invalide".to_string()),
+                body.error.unwrap_or_else(|| "bad status".to_string()),
             ));
         }
         Ok(body.data.map(|d| d.result).unwrap_or_default())
