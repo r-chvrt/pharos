@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
 ### Added
 
 - Keyboard shortcuts in the console: `Ctrl+Tab` / `Ctrl+Shift+Tab` (or `Ctrl+PageDown` / `Ctrl+PageUp`) cycle through open SSH sessions, `Ctrl+Shift+1`–`9` open the matching server of the sidebar, and `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` switch tool tabs. They are caught before the terminal, so they never reach the remote shell; AltGr combinations stay untouched. The list is shown in Settings → Terminal.
@@ -109,7 +111,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/r-chvrt/pharos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/r-chvrt/pharos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/r-chvrt/pharos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/r-chvrt/pharos/releases/tag/v0.2.0

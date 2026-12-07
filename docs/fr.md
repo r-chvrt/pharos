@@ -13,7 +13,7 @@ other_language: /
 - [Console serveur](#console-serveur)
 - [Sécurité et sauvegardes](#sécurité-et-sauvegardes)
 - [Dépannage](#dépannage)
-- [Changements prévus pour la 0.5](#changements-prévus-pour-la-05)
+- [Nouveautés de la 0.5](#nouveautés-de-la-05)
 
 ## Installation
 
@@ -68,9 +68,9 @@ Pharos utilise les données du collecteur pour l’état des hôtes, le CPU, la 
 - **Accès Docker refusé.** Vérifie les droits du compte SSH avec l’administrateur du serveur.
 - **Clé SSH modifiée.** Compare l’empreinte affichée avec celle de l’administrateur avant de modifier la fiche.
 
-## Changements prévus pour la 0.5
+## Nouveautés de la 0.5
 
-Le guide ci-dessus correspond à la version 0.4 publiée. Cette section décrit les fonctions du candidat à la 0.5.
+Ces fonctions sont arrivées avec la version 0.5. Les sections précédentes décrivent le reste de l’application.
 
 - **Paramètres → Supervision** regroupe le collecteur Prometheus, la fréquence de collecte, les seuils et le widget. Le tableau **Serveurs suivis** règle séparément la présence dans le widget et les alertes. Renseigne **Sonde Prometheus** dans une fiche SSH pour la relier aux métriques du collecteur.
 - **Paramètres → Général** regroupe la langue (français, anglais, espagnol, allemand, portugais brésilien, italien et néerlandais), l’apparence, la sécurité et l’import/export. Les réglages d’apparence couvrent notamment l’accent, le fond et les animations.

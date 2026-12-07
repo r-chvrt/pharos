@@ -13,7 +13,7 @@ other_language: /fr.html
 - [Server console](#server-console)
 - [Security and backups](#security-and-backups)
 - [Troubleshooting](#troubleshooting)
-- [Changes planned for 0.5](#changes-planned-for-05)
+- [New in 0.5](#new-in-05)
 
 ## Installation
 
@@ -68,9 +68,9 @@ Pharos uses the collector’s data for availability, CPU, load, memory, disk and
 - **Docker access denied.** Check the SSH account’s Docker permissions with the server administrator.
 - **SSH key changed.** Compare the reported fingerprint with the administrator’s before editing the server entry.
 
-## Changes planned for 0.5
+## New in 0.5
 
-The 0.4 guide above applies to the published release. These instructions describe features in the 0.5 candidate.
+These features were added in version 0.5. The sections above describe the rest of the application.
 
 - **Settings → Monitoring** groups the Prometheus collector, collection interval, alert thresholds and widget. The **Monitored servers** table controls widget visibility and alerts independently. Fill in **Prometheus probe** on an SSH server’s entry to associate it with the collector’s metrics.
 - **Settings → General** groups language (French, English, Spanish, German, Brazilian Portuguese, Italian and Dutch), appearance, security and import/export. Appearance includes accent color, background and animation settings.
