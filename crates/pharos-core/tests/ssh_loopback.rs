@@ -1110,7 +1110,10 @@ async fn explicit_upload_is_the_only_possible_write() {
         let err = plan_upload(&browser, target.as_ref(), &file, "/home/deploy")
             .await
             .unwrap_err();
-        assert!(matches!(err, FsError::InvalidPath(_)), "{name}: {err:?}");
+        assert!(
+            matches!(err, FsError::RemoteIsDir(_) | FsError::RemoteSpecial(_)),
+            "{name}: {err:?}"
+        );
     }
 
     // Only temporary files were ever opened, renamed or removed.
