@@ -1,0 +1,78 @@
+---
+title: Pharos user guide
+lang: en
+other_language: /fr.html
+---
+
+# Pharos user guide
+
+[Français](fr.md) · [Development](development.md) · [Releases](https://github.com/r-chvrt/pharos/releases)
+
+- [Installation](#installation)
+- [Monitoring](#monitoring)
+- [Server console](#server-console)
+- [Security and backups](#security-and-backups)
+- [Troubleshooting](#troubleshooting)
+- [Changes planned for 0.5](#changes-planned-for-05)
+
+## Installation
+
+Download the package and `SHA256SUMS.txt` from the [same release](https://github.com/r-chvrt/pharos/releases/latest).
+
+- **Windows 10 or 11, x64.** Run the `.exe` installer. Installation is per user. Pharos uses WebView2, which the installer can install on Windows 10.
+- **Debian or Ubuntu, x64.** Run `sudo apt install ./Pharos_x.y.z_amd64.deb` with the downloaded filename. Use a distribution that provides WebKitGTK 4.1.
+- **Other Linux distributions, x64.** Give the downloaded AppImage execute permission with `chmod +x Pharos_x.y.z_amd64.AppImage`, then run it. An AppIndicator-compatible notification area and an unlocked Secret Service are needed for the tray and saved credentials, respectively.
+
+Before installing, compare the SHA-256 hash with the line for your package in `SHA256SUMS.txt`. A mismatch means you should download the file again before installing.
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\Pharos_x.y.z_x64-setup.exe
+```
+
+```sh
+sha256sum Pharos_x.y.z_amd64.deb
+```
+
+Replace the example filenames with the package you downloaded.
+
+## Monitoring
+
+1. Set up Prometheus to scrape `node_exporter` on the machines you want to monitor.
+2. Open **Settings** from the Pharos tray menu. Add the URL of the Prometheus server or compatible aggregator, such as promxy, under **Prometheus sources**.
+3. Test the connection and discover the servers. Give each machine a recognizable name and hide entries you do not need.
+4. Enable the desktop widget if you want to keep monitoring visible. Use the tray menu to open the quick overview and see the recent metrics.
+
+Pharos uses the collector’s data for availability, CPU, load, memory, disk and network. Missing targets are shown as offline. Monitoring and SSH are configured separately.
+
+## Server console
+
+- **SSH.** Add a server with its hostname, port, account and authentication method. Compare the host fingerprint with the one supplied by the administrator before accepting it. Open the server to start a terminal. Use `Ctrl+Shift+C` and `Ctrl+Shift+V` for terminal copy and paste.
+- **SFTP.** Browse, download and preview text files up to 1 MiB. To upload, enable uploads for the server and use a non-root session. Uploads use a temporary file before renaming it to the destination.
+- **Docker.** In an SSH session, open the Docker tab to read container states, health and logs. The SSH account needs access to Docker. The separate cAdvisor metrics view uses Prometheus and estimates activity from the last observation.
+- **Commands across servers.** Select the servers, enter a single-line command and review the confirmation. Each server has its own status, exit code, output and duration. Pharos can reuse an open terminal connection. A command may continue on the server after Pharos stops waiting for it.
+- **sudo.** Pharos offers this for one server at a time when the SSH account belongs to `sudo` or `wheel`. Enter the password for each run.
+
+## Security and backups
+
+- SSH passwords, passphrases and Prometheus tokens are stored in Windows Credential Manager or Linux Secret Service. Keep the system vault unlocked when Pharos needs to fetch saved credentials.
+- Pharos remembers the SSH host key after validation and refuses a different key. Verify an expected key change through a trusted channel before updating the fingerprint.
+- Root SSH requires opt-in for the server, key authentication and an advance fingerprint. Root connections are audited. Docker and group commands have separate permissions. Group commands never preselect root servers.
+- Use **Settings → General → Import / Export** to back up SSH entries, application settings or both. Exports omit secrets and SSH keys. **Merge** adds or updates entries. **Replace** also removes entries absent from the file. Imports cannot grant new root or upload permissions.
+
+## Troubleshooting
+
+- **Tray icon missing on Linux.** Check your desktop’s AppIndicator support. On GNOME, use an AppIndicator-compatible extension. If a click on the icon does nothing, use its context menu.
+- **Saved credentials unavailable.** On Windows, check that you are using the same account that saved them in Credential Manager. On Linux, unlock your desktop Secret Service, such as GNOME Keyring or KWallet.
+- **AppImage fails to start.** Check WebKitGTK 4.1 and FUSE support. On Debian or Ubuntu, you can use the `.deb` instead.
+- **No monitoring data.** From the same computer, check the collector URL, authentication and target status in Prometheus. Check that the collector is scraping `node_exporter`.
+- **Docker access denied.** Check the SSH account’s Docker permissions with the server administrator.
+- **SSH key changed.** Compare the reported fingerprint with the administrator’s before editing the server entry.
+
+## Changes planned for 0.5
+
+The 0.4 guide above applies to the published release. These instructions describe features in the 0.5 candidate.
+
+- **Settings → Monitoring** groups the Prometheus collector, collection interval, alert thresholds and widget. The **Monitored servers** table controls widget visibility and alerts independently. Fill in **Prometheus probe** on an SSH server’s entry to associate it with the collector’s metrics.
+- **Settings → General** groups language (French, English, Spanish, German, Brazilian Portuguese, Italian and Dutch), appearance, security and import/export. Appearance includes accent color, background and animation settings.
+- **Settings → General → Security** can lock the console at startup, on demand and after inactivity. The system vault holds an Argon2id password hash. The tray overview and widget remain visible while the console is locked. The lock controls access to the console and leaves local files unencrypted.
+- In the command library, choose a built-in example or an alias to fill in the command. Review it before running. For aliases or functions that need a shell startup file, enable **Load shell configuration** for the command.

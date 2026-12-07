@@ -1,7 +1,11 @@
-# Vue Docker en lecture seule
+---
+title: Métriques Docker dans Prometheus
+lang: fr
+---
 
-Vue des conteneurs d'une source Prometheus, à partir des métriques **cAdvisor**.
-Aucune action, aucun accès au socket Docker, aucune commande `docker` par SSH.
+# Métriques Docker dans Prometheus
+
+Cette page décrit les métriques que Pharos lit auprès de Prometheus lorsque cAdvisor est disponible. Les états, contrôles de santé et journaux fournis par Docker sont décrits dans le [guide de la console SSH](fr.md#console-serveur).
 
 ## Ce qui est lu
 
@@ -30,7 +34,7 @@ si tous deux sont scrapés à la même adresse `cadvisor:8080`. La colonne
 ## Règles d'affichage
 
 - **cAdvisor absent** : la requête de présence ne renvoie **aucune série** (et
-  non `0`) ; la source est marquée « cAdvisor non disponible ». Un source sans
+  non `0`) ; la source est marquée « cAdvisor non disponible ». Une source sans
   cAdvisor n'est jamais confondue avec un hôte sans conteneur.
 - **Vide** : cAdvisor répond mais ne voit aucun conteneur → « aucun conteneur ».
 - **Partiel** : si une ou plusieurs requêtes par conteneur échouent (refus,
@@ -64,13 +68,6 @@ si tous deux sont scrapés à la même adresse `cadvisor:8080`. La colonne
 Chaque source est indépendante : une source injoignable ou en erreur HTTP
 affiche son message sans cacher les autres. Les erreurs d'authentification sont
 celles du client Prometheus existant.
-
-## Prévisualisation
-
-`bun run dev` puis <http://localhost:1420/docker.html>. Hors application Tauri,
-la page utilise un jeu de données de démonstration (badge « Démonstration »).
-Elle n'applique pas encore le thème choisi : le branchement dans le rail, en P1,
-la fera passer par le même `appearance()` que les fenêtres de l'application.
 
 ## Limites connues
 

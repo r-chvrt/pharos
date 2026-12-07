@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ page.lang | default: 'fr' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title | escape }}</title>
+  <link rel="stylesheet" href="{{ '/assets/guide.css' | relative_url }}">
+  {% if page.other_language %}
+  {% assign other_lang = 'fr' %}
+  {% if page.lang == 'fr' %}{% assign other_lang = 'en' %}{% endif %}
+  <link rel="alternate" hreflang="{{ other_lang }}" href="{{ page.other_language | relative_url }}">
+  <script defer src="{{ '/assets/search.js' | relative_url }}"></script>
+  {% endif %}
+</head>
+<body>
+  <main>
+    {% if page.other_language %}
+    <form role="search" hidden>
+      <label for="guide-search">{% if page.lang == 'fr' %}Rechercher dans le guide{% else %}Search the guide{% endif %}</label>
+      <input id="guide-search" type="search" autocomplete="off" aria-controls="guide-results">
+      <p role="status" id="guide-no-results" hidden>{% if page.lang == 'fr' %}Aucune section trouvée.{% else %}No sections found.{% endif %}</p>
+      <ul id="guide-results" aria-live="polite"></ul>
+    </form>
+    {% endif %}
+    <article>{{ content }}</article>
+  </main>
+</body>
+</html>

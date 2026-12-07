@@ -1,0 +1,78 @@
+---
+title: Guide utilisateur de Pharos
+lang: fr
+other_language: /
+---
+
+# Guide utilisateur de Pharos
+
+[English](index.md) · [Développement](development.md) · [Versions](https://github.com/r-chvrt/pharos/releases)
+
+- [Installation](#installation)
+- [Supervision](#supervision)
+- [Console serveur](#console-serveur)
+- [Sécurité et sauvegardes](#sécurité-et-sauvegardes)
+- [Dépannage](#dépannage)
+- [Changements prévus pour la 0.5](#changements-prévus-pour-la-05)
+
+## Installation
+
+Télécharge le paquet et le fichier `SHA256SUMS.txt` depuis la [même version](https://github.com/r-chvrt/pharos/releases/latest).
+
+- **Windows 10 ou 11, x64.** Lance l’installateur `.exe`. L’installation se fait pour ton compte. Pharos utilise WebView2, que l’installateur peut installer sous Windows 10.
+- **Debian ou Ubuntu, x64.** Lance `sudo apt install ./Pharos_x.y.z_amd64.deb` avec le nom du fichier téléchargé. Utilise une distribution qui fournit WebKitGTK 4.1.
+- **Autres distributions Linux, x64.** Rends l’AppImage exécutable avec `chmod +x Pharos_x.y.z_amd64.AppImage`, puis lance-la. Il faut une zone de notification compatible AppIndicator pour l’icône et un service Secret Service déverrouillé pour retrouver les identifiants enregistrés.
+
+Avant l’installation, compare l’empreinte SHA-256 avec la ligne du paquet dans `SHA256SUMS.txt`. Si elle diffère, télécharge à nouveau le fichier avant de l’installer.
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\Pharos_x.y.z_x64-setup.exe
+```
+
+```sh
+sha256sum Pharos_x.y.z_amd64.deb
+```
+
+Remplace les noms d’exemple par celui du paquet téléchargé.
+
+## Supervision
+
+1. Configure Prometheus pour collecter les métriques de `node_exporter` sur les machines à surveiller.
+2. Ouvre les **Paramètres** depuis l’icône Pharos. Ajoute l’URL du serveur Prometheus ou d’un agrégateur compatible comme promxy dans **Sources Prometheus**.
+3. Teste la connexion et lance la découverte des serveurs. Donne un nom reconnaissable à chaque machine et masque les entrées inutiles.
+4. Active le widget si tu veux garder les indicateurs à l’écran. Le menu de l’icône ouvre aussi l’aperçu des métriques récentes.
+
+Pharos utilise les données du collecteur pour l’état des hôtes, le CPU, la charge, la mémoire, les disques et le réseau. Une cible absente est affichée hors ligne. La configuration SSH est indépendante de la supervision.
+
+## Console serveur
+
+- **SSH.** Ajoute un serveur avec son nom d’hôte, son port, son compte et le mode d’authentification. Avant d’accepter la clé, compare son empreinte avec celle fournie par l’administrateur. Ouvre le serveur pour lancer un terminal. Utilise `Ctrl+Maj+C` et `Ctrl+Maj+V` pour copier et coller dans le terminal.
+- **SFTP.** Parcours les fichiers, télécharge-les et prévisualise les fichiers texte jusqu’à 1 Mio. Pour envoyer des fichiers, active cette option dans la fiche du serveur et utilise une session sans root. L’envoi passe par un fichier temporaire, renommé à la fin.
+- **Docker.** Dans une session SSH, ouvre l’onglet Docker pour lire l’état des conteneurs et leurs journaux. Le compte SSH doit avoir accès à Docker. La vue des métriques cAdvisor utilise Prometheus et estime l’activité à partir de la dernière observation.
+- **Commandes groupées.** Sélectionne les serveurs et saisis une commande sur une ligne. Vérifie la liste dans la confirmation. Chaque serveur affiche un statut, un code de sortie, une sortie et une durée. Pharos peut réutiliser une session ouverte. Une commande peut continuer côté serveur après l’expiration du délai d’attente dans Pharos.
+- **sudo.** Pharos le propose sur un serveur à la fois lorsque le compte SSH appartient à `sudo` ou `wheel`. Saisis le mot de passe à chaque exécution.
+
+## Sécurité et sauvegardes
+
+- Le Gestionnaire d’identification Windows ou le service Secret Service de Linux conserve les mots de passe et phrases secrètes SSH ainsi que les jetons Prometheus. Déverrouille le coffre système lorsque Pharos doit relire un identifiant.
+- Pharos mémorise la clé d’hôte SSH après validation et refuse une autre clé. Si un changement est prévu, vérifie la nouvelle empreinte par un canal de confiance avant de la remplacer.
+- L’accès SSH root exige une autorisation par serveur, une authentification par clé et une empreinte renseignée à l’avance. Les connexions root sont journalisées. Docker et les commandes groupées ont des autorisations distinctes. Les serveurs root sont décochés par défaut pour les commandes groupées.
+- Utilise **Paramètres → Général → Import / Export** pour sauvegarder les fiches SSH, les réglages ou les deux. L’export exclut les secrets et les clés SSH. **Fusionner** ajoute ou met à jour les entrées. **Remplacer** supprime aussi les entrées absentes du fichier. Un import ne peut accorder de nouveaux droits root ou d’envoi SFTP.
+
+## Dépannage
+
+- **Icône absente sous Linux.** Vérifie la prise en charge d’AppIndicator par le bureau. Sous GNOME, utilise une extension compatible. Si le clic sur l’icône n’ouvre rien, passe par son menu contextuel.
+- **Identifiants indisponibles.** Sous Windows, vérifie que tu utilises le compte qui les a enregistrés dans le Gestionnaire d’identification. Sous Linux, déverrouille le service Secret Service du bureau, par exemple GNOME Keyring ou KWallet.
+- **L’AppImage ne démarre pas.** Vérifie la disponibilité de WebKitGTK 4.1 et de FUSE. Sous Debian ou Ubuntu, tu peux utiliser le paquet `.deb`.
+- **Aucune métrique.** Depuis le même ordinateur, vérifie l’URL du collecteur, l’authentification et l’état des cibles dans Prometheus. Vérifie que le collecteur interroge `node_exporter`.
+- **Accès Docker refusé.** Vérifie les droits du compte SSH avec l’administrateur du serveur.
+- **Clé SSH modifiée.** Compare l’empreinte affichée avec celle de l’administrateur avant de modifier la fiche.
+
+## Changements prévus pour la 0.5
+
+Le guide ci-dessus correspond à la version 0.4 publiée. Cette section décrit les fonctions du candidat à la 0.5.
+
+- **Paramètres → Supervision** regroupe le collecteur Prometheus, la fréquence de collecte, les seuils et le widget. Le tableau **Serveurs suivis** règle séparément la présence dans le widget et les alertes. Renseigne **Sonde Prometheus** dans une fiche SSH pour la relier aux métriques du collecteur.
+- **Paramètres → Général** regroupe la langue (français, anglais, espagnol, allemand, portugais brésilien, italien et néerlandais), l’apparence, la sécurité et l’import/export. Les réglages d’apparence couvrent notamment l’accent, le fond et les animations.
+- **Paramètres → Général → Sécurité** permet de verrouiller la console au démarrage, à la demande ou après une période d’inactivité. Le coffre système conserve une empreinte Argon2id du mot de passe. L’aperçu et le widget restent visibles pendant le verrouillage. Le verrou protège l’accès à la console et laisse les fichiers locaux en clair.
+- Dans le répertoire de commandes, choisis un exemple intégré ou un alias pour préremplir le champ. Relis-le avant de l’exécuter. Si l’alias ou la fonction dépend d’un fichier d’initialisation du shell, active **Charger la configuration du shell** pour la commande.

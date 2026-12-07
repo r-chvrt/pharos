@@ -25,6 +25,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 - Commands sent to several servers (and saved commands) can load the shell configuration (`.zshrc`, `.bashrc`), so aliases and functions defined there work like in the terminal. Whatever those files print at startup is removed from the result. A "command not found" (exit code 127) without this option now explains it.
 
+### Documentation
+
+- Shorter English and French README files, with bilingual user guides in `docs/` prepared for GitHub Pages.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
