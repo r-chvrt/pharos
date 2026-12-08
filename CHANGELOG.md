@@ -10,6 +10,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 ### Added
 
 - Run on servers: full alias management from the command library. Edit (✎) the label and command of an alias, delete it (×) after confirmation, or copy a built-in example (+) into “My commands”. Same store and same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); an example already saved is marked as such.
+- Docker actions over SSH: in a server's Docker tab, start a stopped container, or stop or restart a running one. Each action asks for confirmation and shows the exact command (`docker start|stop|restart <id>`) before it runs; only these three verbs exist, the container id is checked, and nothing uses sudo. Actions are never offered or accepted on a root account, even when root may read Docker. Every action is written to the local audit log first, and an action that cannot be logged does not run.
 
 ## [0.5.1] - 2026-12-08
 

@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 
 use pharos_core::config::{save_config, SecretStore};
 use pharos_core::models::AppConfig;
-use pharos_core::ssh::docker_exec::{self, DockerLogs, DockerSshError, RemoteExec, SshContainer};
+use pharos_core::ssh::docker_exec::{
+    self, ContainerAction, DockerLogs, DockerSshError, RemoteExec, SshContainer,
+};
 use pharos_core::ssh::multi_exec::{self, ExecSource, MultiExecError, ServerOutcome, Target};
 use pharos_core::ssh::root::{
     append_audit, authorize_connection, check_root_policy, is_root, RootGate, ROOT_CONFIRM_DELAY,
@@ -487,6 +489,37 @@ pub async fn ssh_docker_logs(
     docker_exec::container_logs(exec.as_ref(), &container_id, tail)
         .await
         .map_err(|e| e.code().to_string())
+}
+
+/// Starts, stops or restarts one container. Never on root, even when root may
+/// read Docker; every action is written to the audit log first, and an action
+/// that cannot be audited does not run.
+#[tauri::command]
+pub async fn ssh_docker_action(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    server_id: String,
+    container_id: String,
+    action: ContainerAction,
+) -> Result<(), String> {
+    require_full(&window)?;
+    let code = |e: DockerSshError| e.code().to_string();
+    let server =
+        find_server(&state, &server_id).map_err(|_| code(DockerSshError::SshUnavailable))?;
+    docker_exec::check_user(&server.username).map_err(code)?;
+    if !docker_exec::is_container_id(&container_id) {
+        return Err(code(DockerSshError::InvalidArgument));
+    }
+    let exec = docker_exec_for(&app, &state, &server_id)?;
+    audit(
+        &app,
+        &format!("docker_{}:{container_id}", action.verb()),
+        &server,
+    )?;
+    docker_exec::container_action(exec.as_ref(), &container_id, action)
+        .await
+        .map_err(code)
 }
 
 // ---- Multi-server command ------------------------------------------------

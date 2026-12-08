@@ -1,6 +1,7 @@
-// Per-server Docker view over SSH: container list with health, and logs on demand.
-// The Rust side runs fixed, read-only `docker` commands (no sudo, no shell); this module
-// only displays what it returns and joins cAdvisor metrics by exact container name.
+// Per-server Docker view over SSH: container list with health, logs on demand, and
+// start/stop/restart after confirmation. The Rust side runs fixed `docker` commands
+// (no sudo, no shell, actions never as root); this module displays what it returns
+// and joins cAdvisor metrics by exact container name.
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "./backend";
 import type { DockerContainer } from "./docker";
@@ -38,6 +39,21 @@ export interface ContainerCounts {
   unhealthy: number;
   starting: number;
   noHealthcheck: number;
+}
+
+export type ContainerAction = "start" | "stop" | "restart";
+
+/** Actions offered for a container in this state; none on root accounts. */
+export function actionsFor(state: SshDockerContainer["state"], username: string): ContainerAction[] {
+  if (username === "root") return [];
+  if (state === "running" || state === "restarting" || state === "paused") return ["restart", "stop"];
+  if (state === "exited" || state === "created") return ["start"];
+  return [];
+}
+
+/** The exact command the Rust side runs, shown in the confirmation. */
+export function actionCommand(action: ContainerAction, containerId: string): string {
+  return `docker ${action} ${containerId}`;
 }
 
 export const LOG_TAIL_OPTIONS = [100, 500, 1000] as const;
@@ -122,5 +138,17 @@ export const sshDockerApi = {
       });
     }
     return invoke<DockerLogs>("ssh_docker_logs", { serverId, containerId, tail });
+  },
+  action(serverId: string, containerId: string, action: ContainerAction): Promise<void> {
+    if (!isTauriRuntime()) {
+      const row = PREVIEW_CONTAINERS.find((c) => c.id === containerId);
+      if (row) {
+        const running = action !== "stop";
+        row.state = running ? "running" : "exited";
+        row.status = running ? "Up 1 second" : "Exited (0) 1 second ago";
+      }
+      return Promise.resolve();
+    }
+    return invoke<void>("ssh_docker_action", { serverId, containerId, action });
   },
 };

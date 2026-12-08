@@ -1,10 +1,14 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { SshServerConfig } from "../lib/types";
   import type { DockerContainer } from "../lib/docker";
   import { formatCpu, isPreview } from "../lib/docker";
   import { formatBytes } from "../lib/format";
   import { dateLocale, t, tn } from "../lib/locale";
+  import type { MessageKey } from "../lib/i18n";
   import {
+    actionCommand,
+    actionsFor,
     countContainers,
     dockerErrorMessage,
     filterLogLines,
@@ -12,6 +16,7 @@
     mergeMetrics,
     pollIntervalMs,
     sshDockerApi,
+    type ContainerAction,
     type DockerLogs,
     type SshDockerContainer,
   } from "../lib/docker-ssh";
@@ -65,6 +70,14 @@
   let logQuery = $state("");
   let copied = $state(false);
   let confirmingRoot = $state(false);
+
+  let pending = $state<{ row: SshDockerContainer; action: ContainerAction } | null>(null);
+  let acting = $state(false);
+  let actionError = $state<string | null>(null);
+  let actionNotice = $state<string | null>(null);
+  let actionDialog = $state<HTMLDialogElement | null>(null);
+  let cancelActionBtn = $state<HTMLButtonElement | null>(null);
+  let actionTrigger: HTMLElement | null = null;
   const preview = isPreview();
 
   const counts = $derived(containers ? countContainers(containers) : null);
@@ -142,6 +155,66 @@
     return () => clearInterval(id);
   });
 
+  $effect(() => {
+    if (pending && actionDialog && !actionDialog.open) {
+      actionDialog.showModal();
+      cancelActionBtn?.focus();
+    }
+  });
+
+  const ACTION_LABEL: Record<ContainerAction, MessageKey> = {
+    start: "docker.actionStart",
+    stop: "docker.actionStop",
+    restart: "docker.actionRestart",
+  };
+  const CONFIRM_TITLE: Record<ContainerAction, MessageKey> = {
+    start: "docker.confirmStartTitle",
+    stop: "docker.confirmStopTitle",
+    restart: "docker.confirmRestartTitle",
+  };
+  const DONE_TEXT: Record<ContainerAction, MessageKey> = {
+    start: "docker.actionDoneStart",
+    stop: "docker.actionDoneStop",
+    restart: "docker.actionDoneRestart",
+  };
+
+  function askAction(row: SshDockerContainer, action: ContainerAction, event: MouseEvent) {
+    actionTrigger = event.currentTarget as HTMLElement;
+    actionError = null;
+    pending = { row, action };
+  }
+
+  function closeAction() {
+    if (actionDialog?.open) actionDialog.close();
+    pending = null;
+    actionError = null;
+    actionTrigger?.focus();
+    actionTrigger = null;
+  }
+
+  async function runAction() {
+    if (!pending || acting) return;
+    const { row, action } = pending;
+    acting = true;
+    actionError = null;
+    try {
+      await sshDockerApi.action(server.id, row.id, action);
+      actionNotice = t(DONE_TEXT[action], { name: row.name });
+      closeAction();
+      await refresh();
+      await tick();
+      // The clicked button is replaced when the state changes: keep focus on the row.
+      if (!document.activeElement || document.activeElement === document.body) {
+        document.querySelector<HTMLButtonElement>(`[data-actions-for="${row.id}"] button`)?.focus();
+      }
+    } catch (err) {
+      const text = err instanceof Error ? err.message : String(err);
+      actionError = text.includes("timeout") ? t("docker.actionTimeout") : dockerErrorMessage(err);
+    } finally {
+      acting = false;
+    }
+  }
+
   function healthLabel(health: SshDockerContainer["health"]): string {
     switch (health) {
       case "healthy":
@@ -164,7 +237,9 @@
   <header class="toolbar">
     <div class="title">
       <h1>{t("docker.title")}</h1>
-      <span class="badge" title={t("docker.readOnlyTitle")}>{t("common.readOnly")}</span>
+      {#if server.username === "root"}
+        <span class="badge" title={t("docker.readOnlyTitle")}>{t("common.readOnly")}</span>
+      {/if}
       {#if preview}
         <span class="badge demo" title={t("common.demoTitle")}>{t("common.demo")}</span>
       {/if}
@@ -203,6 +278,11 @@
   {:else}
     {#if server.username === "root"}
       <p class="banner root-warn" role="status">{t("docker.rootSessionBanner")}</p>
+      <p class="meta">{t("docker.rootActionsDisabled")}</p>
+    {/if}
+
+    {#if actionNotice}
+      <p class="banner ok" role="status">{actionNotice}</p>
     {/if}
 
     {#if error}
@@ -248,6 +328,7 @@
               <th scope="col">{t("docker.colImage")}</th>
               <th scope="col" class="num">{t("docker.colCpu")}</th>
               <th scope="col" class="num">{t("docker.colMemory")}</th>
+              <th scope="col"><span class="visually-hidden">{t("docker.colActions")}</span></th>
               <th scope="col"><span class="visually-hidden">{t("docker.colLogs")}</span></th>
             </tr>
           </thead>
@@ -260,10 +341,20 @@
                 <td class="image" title={row.image}>{row.image}</td>
                 <td class="num">{row.metrics ? formatCpu(row.metrics.cpuPercent) : "—"}</td>
                 <td class="num">{row.metrics?.memoryUsedBytes != null ? formatBytes(row.metrics.memoryUsedBytes) : "—"}</td>
+                <td class="row-actions" data-actions-for={row.id}>
+                  {#each actionsFor(row.state, server.username) as action (action)}
+                    <button
+                      type="button"
+                      class="btn-ghost"
+                      onclick={(e) => askAction(row, action, e)}
+                      aria-label={t("docker.actionAria", { action: t(ACTION_LABEL[action]), name: row.name })}
+                    >{t(ACTION_LABEL[action])}</button>
+                  {/each}
+                </td>
                 <td><button type="button" class="btn-ghost" onclick={() => openLogs(row)} aria-label={t("docker.logsAria", { name: row.name })}>{t("docker.colLogs")}</button></td>
               </tr>
             {:else}
-              <tr><td colspan="7" class="empty">{t("docker.emptyServerFiltered")}</td></tr>
+              <tr><td colspan="8" class="empty">{t("docker.emptyServerFiltered")}</td></tr>
             {/each}
           </tbody>
         </table>
@@ -303,6 +394,35 @@
   </div>
   {/if}
 </section>
+
+{#if pending}
+  <dialog
+    class="modal"
+    bind:this={actionDialog}
+    role="alertdialog"
+    aria-labelledby="docker-action-title"
+    oncancel={(e) => {
+      e.preventDefault();
+      if (!acting) closeAction();
+    }}
+  >
+    <h2 id="docker-action-title">{t(CONFIRM_TITLE[pending.action], { name: pending.row.name })}</h2>
+    <p class="meta">{t("docker.confirmActionBody", { server: server.label })}</p>
+    <code class="command">{actionCommand(pending.action, pending.row.id)}</code>
+    {#if pending.action !== "start"}
+      <p class="banner warn">{t("docker.confirmActionWarning")}</p>
+    {/if}
+    {#if actionError}<p class="banner error" role="alert">{actionError}</p>{/if}
+    <div class="dialog-actions">
+      <button type="button" class="btn-secondary" bind:this={cancelActionBtn} disabled={acting} onclick={closeAction}>
+        {t("common.cancel")}
+      </button>
+      <button type="button" class="btn-primary" disabled={acting} onclick={runAction}>
+        {acting ? t("docker.actionRunning") : t(ACTION_LABEL[pending.action])}
+      </button>
+    </div>
+  </dialog>
+{/if}
 
 <style>
   .server-docker { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px; gap: 10px; overflow: hidden; }
@@ -354,5 +474,13 @@
   .root-gate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .banner.error { color: var(--crit); border: 1px solid var(--crit); }
   .banner.warn { color: var(--warn); border: 1px solid var(--warn); }
+  .banner.ok { color: var(--ok); border: 1px solid var(--ok); }
+  .row-actions { display: flex; gap: 4px; }
+  dialog.modal { width: min(480px, calc(100% - 32px)); margin: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 16px; gap: 10px; box-shadow: var(--shadow-lg); }
+  dialog.modal[open] { display: grid; }
+  dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
+  dialog.modal h2 { margin: 0; font-size: var(--font-size-lg); }
+  .command { display: block; padding: 6px 8px; border-radius: 6px; background: var(--surface-alt); font-family: var(--font-mono, monospace); font-size: var(--font-size-sm); user-select: text; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

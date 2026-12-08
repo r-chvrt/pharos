@@ -48,7 +48,7 @@ Pharos utilise les données du collecteur pour l’état des hôtes, le CPU, la 
 
 - **SSH.** Ajoute un serveur avec son nom d’hôte, son port, son compte et le mode d’authentification. Avant d’accepter la clé, compare son empreinte avec celle fournie par l’administrateur. Ouvre le serveur pour lancer un terminal. Utilise `Ctrl+Maj+C` et `Ctrl+Maj+V` pour copier et coller dans le terminal.
 - **SFTP.** Parcours les fichiers, télécharge-les et prévisualise les fichiers texte jusqu’à 1 Mio. Pour envoyer des fichiers, active cette option dans la fiche du serveur et utilise une session sans root. L’envoi passe par un fichier temporaire, renommé à la fin.
-- **Docker.** Dans une session SSH, ouvre l’onglet Docker pour lire l’état des conteneurs et leurs journaux. Le compte SSH doit avoir accès à Docker. La vue des métriques cAdvisor utilise Prometheus et estime l’activité à partir de la dernière observation.
+- **Docker.** Dans une session SSH, ouvre l’onglet Docker pour lire l’état des conteneurs et leurs journaux, et pour démarrer, arrêter ou redémarrer un conteneur. Chaque action demande une confirmation et affiche d’abord la commande exacte. Le compte SSH doit avoir accès à Docker. Les actions ne sont pas disponibles sur un compte root. La vue des métriques cAdvisor utilise Prometheus et estime l’activité à partir de la dernière observation.
 - **Commandes groupées.** Sélectionne les serveurs et saisis une commande sur une ligne. Vérifie la liste dans la confirmation. Chaque serveur affiche un statut, un code de sortie, une sortie et une durée. Pharos peut réutiliser une session ouverte. Une commande peut continuer côté serveur après l’expiration du délai d’attente dans Pharos.
 - **sudo.** Pharos le propose sur un serveur à la fois lorsque le compte SSH appartient à `sudo` ou `wheel`. Saisis le mot de passe à chaque exécution.
 
@@ -56,7 +56,7 @@ Pharos utilise les données du collecteur pour l’état des hôtes, le CPU, la 
 
 - Le Gestionnaire d’identification Windows ou le service Secret Service de Linux conserve les mots de passe et phrases secrètes SSH ainsi que les jetons Prometheus. Déverrouille le coffre système lorsque Pharos doit relire un identifiant.
 - Pharos mémorise la clé d’hôte SSH après validation et refuse une autre clé. Si un changement est prévu, vérifie la nouvelle empreinte par un canal de confiance avant de la remplacer.
-- L’accès SSH root exige une autorisation par serveur, une authentification par clé et une empreinte renseignée à l’avance. Les connexions root sont journalisées. Docker et les commandes groupées ont des autorisations distinctes. Les serveurs root sont décochés par défaut pour les commandes groupées.
+- L’accès SSH root exige une autorisation par serveur, une authentification par clé et une empreinte renseignée à l’avance. Les connexions root et chaque action Docker sont journalisées. Docker et les commandes groupées ont des autorisations distinctes. Les serveurs root sont décochés par défaut pour les commandes groupées.
 - Utilise **Paramètres → Général → Import / Export** pour sauvegarder les fiches SSH, les réglages ou les deux. L’export exclut les secrets et les clés SSH. **Fusionner** ajoute ou met à jour les entrées. **Remplacer** supprime aussi les entrées absentes du fichier. Un import ne peut accorder de nouveaux droits root ou d’envoi SFTP.
 
 ## Dépannage

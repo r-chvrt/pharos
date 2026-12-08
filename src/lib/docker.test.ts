@@ -256,13 +256,19 @@ describe("read-only guarantees", () => {
     expect(Object.keys(dockerApi).some((key) => FORBIDDEN.test(key))).toBe(false);
   });
 
-  test("the Tauri backend registers only the read-only docker commands", () => {
+  test("the Tauri backend registers the known docker commands and no destructive one", () => {
     const lib = readFileSync(resolve(import.meta.dir, "../../src-tauri/src/lib.rs"), "utf8");
     const handler = lib.slice(lib.indexOf("generate_handler!["));
     const commands = handler.slice(0, handler.indexOf("]")).match(/[a-z_:]+/g) ?? [];
     const docker = commands.filter((command) => command.includes("docker"));
-    expect(docker.sort()).toEqual(["docker::docker_snapshot", "ssh::ssh_docker_logs", "ssh::ssh_docker_ps"]);
-    const ACTIONS = /start|stop|restart|exec|kill|remove|pull|create/i;
+    expect(docker.sort()).toEqual([
+      "docker::docker_snapshot",
+      "ssh::ssh_docker_action",
+      "ssh::ssh_docker_logs",
+      "ssh::ssh_docker_ps",
+    ]);
+    // start/stop/restart go through ssh_docker_action only, with a fixed verb list in Rust.
+    const ACTIONS = /exec|kill|remove|rm|pull|create/i;
     expect(docker.some((command) => ACTIONS.test(command))).toBe(false);
   });
 });

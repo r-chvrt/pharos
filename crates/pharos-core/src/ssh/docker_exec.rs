@@ -1,7 +1,8 @@
-//! Read-only Docker over SSH: two fixed commands (`docker ps`, `docker logs`),
-//! run on the connection the terminal already opened. No sudo, no free shell:
-//! the only value put on a command line is a container id checked against
-//! `^[0-9a-f]{12,64}$`, and the tail count is a clamped integer.
+//! Docker over SSH: fixed commands (`docker ps`, `docker logs`, and
+//! `docker start|stop|restart`), run on the connection the terminal already
+//! opened. No sudo, no free shell: the only value put on a command line is a
+//! container id checked against `^[0-9a-f]{12,64}$`, a clamped tail count, or
+//! one of three action verbs. Actions are never run as root.
 
 use std::fmt;
 use std::time::Duration;
@@ -15,6 +16,9 @@ use super::SshServerConfig;
 pub const DOCKER_TIMEOUT: Duration = Duration::from_secs(15);
 pub const LOGS_MAX_BYTES: usize = 1024 * 1024;
 pub const TAIL_MAX: i64 = 1000;
+/// `docker stop` waits 10 s for the container before killing it; restart adds a start.
+pub const ACTION_TIMEOUT: Duration = Duration::from_secs(60);
+const ACTION_MAX_BYTES: usize = 8 * 1024;
 const PS_MAX_BYTES: usize = 4 * 1024 * 1024;
 const PS_COMMAND: &str = "docker ps -a --format '{{json .}}'";
 
@@ -207,6 +211,35 @@ pub fn logs_command(container_id: &str, tail: i64) -> Result<String, DockerSshEr
     ))
 }
 
+/// The only state changes Pharos can make on a container.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ContainerAction {
+    Start,
+    Stop,
+    Restart,
+}
+
+impl ContainerAction {
+    pub fn verb(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::Stop => "stop",
+            Self::Restart => "restart",
+        }
+    }
+}
+
+pub fn action_command(
+    container_id: &str,
+    action: ContainerAction,
+) -> Result<String, DockerSshError> {
+    if !is_container_id(container_id) {
+        return Err(DockerSshError::InvalidArgument);
+    }
+    Ok(format!("docker {} {container_id}", action.verb()))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct PsLine {
@@ -354,6 +387,34 @@ pub async fn container_logs(
     tail: i64,
 ) -> Result<DockerLogs, DockerSshError> {
     logs_with(exec, container_id, tail, DOCKER_TIMEOUT).await
+}
+
+async fn action_with(
+    exec: &dyn RemoteExec,
+    container_id: &str,
+    action: ContainerAction,
+    limit: Duration,
+) -> Result<(), DockerSshError> {
+    let command = action_command(container_id, action)?;
+    let out = run(exec, command, ACTION_MAX_BYTES, false, limit).await?;
+    if out.exit_status == Some(0) {
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(&out.output);
+    Err(if text.contains("No such container") {
+        DockerSshError::InvalidArgument
+    } else {
+        DockerSshError::DockerUnavailable
+    })
+}
+
+/// Starts, stops or restarts one container. The caller refuses root first.
+pub async fn container_action(
+    exec: &dyn RemoteExec,
+    container_id: &str,
+    action: ContainerAction,
+) -> Result<(), DockerSshError> {
+    action_with(exec, container_id, action, ACTION_TIMEOUT).await
 }
 
 #[cfg(test)]
@@ -690,6 +751,70 @@ mod tests {
         assert_eq!(
             container_logs(&denied, ID, 100).await,
             Err(DockerSshError::DockerUnavailable)
+        );
+    }
+
+    #[test]
+    fn action_command_is_fixed() {
+        assert_eq!(
+            action_command(ID, ContainerAction::Stop).unwrap(),
+            "docker stop a1b2c3d4e5f6"
+        );
+        assert_eq!(
+            action_command(ID, ContainerAction::Restart).unwrap(),
+            "docker restart a1b2c3d4e5f6"
+        );
+        assert_eq!(
+            action_command("nginx; reboot", ContainerAction::Start),
+            Err(DockerSshError::InvalidArgument)
+        );
+    }
+
+    #[test]
+    fn action_parses_only_the_three_verbs() {
+        let ok: ContainerAction = serde_json::from_str("\"restart\"").unwrap();
+        assert_eq!(ok, ContainerAction::Restart);
+        assert!(serde_json::from_str::<ContainerAction>("\"rm\"").is_err());
+        assert!(serde_json::from_str::<ContainerAction>("\"kill\"").is_err());
+    }
+
+    #[tokio::test]
+    async fn action_runs_once_and_maps_errors() {
+        let exec = FakeExec::ok(b"a1b2c3d4e5f6\n", 0);
+        assert_eq!(
+            container_action(&exec, ID, ContainerAction::Start).await,
+            Ok(())
+        );
+        assert_eq!(
+            exec.seen.lock().unwrap().as_slice(),
+            ["docker start a1b2c3d4e5f6"]
+        );
+
+        let gone = FakeExec::ok(b"Error response from daemon: No such container: a1b2", 1);
+        assert_eq!(
+            container_action(&gone, ID, ContainerAction::Stop).await,
+            Err(DockerSshError::InvalidArgument)
+        );
+        let denied = FakeExec::ok(b"permission denied", 1);
+        assert_eq!(
+            container_action(&denied, ID, ContainerAction::Stop).await,
+            Err(DockerSshError::DockerUnavailable)
+        );
+        let bad = FakeExec::ok(b"", 0);
+        assert_eq!(
+            container_action(&bad, "$(reboot)abcdef", ContainerAction::Stop).await,
+            Err(DockerSshError::InvalidArgument)
+        );
+        assert!(bad.seen.lock().unwrap().is_empty());
+        assert_eq!(
+            action_with(
+                &FakeExec::hanging(),
+                ID,
+                ContainerAction::Restart,
+                Duration::from_millis(10)
+            )
+            .await,
+            Err(DockerSshError::Timeout)
         );
     }
 

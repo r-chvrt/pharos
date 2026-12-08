@@ -48,7 +48,7 @@ Pharos uses the collector’s data for availability, CPU, load, memory, disk and
 
 - **SSH.** Add a server with its hostname, port, account and authentication method. Compare the host fingerprint with the one supplied by the administrator before accepting it. Open the server to start a terminal. Use `Ctrl+Shift+C` and `Ctrl+Shift+V` for terminal copy and paste.
 - **SFTP.** Browse, download and preview text files up to 1 MiB. To upload, enable uploads for the server and use a non-root session. Uploads use a temporary file before renaming it to the destination.
-- **Docker.** In an SSH session, open the Docker tab to read container states, health and logs. The SSH account needs access to Docker. The separate cAdvisor metrics view uses Prometheus and estimates activity from the last observation.
+- **Docker.** In an SSH session, open the Docker tab to read container states, health and logs, and to start, stop or restart a container. Each action asks for confirmation and shows the exact command first. The SSH account needs access to Docker. Actions are not available on a root account. The separate cAdvisor metrics view uses Prometheus and estimates activity from the last observation.
 - **Commands across servers.** Select the servers, enter a single-line command and review the confirmation. Each server has its own status, exit code, output and duration. Pharos can reuse an open terminal connection. A command may continue on the server after Pharos stops waiting for it.
 - **sudo.** Pharos offers this for one server at a time when the SSH account belongs to `sudo` or `wheel`. Enter the password for each run.
 
@@ -56,7 +56,7 @@ Pharos uses the collector’s data for availability, CPU, load, memory, disk and
 
 - SSH passwords, passphrases and Prometheus tokens are stored in Windows Credential Manager or Linux Secret Service. Keep the system vault unlocked when Pharos needs to fetch saved credentials.
 - Pharos remembers the SSH host key after validation and refuses a different key. Verify an expected key change through a trusted channel before updating the fingerprint.
-- Root SSH requires opt-in for the server, key authentication and an advance fingerprint. Root connections are audited. Docker and group commands have separate permissions. Group commands never preselect root servers.
+- Root SSH requires opt-in for the server, key authentication and an advance fingerprint. Root connections and every Docker action are written to the audit log. Docker and group commands have separate permissions. Group commands never preselect root servers.
 - Use **Settings → General → Import / Export** to back up SSH entries, application settings or both. Exports omit secrets and SSH keys. **Merge** adds or updates entries. **Replace** also removes entries absent from the file. Imports cannot grant new root or upload permissions.
 
 ## Troubleshooting

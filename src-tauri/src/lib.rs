@@ -844,6 +844,7 @@ pub fn run() {
             ssh::ssh_close,
             ssh::ssh_docker_ps,
             ssh::ssh_docker_logs,
+            ssh::ssh_docker_action,
             ssh::ssh_multi_exec,
             multi_exec_history::multi_exec_history_list,
             multi_exec_history::multi_exec_history_set_retention,

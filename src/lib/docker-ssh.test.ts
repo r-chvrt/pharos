@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import type { DockerContainer } from "./docker";
 import {
+  actionCommand,
+  actionsFor,
   countContainers,
   dockerAllowRootPatch,
   dockerErrorMessage,
@@ -111,5 +113,25 @@ describe("ssh docker view", () => {
     const panel = readFileSync(resolve(import.meta.dir, "../components/SettingsPanel.svelte"), "utf8");
     expect(panel).toContain("dockerAllowRootPatch(dockerAllowRoot, dockerAllowRootTouched)");
     expect(panel).toContain("if (dockerRootPatch !== undefined)");
+  });
+});
+
+describe("container actions", () => {
+  test("offers stop/restart on a live container and start on a stopped one", () => {
+    expect(actionsFor("running", "deploy")).toEqual(["restart", "stop"]);
+    expect(actionsFor("paused", "deploy")).toEqual(["restart", "stop"]);
+    expect(actionsFor("exited", "deploy")).toEqual(["start"]);
+    expect(actionsFor("created", "deploy")).toEqual(["start"]);
+    expect(actionsFor("dead", "deploy")).toEqual([]);
+    expect(actionsFor("removing", "deploy")).toEqual([]);
+  });
+
+  test("offers nothing on root, whatever the state", () => {
+    expect(actionsFor("running", "root")).toEqual([]);
+    expect(actionsFor("exited", "root")).toEqual([]);
+  });
+
+  test("shows the exact command run by the Rust side", () => {
+    expect(actionCommand("restart", "a1b2c3d4e5f6")).toBe("docker restart a1b2c3d4e5f6");
   });
 });
