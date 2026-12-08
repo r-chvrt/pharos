@@ -237,8 +237,9 @@ export const filesApi = {
   readText: (sessionId: number, path: string) =>
     invoke<TextPreview>("sftp_read_text", { sessionId, path }),
   download: (sessionId: number, path: string) => invoke<number | null>("sftp_download", { sessionId, path }),
-  /** Opens the native file picker in the backend; local paths never transit here. */
-  upload: (sessionId: number, dir: string) => invoke<number[]>("sftp_upload", { sessionId, dir }),
+  /** Opens the native file picker in the backend, or uploads dropped local file paths with the same overwrite confirmation. */
+  upload: (sessionId: number, dir: string, paths?: string[]) =>
+    invoke<number[]>("sftp_upload", paths ? { sessionId, dir, paths } : { sessionId, dir }),
   cancel: (downloadId: number) => invoke<void>("sftp_cancel", { downloadId }),
   onDownload: (handler: (event: DownloadEvent) => void): Promise<UnlistenFn> =>
     listen<DownloadEvent>(SFTP_EVENT, (e) => handler(e.payload)),

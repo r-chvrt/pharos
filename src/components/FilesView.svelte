@@ -1,8 +1,17 @@
 <script lang="ts">
   import { errorText } from "../lib/errors";
   import { onDestroy, onMount, tick } from "svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { isTauriRuntime } from "../lib/backend";
   import { formatBytes } from "../lib/format";
   import { t } from "../lib/locale";
+  import {
+    formatJsonPreview,
+    isJsonPath,
+    isTooLargeForPreview,
+    MAX_PREVIEW_BYTES,
+    searchPreviewLines,
+  } from "../lib/sftp-preview";
   import {
     breadcrumb,
     busyPaths,
@@ -10,7 +19,6 @@
     canOpen,
     downloadLabel,
     filesApi,
-    filterPreviewLines,
     formatDate,
     isFinished,
     isPreviewablePath,
@@ -38,6 +46,7 @@
 
   let { sessionId, active, canUpload = false }: Props = $props();
   let picking = $state(false);
+  let dragOver = $state(false);
   const seenUploads = new Set<number>();
 
   let roots = $state<SftpRoot[]>([]);
@@ -59,6 +68,7 @@
   let previewError = $state<FsErrorView | null>(null);
   let previewLoading = $state(false);
   let previewQuery = $state("");
+  let prettyJson = $state(true);
   let copyNotice = $state<string | null>(null);
   let previewPanel = $state<HTMLElement | null>(null);
   // Ignore a late answer when another file was opened in the meantime.
@@ -69,9 +79,19 @@
   const crumbs = $derived(root && listing ? breadcrumb(root, listing.path) : []);
   const busy = $derived(busyPaths(pending, started, downloads));
   const myDownloads = $derived(Object.values(downloads).filter((d) => d.sessionId === sessionId).reverse());
-  const previewLines = $derived(preview ? filterPreviewLines(preview.text, previewQuery) : []);
-  const previewText = $derived(previewLines.join("\n"));
+  const previewIsJson = $derived(previewEntry ? isJsonPath(previewEntry.path) : false);
+  const formattedJson = $derived(
+    preview && previewIsJson ? formatJsonPreview(preview.text, preview.truncated) : null,
+  );
+  const displayedPreviewSource = $derived(
+    preview ? (prettyJson && formattedJson?.valid ? formattedJson.formatted : preview.text) : "",
+  );
+  const previewSearch = $derived(
+    preview ? searchPreviewLines(displayedPreviewSource, previewQuery) : { lines: [], totalLines: 0, matchedLines: 0 },
+  );
   const previewSize = $derived(preview?.size ?? previewEntry?.size ?? null);
+
+  let unlistenDrop: (() => void) | null = null;
 
   onMount(async () => {
     unlisten = await filesApi
@@ -87,9 +107,30 @@
         }
       })
       .catch(() => null);
+
+    if (isTauriRuntime()) {
+      unlistenDrop = await getCurrentWindow()
+        .onDragDropEvent((event) => {
+          if (!active || !canUpload || sessionId === null || !listing) {
+            dragOver = false;
+            return;
+          }
+          if (event.payload.type === "enter" || event.payload.type === "over") {
+            dragOver = true;
+          } else if (event.payload.type === "leave") {
+            dragOver = false;
+          } else if (event.payload.type === "drop") {
+            dragOver = false;
+            const paths = event.payload.paths;
+            if (paths.length > 0) void dropFiles(paths);
+          }
+        })
+        .catch(() => null);
+    }
   });
   onDestroy(() => {
     unlisten?.();
+    unlistenDrop?.();
     if (copyTimer) clearTimeout(copyTimer);
   });
 
@@ -154,6 +195,12 @@
     if (err.code === "not_text") {
       return t("files.notTextError");
     }
+    if (err.code === "preview_too_large") {
+      return t("files.previewTooLarge", {
+        size: err.detail ?? t("files.unknownSize"),
+        limit: formatBytes(MAX_PREVIEW_BYTES),
+      });
+    }
     return errorText(err);
   }
 
@@ -164,7 +211,15 @@
     preview = null;
     previewError = null;
     previewQuery = "";
+    prettyJson = true;
     copyNotice = null;
+    if (isTooLargeForPreview(entry)) {
+      previewLoading = false;
+      previewError = { code: "preview_too_large", detail: formatBytes(entry.size) };
+      await tick();
+      previewPanel?.focus();
+      return;
+    }
     previewLoading = true;
     await tick();
     previewPanel?.focus();
@@ -200,7 +255,7 @@
   async function copyPreview() {
     if (!preview) return;
     try {
-      await navigator.clipboard.writeText(preview.text);
+      await navigator.clipboard.writeText(displayedPreviewSource);
       copyNotice = t("common.copied");
     } catch {
       copyNotice = t("common.copyFailed");
@@ -244,12 +299,25 @@
     }
   }
 
+  async function dropFiles(paths: string[]) {
+    if (sessionId === null || !listing || !canUpload || picking) return;
+    error = null;
+    picking = true;
+    try {
+      await filesApi.upload(sessionId, listing.path, paths);
+    } catch (err) {
+      error = toFsError(err);
+    } finally {
+      picking = false;
+    }
+  }
+
   function sortMark(key: SortKey): string {
     return sortKey === key ? (ascending ? " ▲" : " ▼") : "";
   }
 </script>
 
-<section class="files-pane" class:hidden={!active} aria-label={t("files.paneAria")}>
+<section class="files-pane" class:hidden={!active} class:drag-over={dragOver && canUpload} aria-label={t("files.paneAria")}>
   {#if sessionId === null}
     <div class="files-empty">
       <p>{t("files.connectHint")}</p>
@@ -292,6 +360,9 @@
       </button>
     </div>
 
+    {#if dragOver && canUpload && listing}
+      <p class="drop-banner" role="status">{t("files.dropBanner", { dir: listing.path })}</p>
+    {/if}
     {#if error}
       <p class="files-error" role="alert">{errorText(error)}</p>
     {/if}
@@ -399,7 +470,22 @@
             aria-label={t("files.searchAria")}
             bind:value={previewQuery}
           />
+          {#if formattedJson?.valid}
+            <button
+              type="button"
+              class="btn-ghost"
+              aria-pressed={prettyJson}
+              onclick={() => (prettyJson = !prettyJson)}
+            >
+              {prettyJson ? t("files.jsonRaw") : t("files.jsonPretty")}
+            </button>
+          {/if}
           <button type="button" class="btn-secondary" disabled={!preview} onclick={copyPreview}>{t("common.copy")}</button>
+          {#if preview && previewQuery.trim()}
+            <span class="preview-meta" role="status">
+              {t("files.searchMatches", { matched: previewSearch.matchedLines, total: previewSearch.totalLines })}
+            </span>
+          {/if}
           {#if copyNotice}
             <span class="preview-notice" role="status">{copyNotice}</span>
           {/if}
@@ -414,10 +500,14 @@
         {:else if previewError}
           <p class="files-error" role="alert">{previewErrorMessage(previewError)}</p>
         {:else if preview}
-          {#if previewLines.length === 0 && previewQuery.trim()}
+          {#if previewSearch.lines.length === 0 && previewQuery.trim()}
             <p class="preview-state">{t("files.noMatchingLine")}</p>
           {:else}
-            <pre class="preview-text">{previewText}</pre>
+            <div class="preview-lines" role="region" aria-label={previewEntry.name}>
+              {#each previewSearch.lines as line (line.lineNumber)}
+                <div class="preview-line"><span class="line-no">{line.lineNumber}</span><span class="line-body">{line.text || " "}</span></div>
+              {/each}
+            </div>
           {/if}
         {/if}
       </aside>
@@ -699,5 +789,41 @@
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+  .files-pane.drag-over {
+    outline: 2px dashed var(--accent);
+    outline-offset: -4px;
+  }
+  .drop-banner {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--accent);
+    color: var(--text);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+  .preview-lines {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
+  }
+  .preview-line {
+    display: grid;
+    grid-template-columns: 3.5em 1fr;
+    gap: 10px;
+  }
+  .line-no {
+    color: var(--muted);
+    text-align: right;
+    user-select: none;
+  }
+  .line-body {
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 </style>

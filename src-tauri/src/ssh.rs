@@ -1056,35 +1056,29 @@ async fn pick_files(app: &AppHandle, title: String) -> Vec<PathBuf> {
 /// Opens the native file picker (local paths never come from the frontend),
 /// asks once before replacing anything, then queues one transfer per file.
 /// Returns the transfer ids; empty when the user cancels.
-#[tauri::command]
-pub async fn sftp_upload(
-    app: AppHandle,
-    window: tauri::WebviewWindow,
-    state: State<'_, AppState>,
-    console: State<'_, Console>,
+const MAX_DROP_UPLOAD_FILES: usize = 100;
+
+async fn run_sftp_upload(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    console: &State<'_, Console>,
     session_id: u64,
-    dir: String,
+    dir: &str,
+    picked: Vec<PathBuf>,
 ) -> Result<Vec<u64>, FsErrorView> {
-    require_full(&window).map_err(fs_view)?;
-    let server = upload_server(&state, session_id).map_err(|e| e.view())?;
+    let server = upload_server(state, session_id).map_err(|e| e.view())?;
     let target: Arc<dyn UploadTarget> = state
         .ssh
         .uploader(session_id)
         .ok_or_else(|| FsError::UploadNeedsReconnect.view())?;
-    let (fs, roots) = session_files(&state, session_id)?;
+    let (fs, roots) = session_files(state, session_id)?;
     let browser = console
         .roots
         .browser(session_id, fs.as_ref(), &roots)
         .await
         .map_err(|e| e.view())?;
-    let dir = browser.resolve(&dir).await.map_err(|e| e.view())?.0;
+    let dir = browser.resolve(dir).await.map_err(|e| e.view())?.0;
 
-    let target_label = format!("{}:{dir}", server.label);
-    let picked = pick_files(
-        &app,
-        tr(&app, Text::UploadTo).replace("{target}", &target_label),
-    )
-    .await;
     let mut plans: Vec<(PathBuf, UploadPlan)> = Vec::new();
     for local in picked {
         let plan = plan_upload(&browser, target.as_ref(), &local, &dir)
@@ -1106,7 +1100,7 @@ pub async fn sftp_upload(
             .join("\n");
         if existing.len() > 10 {
             let more =
-                tr(&app, Text::MoreFiles).replace("{count}", &(existing.len() - 10).to_string());
+                tr(app, Text::MoreFiles).replace("{count}", &(existing.len() - 10).to_string());
             names.push('\n');
             names.push_str(&more);
         }
@@ -1115,19 +1109,19 @@ pub async fn sftp_upload(
         } else {
             Text::ReplaceRemoteMany
         };
-        let question = tr(&app, template)
+        let question = tr(app, template)
             .replace("{count}", &existing.len().to_string())
             .replace("{server}", &server.label)
             .replace("{dir}", &dir)
             .replace("{names}", &names);
-        if !confirm(&app, tr(&app, Text::ReplaceRemoteTitle), question).await {
+        if !confirm(app, tr(app, Text::ReplaceRemoteTitle), question).await {
             return Ok(Vec::new());
         }
     }
 
     let mut ids = Vec::new();
     for (local, plan) in plans {
-        let (id, cancel) = register_transfer(&console);
+        let (id, cancel) = register_transfer(console);
         ids.push(id);
         let event = DownloadEvent {
             direction: "up",
@@ -1173,4 +1167,46 @@ pub async fn sftp_upload(
         });
     }
     Ok(ids)
+}
+
+#[tauri::command]
+pub async fn sftp_upload(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    console: State<'_, Console>,
+    session_id: u64,
+    dir: String,
+    paths: Option<Vec<String>>,
+) -> Result<Vec<u64>, FsErrorView> {
+    require_full(&window).map_err(fs_view)?;
+    let server = upload_server(&state, session_id).map_err(|e| e.view())?;
+    let (fs, roots) = session_files(&state, session_id)?;
+    let browser = console
+        .roots
+        .browser(session_id, fs.as_ref(), &roots)
+        .await
+        .map_err(|e| e.view())?;
+    let resolved_dir = browser.resolve(&dir).await.map_err(|e| e.view())?.0;
+
+    let picked: Vec<PathBuf> = match paths {
+        Some(dropped) => dropped
+            .into_iter()
+            .take(MAX_DROP_UPLOAD_FILES)
+            .map(PathBuf::from)
+            .filter(|p| p.is_file())
+            .collect(),
+        None => {
+            let target_label = format!("{}:{resolved_dir}", server.label);
+            pick_files(
+                &app,
+                tr(&app, Text::UploadTo).replace("{target}", &target_label),
+            )
+            .await
+        }
+    };
+    if picked.is_empty() {
+        return Ok(Vec::new());
+    }
+    run_sftp_upload(&app, &state, &console, session_id, &resolved_dir, picked).await
 }
