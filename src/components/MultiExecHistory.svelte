@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { errorText } from "../lib/errors";
   import { t } from "../lib/locale";
+  import { clearEventLog, EVENT_LOG_CLEAR_EVENT } from "../lib/event-log";
   import { formatDuration, outcomeStatusLabel, summarize } from "../lib/multi-exec";
   import {
     HISTORY_RETENTION_CHOICES,
@@ -84,6 +85,8 @@
       entries = snap.entries;
       retentionDays = snap.retentionDays;
       lastSkippedSecret = snap.lastSkippedSecret;
+      clearEventLog();
+      window.dispatchEvent(new Event(EVENT_LOG_CLEAR_EVENT));
     } catch (err) {
       error = errorText(err);
     } finally {

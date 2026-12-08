@@ -12,6 +12,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Run on servers: full alias management from the command library. Edit (✎) the label and command of an alias, delete it (×) after confirmation, or copy a built-in example (+) into “My commands”. Same store and same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); an example already saved is marked as such.
 - Docker actions over SSH: in a server's Docker tab, start a stopped container, or stop or restart a running one. Each action asks for confirmation and shows the exact command (`docker start|stop|restart <id>`) before it runs; only these three verbs exist, the container id is checked, and nothing uses sudo. Actions are never offered or accepted on a root account, even when root may read Docker. Every action is written to the local audit log first, and an action that cannot be logged does not run.
 - SFTP comfort: drag-and-drop files into the current remote directory when uploads are enabled (always confirming before overwriting existing files), pretty-printed JSON preview with raw toggle, line-numbered text search with match counts, and explicit refusal above the 1 MiB preview limit.
+- Unified event log drawer in the console: lists recent Docker container alerts (stopped / `unhealthy`), Prometheus monitoring threshold/offline transitions, and SSH port or host-key changes, with source filters, unread badge, mark-as-read, clear (also cleared when erasing local history), and capped local storage (never exported, no secrets).
 
 ## [0.5.1] - 2026-12-08
 

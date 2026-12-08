@@ -16,6 +16,7 @@
   import FilesView from "./FilesView.svelte";
   import ServerDockerView from "./ServerDockerView.svelte";
   import DockerAlertBanner from "./DockerAlertBanner.svelte";
+  import EventLogDrawer from "./EventLogDrawer.svelte";
   import RootConfirm from "./RootConfirm.svelte";
   import MultiExecView from "./MultiExecView.svelte";
   import CommandView from "./CommandView.svelte";
@@ -29,6 +30,20 @@
     writeDockerAlertsEnabled,
     type ContainerAlert,
   } from "../lib/docker-alerts";
+  import {
+    appendEvent,
+    clearEventLog,
+    collectPrometheusThresholdEvents,
+    collectSshChangeEvents,
+    dockerAlertToEvent,
+    EVENT_LOG_CLEAR_EVENT,
+    markAllEventsRead,
+    markEventRead,
+    readEventLog,
+    unreadCount,
+    writeEventLog,
+    type EventEntry,
+  } from "../lib/event-log";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
   import { cycle, orderedSessions, shortcutFor, type ToolView } from "../lib/session-shortcuts";
   import {
@@ -82,6 +97,45 @@
   const dockerUnavailableServers = new Set<string>();
   let dockerAlertsEnabled = $state(readDockerAlertsEnabled());
   let dockerAlerts = $state<ContainerAlert[]>([]);
+  let eventLog = $state<EventEntry[]>(readEventLog());
+  let showEventLog = $state(false);
+  const seenSshEventKeys = new Set<string>();
+  const eventUnread = $derived(unreadCount(eventLog));
+
+  function recordEvent(incoming: Omit<EventEntry, "id" | "read">) {
+    eventLog = appendEvent(eventLog, incoming);
+    writeEventLog(eventLog);
+  }
+
+  function handleMarkEventRead(id: string) {
+    eventLog = markEventRead(eventLog, id);
+    writeEventLog(eventLog);
+  }
+
+  function handleMarkAllEventsRead() {
+    eventLog = markAllEventsRead(eventLog);
+    writeEventLog(eventLog);
+  }
+
+  function handleClearEventLog() {
+    eventLog = clearEventLog();
+  }
+
+  function openEventEntry(entry: EventEntry) {
+    handleMarkEventRead(entry.id);
+    if (!entry.serverId) return;
+    const server = servers.find((s) => s.id === entry.serverId);
+    if (!server) return;
+    showEventLog = false;
+    showSettings = false;
+    showMultiExec = false;
+    editing = null;
+    if (!openServerIds.includes(server.id)) openServerIds = [...openServerIds, server.id];
+    activeServerId = server.id;
+    if (entry.source === "docker" && dockerAllowed(server)) {
+      views[server.id] = "docker";
+    }
+  }
   let closePrompt = $state(false);
   let unlistenConfig: (() => void) | null = null;
   let unlistenSnapshot: (() => void) | null = null;
@@ -142,14 +196,18 @@
     snapshot = await getSnapshot();
     showSettings ||= config.sources.length === 0;
     unlistenSnapshot = await onSnapshotEvent((next) => {
+      const promEvents = collectPrometheusThresholdEvents(snapshot, next);
+      for (const ev of promEvents) recordEvent(ev);
       snapshot = next;
     });
+    window.addEventListener(EVENT_LOG_CLEAR_EVENT, handleClearEventLog);
     unlistenConfig = await onConfigEvent(applyConfig);
     if (servers.length === 0 && !showSettings) editing = "new";
   });
 
   onDestroy(() => {
     window.removeEventListener(SERVER_ICONS_EVENT, refreshIcons);
+    window.removeEventListener(EVENT_LOG_CLEAR_EVENT, handleClearEventLog);
     window.removeEventListener(UPDATE_CHECK_EVENT, refreshUpdate);
     unlistenConfig?.();
     unlistenSnapshot?.();
@@ -369,6 +427,7 @@
     for (const alert of triggered) {
       byKey.set(alert.key, alert);
       sendLocalContainerNotification(alert);
+      recordEvent(dockerAlertToEvent(alert));
     }
     dockerAlerts = [...byKey.values()];
   }
@@ -395,6 +454,15 @@
     views[serverId] = "docker";
     dockerAlerts = dockerAlerts.filter((a) => a.serverId !== serverId);
   }
+
+  // Record SSH port / host-key changes in the unified event log once per signature.
+  $effect(() => {
+    const errors = Object.fromEntries(
+      Object.entries(terminalStates).map(([id, tab]) => [id, tab.error]),
+    );
+    const sshEvents = collectSshChangeEvents(servers, errors, seenSshEventKeys);
+    for (const ev of sshEvents) recordEvent(ev);
+  });
 
   // Background polling for container stop / unhealthy transitions across connected servers,
   // even when the Docker tab is closed.
@@ -669,6 +737,20 @@
       <button
         type="button"
         class="btn-ghost settings-link"
+        aria-expanded={showEventLog}
+        aria-label={t("eventLog.buttonAria", { count: eventUnread })}
+        title={t("eventLog.title")}
+        onclick={() => (showEventLog = !showEventLog)}
+      >
+        <span aria-hidden="true">🔔</span>
+        {#if !collapsed}<span>{t("eventLog.button")}</span>{/if}
+        {#if eventUnread > 0}
+          <span class="event-badge">{eventUnread}</span>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="btn-ghost settings-link"
         aria-current={showSettings ? "page" : undefined}
         aria-label={t("full.settings")}
         title={t("full.settings")}
@@ -803,6 +885,15 @@
     </div>
   </main>
   </div>
+  <EventLogDrawer
+    open={showEventLog}
+    entries={eventLog}
+    onClose={() => (showEventLog = false)}
+    onMarkRead={handleMarkEventRead}
+    onMarkAllRead={handleMarkAllEventsRead}
+    onClear={handleClearEventLog}
+    onOpenEntry={openEventEntry}
+  />
   {#if lock.locked}<LockScreen onunlocked={(next) => (lock = next)} />{/if}
 </div>
 
@@ -1446,5 +1537,16 @@
   }
   .error {
     color: var(--crit);
+  }
+  .event-badge {
+    margin-left: auto;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--bg);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    text-align: center;
   }
 </style>
