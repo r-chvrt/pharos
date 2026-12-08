@@ -1,6 +1,6 @@
 [package]
 name = "pharos"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Application de la zone de notification (Windows, Linux) pour surveiller des serveurs Prometheus/node_exporter, avec console SSH"

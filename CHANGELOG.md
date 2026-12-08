@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
 ### Added
 
 - Run on servers: **Save as alias** stores the typed command as one of “My commands” with a label, without going through a server’s Commands tab. Same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); a command that is already saved is shown as such.
@@ -119,7 +121,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/r-chvrt/pharos/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/r-chvrt/pharos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/r-chvrt/pharos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/r-chvrt/pharos/compare/v0.2.0...v0.3.0
