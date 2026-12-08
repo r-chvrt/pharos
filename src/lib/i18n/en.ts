@@ -128,6 +128,7 @@ export const en: Dictionary = {
       alias_command_sudo: "Remove sudo from the command.",
       alias_duplicate_id: "Two aliases have the same identifier.",
       alias_too_many: "{max} aliases at most.",
+      alias_not_found: "This alias no longer exists: the list may have changed elsewhere.",
     },
     multiExec: {
       empty_command: "Enter a command.",
@@ -665,6 +666,8 @@ export const en: Dictionary = {
     saveAlias: "Save alias",
     savedFromGroup: "Alias “{label}” added to my commands.",
     alreadySaved: "Already in my commands: “{label}”",
+    updatedFromGroup: "Alias “{label}” updated.",
+    deletedFromGroup: "Alias “{label}” deleted.",
     examples: {
       uptime: "Uptime and load",
       diskSpace: "Disk space",

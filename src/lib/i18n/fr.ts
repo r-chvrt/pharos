@@ -128,6 +128,7 @@ export const fr = {
       alias_command_sudo: "Retire sudo de la commande.",
       alias_duplicate_id: "Deux alias ont le même identifiant.",
       alias_too_many: "{max} alias au plus.",
+      alias_not_found: "Cet alias n'existe plus : la liste a peut-être changé ailleurs.",
     },
     multiExec: {
       empty_command: "Saisis une commande.",
@@ -666,6 +667,8 @@ export const fr = {
     saveAlias: "Enregistrer l'alias",
     savedFromGroup: "Alias « {label} » ajouté à mes commandes.",
     alreadySaved: "Déjà dans mes commandes : « {label} »",
+    updatedFromGroup: "Alias « {label} » modifié.",
+    deletedFromGroup: "Alias « {label} » supprimé.",
     examples: {
       uptime: "Disponibilité et charge",
       diskSpace: "Espace disque",

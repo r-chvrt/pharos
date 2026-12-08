@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Run on servers: full alias management from the command library. Edit (✎) the label and command of an alias, delete it (×) after confirmation, or copy a built-in example (+) into “My commands”. Same store and same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); an example already saved is marked as such.
+
 ## [0.5.1] - 2026-12-08
 
 ### Added

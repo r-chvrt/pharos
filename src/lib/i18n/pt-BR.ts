@@ -128,6 +128,7 @@ export const ptBR: Dictionary = {
       alias_command_sudo: "Remova Sudo do comando.",
       alias_duplicate_id: "Dois codinomes têm o mesmo identificador.",
       alias_too_many: "Nomes {max} no máximo.",
+      alias_not_found: "Este alias não existe mais: a lista pode ter mudado em outro lugar.",
     },
     multiExec: {
       empty_command: "Digite um comando.",
@@ -665,6 +666,8 @@ export const ptBR: Dictionary = {
     saveAlias: "Salvar alias",
     savedFromGroup: "Alias “{label}” adicionado aos meus comandos.",
     alreadySaved: "Já está nos meus comandos: “{label}”",
+    updatedFromGroup: "Alias “{label}” alterado.",
+    deletedFromGroup: "Alias “{label}” excluído.",
     examples: {
       uptime: "Tempo de atividade e carga",
       diskSpace: "Espaço em disco",

@@ -5,6 +5,8 @@ import {
   aliasListProblem,
   aliasProblem,
   appendAlias,
+  removeAlias,
+  updateAlias,
   EXAMPLE_COMMAND_SPECS,
   exampleCommands,
   filterAliases,
@@ -113,4 +115,19 @@ test("aliasForCommand finds an alias running the same command", () => {
   expect(aliasForCommand([alias], " uptime ")).toEqual(alias);
   expect(aliasForCommand([alias], "df -h")).toBeNull();
   expect(aliasForCommand([alias], "  ")).toBeNull();
+});
+
+test("updateAlias keeps id and position and applies the same rules", () => {
+  const other: CommandAlias = { id: "disk", label: "Disque", command: "df -h" };
+  const result = updateAlias([alias, other], "status", " Charge ", " uptime -p ");
+  expect(result).toEqual({ ok: true, aliases: [{ id: "status", label: "Charge", command: "uptime -p" }, other] });
+  expect(updateAlias([alias], "status", "x", "sudo reboot")).toEqual({ ok: false, problem: "alias_command_sudo" });
+  expect(updateAlias([alias], "status", "", "uptime")).toEqual({ ok: false, problem: "alias_label_empty" });
+  expect(updateAlias([alias], "missing", "x", "uptime")).toEqual({ ok: false, problem: "alias_not_found" });
+});
+
+test("removeAlias drops only the matching alias", () => {
+  const other: CommandAlias = { id: "disk", label: "Disque", command: "df -h" };
+  expect(removeAlias([alias, other], "status")).toEqual([other]);
+  expect(removeAlias([alias, other], "missing")).toEqual([alias, other]);
 });

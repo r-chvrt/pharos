@@ -3,7 +3,7 @@
   import type { TabState } from "../lib/ssh";
   import { isPreview } from "../lib/docker";
   import { getConfig, onConfigEvent, saveCommandAliases } from "../lib/backend";
-  import { aliasErrorMessage, aliasForCommand, appendAlias, exampleCommands, filterAliases, MAX_ALIASES } from "../lib/aliases";
+  import { aliasErrorMessage, aliasForCommand, appendAlias, exampleCommands, filterAliases, MAX_ALIASES, removeAlias, updateAlias } from "../lib/aliases";
   import ServerTargetSelector from "./ServerTargetSelector.svelte";
   import MultiExecResults from "./MultiExecResults.svelte";
   import MultiExecHistory from "./MultiExecHistory.svelte";
@@ -84,42 +84,95 @@
   let password = $state("");
   let sudoCheck = $state<{ serverId: string; available: boolean | null } | null>(null);
 
-  // Save the current command as one of "My commands", without leaving the group command view.
-  let aliasFormOpen = $state(false);
+  // "My commands" managed from the group command view: create from the typed
+  // command, edit, delete, or copy a built-in example. Same store as the Commands tab.
+  let aliasForm = $state<{ mode: "create" } | { mode: "edit"; id: string } | null>(null);
   let aliasLabel = $state("");
+  let aliasCommand = $state("");
   let savingAlias = $state(false);
   let aliasNotice = $state<{ ok: boolean; text: string } | null>(null);
   let aliasLabelInput = $state<HTMLInputElement | null>(null);
+  let deleteTarget = $state<CommandAlias | null>(null);
+  const aliasFormOpen = $derived(aliasForm !== null);
   const existingAlias = $derived(aliasForCommand(savedAliases, command));
   const aliasesFull = $derived(savedAliases.length >= MAX_ALIASES);
 
   function openAliasForm() {
     aliasNotice = null;
+    deleteTarget = null;
     aliasLabel = "";
-    aliasFormOpen = true;
+    aliasCommand = command;
+    aliasForm = { mode: "create" };
     queueMicrotask(() => aliasLabelInput?.focus());
+  }
+
+  function openEditForm(item: CommandAlias) {
+    aliasNotice = null;
+    deleteTarget = null;
+    aliasLabel = item.label;
+    aliasCommand = item.command;
+    aliasForm = { mode: "edit", id: item.id };
+    queueMicrotask(() => aliasLabelInput?.focus());
+  }
+
+  function closeAliasForm() {
+    aliasForm = null;
+    commandInput?.focus();
+  }
+
+  async function persistAliases(next: CommandAlias[], notice: string): Promise<boolean> {
+    savingAlias = true;
+    try {
+      const saved = await saveCommandAliases({ aliases: next });
+      if (aliasesProp === undefined) loadedAliases = saved.commandAliases;
+      aliasNotice = { ok: true, text: notice };
+      return true;
+    } catch (err) {
+      aliasNotice = { ok: false, text: aliasErrorMessage(err) };
+      return false;
+    } finally {
+      savingAlias = false;
+    }
   }
 
   async function saveAlias(event: SubmitEvent) {
     event.preventDefault();
+    if (savingAlias || !aliasForm) return;
+    const label = aliasLabel.trim();
+    const result =
+      aliasForm.mode === "create"
+        ? appendAlias(savedAliases, aliasLabel, aliasCommand)
+        : updateAlias(savedAliases, aliasForm.id, aliasLabel, aliasCommand);
+    if (!result.ok) {
+      aliasNotice = { ok: false, text: aliasErrorMessage(result.problem) };
+      aliasLabelInput?.focus();
+      return;
+    }
+    const notice = aliasForm.mode === "create"
+      ? t("aliases.savedFromGroup", { label })
+      : t("aliases.updatedFromGroup", { label });
+    if (await persistAliases(result.aliases, notice)) closeAliasForm();
+    else aliasLabelInput?.focus();
+  }
+
+  async function addExample(example: CommandAlias) {
     if (savingAlias) return;
-    const result = appendAlias(savedAliases, aliasLabel, command);
+    deleteTarget = null;
+    const result = appendAlias(savedAliases, example.label, example.command);
     if (!result.ok) {
       aliasNotice = { ok: false, text: aliasErrorMessage(result.problem) };
       return;
     }
-    savingAlias = true;
-    try {
-      const saved = await saveCommandAliases({ aliases: result.aliases });
-      if (aliasesProp === undefined) loadedAliases = saved.commandAliases;
-      aliasNotice = { ok: true, text: t("aliases.savedFromGroup", { label: aliasLabel.trim() }) };
-      aliasFormOpen = false;
+    await persistAliases(result.aliases, t("aliases.savedFromGroup", { label: example.label }));
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || savingAlias) return;
+    const target = deleteTarget;
+    if (await persistAliases(removeAlias(savedAliases, target.id), t("aliases.deletedFromGroup", { label: target.label }))) {
+      deleteTarget = null;
+      if (aliasForm?.mode === "edit" && aliasForm.id === target.id) aliasForm = null;
       commandInput?.focus();
-    } catch (err) {
-      aliasNotice = { ok: false, text: aliasErrorMessage(err) };
-      aliasLabelInput?.focus();
-    } finally {
-      savingAlias = false;
     }
   }
 
@@ -242,16 +295,38 @@
             <h3>{t("aliases.myCommands")}</h3>
             <div class="library-list">
               {#each visibleSaved as item (item.id)}
-                <button
-                  type="button"
-                  class="library-item"
-                  disabled={running}
-                  title={item.command}
-                  onclick={() => fillCommand(item.command)}
-                >
-                  <span class="library-label">{item.label}</span>
-                  <code class="mono">{item.command}</code>
-                </button>
+                <span class="library-entry">
+                  <button
+                    type="button"
+                    class="library-item"
+                    disabled={running}
+                    title={item.command}
+                    onclick={() => fillCommand(item.command)}
+                  >
+                    <span class="library-label">{item.label}</span>
+                    <code class="mono">{item.command}</code>
+                  </button>
+                  <button
+                    type="button"
+                    class="library-action"
+                    disabled={running || savingAlias}
+                    aria-label={t("aliases.editAria", { label: item.label })}
+                    title={t("common.edit")}
+                    onclick={() => openEditForm(item)}
+                  >✎</button>
+                  <button
+                    type="button"
+                    class="library-action danger"
+                    disabled={running || savingAlias}
+                    aria-label={t("aliases.deleteAria", { label: item.label })}
+                    title={t("common.delete")}
+                    onclick={() => {
+                      aliasNotice = null;
+                      aliasForm = null;
+                      deleteTarget = item;
+                    }}
+                  >×</button>
+                </span>
               {/each}
             </div>
           </div>
@@ -261,16 +336,31 @@
             <h3>{t("aliases.examplesTitle")}</h3>
             <div class="library-list">
               {#each visibleExamples as item (item.id)}
-                <button
-                  type="button"
-                  class="library-item"
-                  disabled={running}
-                  title={item.command}
-                  onclick={() => fillCommand(item.command)}
-                >
-                  <span class="library-label">{item.label}</span>
-                  <code class="mono">{item.command}</code>
-                </button>
+                {@const saved = aliasForCommand(savedAliases, item.command)}
+                <span class="library-entry">
+                  <button
+                    type="button"
+                    class="library-item"
+                    disabled={running}
+                    title={item.command}
+                    onclick={() => fillCommand(item.command)}
+                  >
+                    <span class="library-label">{item.label}</span>
+                    <code class="mono">{item.command}</code>
+                  </button>
+                  <button
+                    type="button"
+                    class="library-action"
+                    disabled={running || savingAlias || aliasesFull || saved !== null}
+                    aria-label={t("aliases.addToMyCommandsAria", { label: item.label })}
+                    title={saved
+                      ? t("aliases.alreadySaved", { label: saved.label })
+                      : aliasesFull
+                        ? t("aliases.maxTitle", { max: MAX_ALIASES })
+                        : t("aliases.addToMyCommands")}
+                    onclick={() => addExample(item)}
+                  >+</button>
+                </span>
               {/each}
             </div>
           </div>
@@ -338,27 +428,31 @@
     </fieldset>
   </form>
 
-  {#if aliasFormOpen}
+  {#if deleteTarget}
+    <div class="alias-save" role="alertdialog" aria-labelledby="multi-exec-alias-delete">
+      <h2 id="multi-exec-alias-delete">{t("aliases.deleteTitle", { label: deleteTarget.label })}</h2>
+      <p class="meta">{t("aliases.deleteCommandPrefix")} <code class="mono">{deleteTarget.command}</code></p>
+      <div class="actions">
+        <button type="button" class="btn-primary" disabled={savingAlias} onclick={confirmDelete}>{t("common.delete")}</button>
+        <button type="button" class="btn-secondary" disabled={savingAlias} onclick={() => { deleteTarget = null; commandInput?.focus(); }}>{t("common.cancel")}</button>
+      </div>
+    </div>
+  {/if}
+  {#if aliasForm}
     <form class="alias-save" onsubmit={saveAlias} aria-labelledby="multi-exec-alias-title">
-      <h2 id="multi-exec-alias-title">{t("aliases.newDialogTitle")}</h2>
+      <h2 id="multi-exec-alias-title">{aliasForm.mode === "edit" ? t("aliases.editDialogTitle") : t("aliases.newDialogTitle")}</h2>
       <p class="meta">{t("aliases.saveFromGroupHint")}</p>
-      <code class="mono">{command.trim()}</code>
       <label>
         <span>{t("aliases.labelField")}</span>
         <input bind:this={aliasLabelInput} bind:value={aliasLabel} placeholder={t("aliases.labelPlaceholder")} maxlength="60" autocomplete="off" readonly={savingAlias} />
       </label>
+      <label>
+        <span>{t("aliases.commandField")}</span>
+        <input class="mono" bind:value={aliasCommand} maxlength={MAX_COMMAND_LEN} autocomplete="off" spellcheck="false" readonly={savingAlias} />
+      </label>
       <div class="actions">
         <button type="submit" class="btn-primary" disabled={savingAlias}>{t("aliases.saveAlias")}</button>
-        <button
-          type="button"
-          class="btn-secondary"
-          disabled={savingAlias}
-          onclick={() => {
-            aliasFormOpen = false;
-            aliasNotice = null;
-            commandInput?.focus();
-          }}
-        >{t("common.cancel")}</button>
+        <button type="button" class="btn-secondary" disabled={savingAlias} onclick={closeAliasForm}>{t("common.cancel")}</button>
       </div>
     </form>
   {/if}
@@ -407,7 +501,7 @@
   .command-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .alias-save { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
   .alias-save h2 { margin: 0; font-size: var(--font-size-lg); }
-  .alias-save label { display: grid; gap: 4px; max-width: 360px; }
+  .alias-save label { display: grid; gap: 4px; max-width: 520px; }
   .alias-save .actions { display: flex; gap: 8px; }
   .mono { font-family: var(--font-mono); }
   .error { margin: 0; color: var(--crit); }
@@ -429,4 +523,9 @@
   .library-label { font-weight: 600; white-space: nowrap; }
   .library-item code { color: var(--muted); font-size: var(--font-size-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
   .shell-config { display: flex; align-items: center; gap: 6px; }
+  .library-entry { display: inline-flex; align-items: stretch; gap: 2px; max-width: 100%; }
+  .library-action { padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); color: var(--muted); font: inherit; cursor: pointer; }
+  .library-action:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  .library-action.danger:hover:not(:disabled) { border-color: var(--crit); color: var(--crit); }
+  .library-action:disabled { opacity: 0.4; cursor: default; }
 </style>

@@ -127,3 +127,24 @@ export function appendAlias(aliases: readonly CommandAlias[], label: string, com
   const id = newAliasId(aliases);
   return { ok: true, id, aliases: [...aliases, { id, ...entry }] };
 }
+
+export type UpdateAliasResult = { ok: true; aliases: CommandAlias[] } | { ok: false; problem: AliasProblemCode | "alias_not_found" };
+
+/** Replaces the label and command of one alias; its id and position stay. */
+export function updateAlias(
+  aliases: readonly CommandAlias[],
+  id: string,
+  label: string,
+  command: string,
+): UpdateAliasResult {
+  if (!aliases.some((alias) => alias.id === id)) return { ok: false, problem: "alias_not_found" };
+  const entry = { label: label.trim(), command: command.trim() };
+  const problem = aliasProblem(entry);
+  if (problem) return { ok: false, problem };
+  return { ok: true, aliases: aliases.map((alias) => (alias.id === id ? { ...alias, ...entry } : alias)) };
+}
+
+/** List without the given alias (unchanged when the id is unknown). */
+export function removeAlias(aliases: readonly CommandAlias[], id: string): CommandAlias[] {
+  return aliases.filter((alias) => alias.id !== id);
+}

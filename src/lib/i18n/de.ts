@@ -128,6 +128,7 @@ export const de: Dictionary = {
       alias_command_sudo: "Entfernen Sie Sudo aus dem Befehl.",
       alias_duplicate_id: "Zwei Aliase haben die gleiche Kennung.",
       alias_too_many: "{max} Aliase höchstens.",
+      alias_not_found: "Dieser Alias existiert nicht mehr: Die Liste wurde möglicherweise anderswo geändert.",
     },
     multiExec: {
       empty_command: "Geben Sie einen Befehl ein.",
@@ -665,6 +666,8 @@ export const de: Dictionary = {
     saveAlias: "Alias speichern",
     savedFromGroup: "Alias „{label}“ zu meinen Befehlen hinzugefügt.",
     alreadySaved: "Bereits in meinen Befehlen: „{label}“",
+    updatedFromGroup: "Alias „{label}“ geändert.",
+    deletedFromGroup: "Alias „{label}“ gelöscht.",
     examples: {
       uptime: "Betriebszeit und Systemlast",
       diskSpace: "Speicherplatz",

@@ -128,6 +128,7 @@ export const it: Dictionary = {
       alias_command_sudo: "Rimuovere il sudo dal comando.",
       alias_duplicate_id: "Due alias hanno lo stesso identificatore.",
       alias_too_many: "Gli alias {max} al massimo.",
+      alias_not_found: "Questo alias non esiste più: l'elenco potrebbe essere cambiato altrove.",
     },
     multiExec: {
       empty_command: "Inserire un comando.",
@@ -665,6 +666,8 @@ export const it: Dictionary = {
     saveAlias: "Salva alias",
     savedFromGroup: "Alias «{label}» aggiunto ai miei comandi.",
     alreadySaved: "Già nei miei comandi: «{label}»",
+    updatedFromGroup: "Alias «{label}» modificato.",
+    deletedFromGroup: "Alias «{label}» eliminato.",
     examples: {
       uptime: "Tempo di attività e carico",
       diskSpace: "Spazio su disco",

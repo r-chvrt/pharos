@@ -128,6 +128,7 @@ export const nl: Dictionary = {
       alias_command_sudo: "Verwijder sudo uit het commando.",
       alias_duplicate_id: "Twee aliassen hebben dezelfde identificatie.",
       alias_too_many: "{max} aliassen op zijn hoogst.",
+      alias_not_found: "Deze alias bestaat niet meer: de lijst is mogelijk elders gewijzigd.",
     },
     multiExec: {
       empty_command: "Voer een commando in.",
@@ -665,6 +666,8 @@ export const nl: Dictionary = {
     saveAlias: "Alias opslaan",
     savedFromGroup: "Alias ‘{label}’ toegevoegd aan mijn opdrachten.",
     alreadySaved: "Al in mijn opdrachten: ‘{label}’",
+    updatedFromGroup: "Alias ‘{label}’ gewijzigd.",
+    deletedFromGroup: "Alias ‘{label}’ verwijderd.",
     examples: {
       uptime: "Uptime en systeembelasting",
       diskSpace: "Schijfruimte",
