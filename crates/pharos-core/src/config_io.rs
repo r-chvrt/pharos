@@ -11,9 +11,10 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 use crate::config::{
-    delete_source_in_config, upsert_source_in_config, validate_command_aliases, SecretStore,
+    delete_source_in_config, upsert_source_in_config, validate_command_aliases,
+    validate_server_groups, SecretStore,
 };
-use crate::models::{AppConfig, CommandAlias, SourceConfig, SourceSaveInput};
+use crate::models::{AppConfig, CommandAlias, ServerGroup, SourceConfig, SourceSaveInput};
 use crate::ssh::{delete_ssh_server, upsert_ssh_server, SshServerConfig, SshServerInput};
 
 pub const EXPORT_VERSION: u64 = 1;
@@ -469,6 +470,24 @@ fn import_settings(
         };
         validate_command_aliases(&aliases).map_err(invalid)?;
         cfg.command_aliases = aliases;
+    }
+    if let Some(v) = settings.get("serverGroups") {
+        let incoming: Vec<ServerGroup> = field(v, "serverGroups")?;
+        let groups = match mode {
+            ImportMode::Replace => incoming,
+            ImportMode::Merge => {
+                let mut merged = cfg.server_groups.clone();
+                for group in incoming {
+                    match merged.iter_mut().find(|g| g.id == group.id) {
+                        Some(slot) => *slot = group,
+                        None => merged.push(group),
+                    }
+                }
+                merged
+            }
+        };
+        validate_server_groups(&groups).map_err(invalid)?;
+        cfg.server_groups = groups;
     }
     Ok(())
 }

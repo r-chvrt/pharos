@@ -19,13 +19,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pharos_core::config::{
     can_reuse_stored_secret, delete_source_in_config, load_config_or_recover, save_config,
-    secret_key_for_source, update_command_aliases, update_general_settings,
+    secret_key_for_source, update_command_aliases, update_general_settings, update_server_groups,
     upsert_source_in_config, validate_source_url, SecretStore,
 };
 use pharos_core::health::evaluate_fleet_health;
 use pharos_core::models::{
-    AppConfig, AuthType, CommandAlias, FleetSnapshot, HealthStatus, Language, SourceConfig,
-    SourceSaveInput, SourceSnapshot, SourceTestResult, Thresholds, TimeRange, WidgetConfig,
+    AppConfig, AuthType, CommandAlias, FleetSnapshot, HealthStatus, Language, ServerGroup,
+    SourceConfig, SourceSaveInput, SourceSnapshot, SourceTestResult, Thresholds, TimeRange,
+    WidgetConfig,
 };
 use pharos_core::prometheus::PrometheusClient;
 use secrets::PlatformSecretStore;
@@ -316,6 +317,21 @@ fn save_command_aliases(
         let mut config = state.config.lock().map_err(|_| "config_lock".to_string())?;
         update_command_aliases(&state.config_path, &mut config, aliases)
             .map_err(|e| e.to_string())?
+    };
+    let _ = app.emit("pharos://config", &saved);
+    Ok(saved)
+}
+
+#[tauri::command]
+fn save_server_groups(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    groups: Vec<ServerGroup>,
+) -> Result<AppConfig, String> {
+    app_lock::ensure_unlocked(&app)?;
+    let saved = {
+        let mut config = state.config.lock().map_err(|_| "config_lock".to_string())?;
+        update_server_groups(&state.config_path, &mut config, groups).map_err(|e| e.to_string())?
     };
     let _ = app.emit("pharos://config", &saved);
     Ok(saved)
@@ -816,6 +832,7 @@ pub fn run() {
             save_general_settings,
             save_language,
             save_command_aliases,
+            save_server_groups,
             settings_io::export_settings,
             settings_io::import_settings,
             multi_exec_export::export_multi_exec_results,

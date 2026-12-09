@@ -1026,4 +1026,17 @@ export const es: Dictionary = {
     statusOffline: "sin conexión",
     sshTitle: "Cambio SSH: {server}",
   },
+  serverGroups: {
+    barAria: "Grupos de servidores",
+    toggleTitle: "Marcar o desmarcar el grupo {name} ({count} elegibles)",
+    saveSelection: "Guardar como grupo…",
+    namePlaceholder: "Nombre del grupo (ej. prod, casa)",
+    rename: "Renombrar",
+    renameAria: "Renombrar el grupo {name}",
+    deleteAria: "Eliminar el grupo {name}",
+    nameEmpty: "Introduce un nombre de grupo.",
+    nameTooLong: "{max} caracteres como máximo para el nombre del grupo.",
+    tooMany: "{max} grupos como máximo.",
+    selectAtLeastOne: "Selecciona al menos un servidor para crear un grupo.",
+  },
 };

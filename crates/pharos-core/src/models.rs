@@ -156,6 +156,15 @@ pub struct CommandAlias {
     pub command: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerGroup {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub server_ids: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -184,6 +193,9 @@ pub struct AppConfig {
     pub multi_exec_allow_root: bool,
     #[serde(default)]
     pub command_aliases: Vec<CommandAlias>,
+    /// Named reusable groups of SSH server IDs for multi-server commands.
+    #[serde(default)]
+    pub server_groups: Vec<ServerGroup>,
     /// Interface language; `system` follows the OS language.
     #[serde(default)]
     pub language: Language,
@@ -282,6 +294,7 @@ impl Default for AppConfig {
             docker_allow_root: false,
             multi_exec_allow_root: false,
             command_aliases: Vec::new(),
+            server_groups: Vec::new(),
             language: Language::System,
             app_lock: false,
             multi_exec_history_days: default_multi_exec_history_days(),

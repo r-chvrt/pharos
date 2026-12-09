@@ -55,6 +55,12 @@ export interface CommandAlias {
   command: string;
 }
 
+export interface ServerGroup {
+  id: string;
+  name: string;
+  serverIds: string[];
+}
+
 export interface AppConfig {
   sources: SourceConfig[];
   refreshIntervalSec: number;
@@ -69,6 +75,7 @@ export interface AppConfig {
   /** Opt-in: group commands and aliases on root servers that satisfy the root policy (off by default). */
   multiExecAllowRoot: boolean;
   commandAliases: CommandAlias[];
+  serverGroups?: ServerGroup[];
   /** Interface language; "system" follows the OS language. */
   language: Language;
   /** Local retention in days for multi-server command history (0 = disabled). */

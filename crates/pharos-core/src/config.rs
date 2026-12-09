@@ -9,13 +9,15 @@ use thiserror::Error;
 use url::Url;
 
 use crate::models::{
-    AppConfig, AuthType, CommandAlias, NodeDisplayConfig, SourceConfig, SourceSaveInput,
-    Thresholds, TimeRange, MAX_REFRESH_INTERVAL_SEC, MIN_REFRESH_INTERVAL_SEC,
+    AppConfig, AuthType, CommandAlias, NodeDisplayConfig, ServerGroup, SourceConfig,
+    SourceSaveInput, Thresholds, TimeRange, MAX_REFRESH_INTERVAL_SEC, MIN_REFRESH_INTERVAL_SEC,
 };
 use crate::ssh::multi_exec::{validate_command, MultiExecError};
 
 static SOURCE_SEQ: AtomicU64 = AtomicU64::new(1);
 const MAX_COMMAND_ALIASES: usize = 50;
+const MAX_SERVER_GROUPS: usize = 50;
+const MAX_SERVER_GROUP_NAME_LEN: usize = 60;
 const MAX_ALIAS_LABEL_LEN: usize = 60;
 
 /// Displayed as `code` or `code: detail`: the interface translates the code
@@ -304,6 +306,49 @@ pub fn update_command_aliases(
 
     let mut candidate = current.clone();
     candidate.command_aliases = aliases;
+    let saved = save_config(path, &candidate)?;
+    *current = saved.clone();
+    Ok(saved)
+}
+
+pub(crate) fn validate_server_groups(groups: &[ServerGroup]) -> Result<(), &'static str> {
+    if groups.len() > MAX_SERVER_GROUPS {
+        return Err("group_too_many");
+    }
+
+    let mut ids = HashSet::with_capacity(groups.len());
+    for group in groups {
+        if group.id.trim().is_empty() {
+            return Err("group_invalid_id");
+        }
+        let name = group.name.trim();
+        if name.is_empty() {
+            return Err("group_name_empty");
+        }
+        if name.chars().count() > MAX_SERVER_GROUP_NAME_LEN {
+            return Err("group_name_too_long");
+        }
+        if !ids.insert(group.id.as_str()) {
+            return Err("group_duplicate_id");
+        }
+    }
+    Ok(())
+}
+
+pub fn update_server_groups(
+    path: &Path,
+    current: &mut AppConfig,
+    mut groups: Vec<ServerGroup>,
+) -> Result<AppConfig, ConfigError> {
+    validate_server_groups(&groups).map_err(|code| ConfigError::Invalid(code.to_owned()))?;
+    for group in &mut groups {
+        group.name = group.name.trim().to_owned();
+        let mut seen = HashSet::new();
+        group.server_ids.retain(|id| seen.insert(id.clone()));
+    }
+
+    let mut candidate = current.clone();
+    candidate.server_groups = groups;
     let saved = save_config(path, &candidate)?;
     *current = saved.clone();
     Ok(saved)
@@ -897,7 +942,55 @@ mod tests {
     fn command_aliases_default_to_empty_in_legacy_config() {
         let legacy: AppConfig = serde_json::from_str(r#"{"refreshIntervalSec":30}"#).unwrap();
         assert!(legacy.command_aliases.is_empty());
+        assert!(legacy.server_groups.is_empty());
         assert_eq!(legacy.refresh_interval_sec, 30);
+    }
+
+    #[test]
+    fn server_groups_validation_and_roundtrip() {
+        let dir = std::env::temp_dir().join(format!(
+            "pharos-groups-{}-{}",
+            std::process::id(),
+            SOURCE_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let path = dir.join("config.json");
+        let mut cfg = AppConfig::default();
+
+        let bad_empty = ServerGroup {
+            id: "g1".into(),
+            name: "   ".into(),
+            server_ids: vec![],
+        };
+        assert_eq!(
+            validate_server_groups(&[bad_empty]),
+            Err("group_name_empty")
+        );
+
+        let bad_long = ServerGroup {
+            id: "g1".into(),
+            name: "x".repeat(MAX_SERVER_GROUP_NAME_LEN + 1),
+            server_ids: vec![],
+        };
+        assert_eq!(
+            validate_server_groups(&[bad_long]),
+            Err("group_name_too_long")
+        );
+
+        let valid = ServerGroup {
+            id: "prod".into(),
+            name: "  Production  ".into(),
+            server_ids: vec!["s1".into(), "s2".into(), "s1".into()],
+        };
+        assert_eq!(
+            validate_server_groups(&[valid.clone(), valid.clone()]),
+            Err("group_duplicate_id")
+        );
+
+        let saved = update_server_groups(&path, &mut cfg, vec![valid]).unwrap();
+        assert_eq!(saved.server_groups.len(), 1);
+        assert_eq!(saved.server_groups[0].name, "Production");
+        assert_eq!(saved.server_groups[0].server_ids, vec!["s1", "s2"]);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

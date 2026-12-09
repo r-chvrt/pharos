@@ -1027,4 +1027,17 @@ export const fr = {
     statusOffline: "hors ligne",
     sshTitle: "Changement SSH : {server}",
   },
+  serverGroups: {
+    barAria: "Groupes de serveurs",
+    toggleTitle: "Cocher ou décocher le groupe {name} ({count} éligibles)",
+    saveSelection: "Enregistrer en groupe…",
+    namePlaceholder: "Nom du groupe (ex. prod, maison)",
+    rename: "Renommer",
+    renameAria: "Renommer le groupe {name}",
+    deleteAria: "Supprimer le groupe {name}",
+    nameEmpty: "Saisis un nom de groupe.",
+    nameTooLong: "{max} caractères au plus pour le nom du groupe.",
+    tooMany: "{max} groupes au plus.",
+    selectAtLeastOne: "Coche au moins un serveur pour créer un groupe.",
+  },
 };

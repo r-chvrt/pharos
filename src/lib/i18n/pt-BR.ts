@@ -1026,4 +1026,17 @@ export const ptBR: Dictionary = {
     statusOffline: "offline",
     sshTitle: "Alteração SSH: {server}",
   },
+  serverGroups: {
+    barAria: "Grupos de servidores",
+    toggleTitle: "Marcar ou desmarcar o grupo {name} ({count} elegíveis)",
+    saveSelection: "Salvar como grupo…",
+    namePlaceholder: "Nome do grupo (ex. prod, casa)",
+    rename: "Renomear",
+    renameAria: "Renomear o grupo {name}",
+    deleteAria: "Excluir o grupo {name}",
+    nameEmpty: "Informe um nome para o grupo.",
+    nameTooLong: "No máximo {max} caracteres para o nome do grupo.",
+    tooMany: "No máximo {max} grupos.",
+    selectAtLeastOne: "Selecione pelo menos um servidor para criar um grupo.",
+  },
 };

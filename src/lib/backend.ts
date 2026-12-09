@@ -9,6 +9,7 @@ import type {
   HealthStatus,
   Language,
   NodeMetrics,
+  ServerGroup,
   SourceConfig,
   SourceSaveInput,
   SourceSnapshot,
@@ -364,6 +365,15 @@ export async function saveCommandAliases({ aliases }: { aliases: CommandAlias[] 
     return invoke<AppConfig>("save_command_aliases", { aliases });
   }
   const cfg = { ...readMockConfig(), commandAliases: aliases };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  return cfg;
+}
+
+export async function saveServerGroups(groups: ServerGroup[]): Promise<AppConfig> {
+  if (isTauriRuntime()) {
+    return invoke<AppConfig>("save_server_groups", { groups });
+  }
+  const cfg = { ...readMockConfig(), serverGroups: groups };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
   return cfg;
 }
