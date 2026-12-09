@@ -183,3 +183,25 @@ export const multiExecApi = {
     return invoke<ServerOutcome>("ssh_sudo_exec", { serverId, command, password, timeoutSec });
   },
 };
+
+/** Servers whose run did not end with status `ok` (non-zero exit, timeout, unreachable, refused). */
+export function failedServerIds(outcomes: readonly ServerOutcome[]): string[] {
+  return outcomes.filter((outcome) => outcome.status !== "ok").map((outcome) => outcome.serverId);
+}
+
+/**
+ * Splits failed servers into those that can be sent the command again right now
+ * (same selection rules as a normal run) and those that cannot (root not allowed,
+ * missing pinned key or password, server deleted).
+ */
+export function retryPlan(
+  outcomes: readonly ServerOutcome[],
+  sendableIds: readonly string[],
+): { retry: string[]; skipped: string[] } {
+  const sendable = new Set(sendableIds);
+  const failed = failedServerIds(outcomes);
+  return {
+    retry: failed.filter((id) => sendable.has(id)),
+    skipped: failed.filter((id) => !sendable.has(id)),
+  };
+}

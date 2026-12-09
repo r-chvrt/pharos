@@ -637,6 +637,13 @@ export const ptBR: Dictionary = {
       one: " no servidor {count}?",
       other: " nos servidores {count}?",
     },
+    retryFailed: {
+      one: "Repetir no servidor com falha ({count})",
+      other: "Repetir nos {count} servidores com falha",
+    },
+    retryGroupAria: "Repetir falhas",
+    retrySkipped: "Não é possível repetir agora (root não permitido, impressão digital ou senha ausente): {servers}",
+    retryConfirmNote: "Repetição nos servidores que falharam na execução anterior.",
     rootWarningBefore: "Conta root",
     rootWarningAfter: " Em {servers}: o comando será executado com privilégios completos.",
     timeoutNote: "Se o tempo expirar, Pharos para de esperar, mas o comando pode continuar rodando no servidor.",

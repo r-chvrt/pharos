@@ -638,6 +638,13 @@ export const fr = {
       one: " sur {count} serveur ?",
       other: " sur {count} serveurs ?",
     },
+    retryFailed: {
+      one: "Relancer sur le serveur en échec ({count})",
+      other: "Relancer sur les {count} serveurs en échec",
+    },
+    retryGroupAria: "Relance des échecs",
+    retrySkipped: "Non relançables pour l'instant (root non autorisé, empreinte ou mot de passe manquant) : {servers}",
+    retryConfirmNote: "Relance sur les serveurs en échec de la commande précédente.",
     rootWarningBefore: "Compte root",
     rootWarningAfter: " sur {servers} : la commande y aura tous les droits.",
     timeoutNote: "Si le délai expire, Pharos cesse d'attendre mais la commande peut continuer sur le serveur.",

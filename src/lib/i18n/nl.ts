@@ -637,6 +637,13 @@ export const nl: Dictionary = {
       one: " op {count} server?",
       other: " op {count} servers?",
     },
+    retryFailed: {
+      one: "Opnieuw uitvoeren op de mislukte server ({count})",
+      other: "Opnieuw uitvoeren op de {count} mislukte servers",
+    },
+    retryGroupAria: "Mislukte opnieuw uitvoeren",
+    retrySkipped: "Nu niet opnieuw uit te voeren (root niet toegestaan, vingerafdruk of wachtwoord ontbreekt): {servers}",
+    retryConfirmNote: "Opnieuw uitvoeren op de servers die bij de vorige uitvoering mislukten.",
     rootWarningBefore: "Root-account",
     rootWarningAfter: " op {servers}: het commando zal worden uitgevoerd met volledige privileges.",
     timeoutNote: "Als de timeout verloopt, stopt Pharos met wachten, maar het commando kan op de server blijven draaien.",

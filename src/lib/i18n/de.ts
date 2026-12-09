@@ -637,6 +637,13 @@ export const de: Dictionary = {
       one: " auf dem {count}-Server?",
       other: " auf {count}-Servern?",
     },
+    retryFailed: {
+      one: "Auf dem fehlgeschlagenen Server erneut ausführen ({count})",
+      other: "Auf den {count} fehlgeschlagenen Servern erneut ausführen",
+    },
+    retryGroupAria: "Fehler erneut ausführen",
+    retrySkipped: "Derzeit nicht erneut ausführbar (root nicht erlaubt, Fingerabdruck oder Passwort fehlt): {servers}",
+    retryConfirmNote: "Erneute Ausführung auf den Servern, die beim vorherigen Lauf fehlgeschlagen sind.",
     rootWarningBefore: "Root-Konto",
     rootWarningAfter: " auf {servers}: Der Befehl läuft mit vollen Privilegien.",
     timeoutNote: "Wenn das Timeout abläuft, hört Pharos auf zu warten, aber der Befehl läuft möglicherweise weiter auf dem Server.",

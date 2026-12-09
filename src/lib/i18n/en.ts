@@ -637,6 +637,13 @@ export const en: Dictionary = {
       one: " on {count} server?",
       other: " on {count} servers?",
     },
+    retryFailed: {
+      one: "Retry on the failed server ({count})",
+      other: "Retry on the {count} failed servers",
+    },
+    retryGroupAria: "Retry failures",
+    retrySkipped: "Cannot be retried right now (root not allowed, missing fingerprint or password): {servers}",
+    retryConfirmNote: "Retry on the servers that failed in the previous run.",
     rootWarningBefore: "Root account",
     rootWarningAfter: " on {servers}: the command will run with full privileges.",
     timeoutNote: "If the timeout expires, Pharos stops waiting, but the command may keep running on the server.",

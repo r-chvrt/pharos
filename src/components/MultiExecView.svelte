@@ -14,6 +14,7 @@
     CONCURRENCY,
     DEFAULT_TIMEOUT,
     readLoadShellConfig,
+    retryPlan,
     writeLoadShellConfig,
     MAX_COMMAND_LEN,
     MAX_TARGETS,
@@ -75,7 +76,7 @@
   let confirming = $state(false);
   let running = $state(false);
   let error = $state<string | null>(null);
-  let results = $state<{ command: string; outcomes: ServerOutcome[]; loadShellConfig: boolean } | null>(null);
+  let results = $state<{ command: string; outcomes: ServerOutcome[]; loadShellConfig: boolean; sudo: boolean } | null>(null);
   let historyView = $state<MultiExecHistory | null>(null);
   let confirmButton = $state<HTMLButtonElement | null>(null);
   // sudo: one server only, offered after a read-only `id -nG` check; the password
@@ -218,7 +219,29 @@
     if (confirming) confirmButton?.focus();
   });
 
+  // Retry: same command, only the servers that failed and can still receive it,
+  // through the usual confirmation. Never offered after a sudo run.
+  let retrying = $state(false);
+  const sendableIds = $derived(candidates.filter((s) => !blocker(s)).map((s) => s.id));
+  const retry = $derived(results && !results.sudo ? retryPlan(results.outcomes, sendableIds) : null);
+  const labelOf = (id: string) => servers.find((s) => s.id === id)?.label ?? id;
+
+  function retryFailed() {
+    if (!results || !retry || retry.retry.length === 0 || running) return;
+    command = results.command;
+    loadShellConfig = results.loadShellConfig;
+    useSudo = false;
+    password = "";
+    selected = [...retry.retry];
+    error = problem ?? null;
+    if (!error && targets.length > MAX_TARGETS) error = t("multiExec.tooManyTargets", { max: MAX_TARGETS });
+    retrying = !error;
+    reviewed = requestKey;
+    confirming = !error;
+  }
+
   function review(event: SubmitEvent) {
+    retrying = false;
     event.preventDefault();
     error = problem ?? (targets.length === 0 ? t("multiExec.chooseServer") : null);
     if (!error && targets.length > MAX_TARGETS) error = t("multiExec.tooManyTargets", { max: MAX_TARGETS });
@@ -249,7 +272,8 @@
             timeoutSec,
             loadShellConfig,
           );
-      results = { command: sudoTarget ? `sudo ${sent}` : sent, outcomes, loadShellConfig: !sudoTarget && loadShellConfig };
+      results = { command: sudoTarget ? `sudo ${sent}` : sent, outcomes, loadShellConfig: !sudoTarget && loadShellConfig, sudo: !!sudoTarget };
+      retrying = false;
       if (!sudoTarget) void historyView?.refresh();
     } catch (err) {
       error = multiExecErrorMessage(err);
@@ -464,6 +488,7 @@
 
   {#if confirming}
     <div class="confirm" role="alertdialog" aria-labelledby="multi-exec-confirm">
+      {#if retrying}<p class="meta"><strong>{t("multiExec.retryConfirmNote")}</strong></p>{/if}
       <p id="multi-exec-confirm">
         {t("multiExec.confirmRunBefore")}<code>{command.trim()}</code>{#if useSudo && sudoOffered}{" "}<strong>{t("multiExec.confirmWithSudo")}</strong>{/if}{tn("multiExec.confirmOnCount", targets.length)}
       </p>
@@ -484,6 +509,18 @@
   {#if running}<p class="meta" role="status">{t("multiExec.sending")}</p>{/if}
 
   {#if results}
+    {#if retry && (retry.retry.length > 0 || retry.skipped.length > 0)}
+      <div class="retry-bar" role="group" aria-label={t("multiExec.retryGroupAria")}>
+        {#if retry.retry.length > 0}
+          <button type="button" class="btn-secondary" disabled={running || confirming} onclick={retryFailed}>
+            {tn("multiExec.retryFailed", retry.retry.length)}
+          </button>
+        {/if}
+        {#if retry.skipped.length > 0}
+          <span class="meta">{t("multiExec.retrySkipped", { servers: retry.skipped.map(labelOf).join(", ") })}</span>
+        {/if}
+      </div>
+    {/if}
     <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} loadShellConfig={results.loadShellConfig} />
   {/if}
 
@@ -528,4 +565,5 @@
   .library-action:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
   .library-action.danger:hover:not(:disabled) { border-color: var(--crit); color: var(--crit); }
   .library-action:disabled { opacity: 0.4; cursor: default; }
+  .retry-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 </style>

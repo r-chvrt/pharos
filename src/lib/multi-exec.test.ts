@@ -13,6 +13,8 @@ import {
   summarize,
   writeLoadShellConfig,
   type ServerOutcome,
+  failedServerIds,
+  retryPlan,
 } from "./multi-exec";
 import type { SshServerConfig } from "./types";
 
@@ -156,5 +158,40 @@ describe("shell configuration option", () => {
     expect(readLoadShellConfig(storage)).toBe(true);
     writeLoadShellConfig(false, storage);
     expect(readLoadShellConfig(storage)).toBe(false);
+  });
+});
+
+describe("retry on failed servers", () => {
+  const outcome = (serverId: string, status: ServerOutcome["status"], exitStatus: number | null = null): ServerOutcome => ({
+    serverId,
+    status,
+    exitStatus,
+    output: "",
+    truncated: false,
+    durationMs: 10,
+  });
+  const outcomes = [
+    outcome("ok-1", "ok", 0),
+    outcome("exit-1", "error", 1),
+    outcome("slow", "timeout"),
+    outcome("down", "unavailable"),
+    outcome("root", "root_refused"),
+    outcome("auth", "auth_failed"),
+  ];
+
+  test("every status other than ok counts as a failure", () => {
+    expect(failedServerIds(outcomes)).toEqual(["exit-1", "slow", "down", "root", "auth"]);
+    expect(failedServerIds([outcome("a", "ok", 0)])).toEqual([]);
+  });
+
+  test("only failed servers that can still be sent the command are retried", () => {
+    expect(retryPlan(outcomes, ["ok-1", "exit-1", "slow", "down", "auth"])).toEqual({
+      retry: ["exit-1", "slow", "down", "auth"],
+      skipped: ["root"],
+    });
+  });
+
+  test("a successful server is never retried, even when sendable", () => {
+    expect(retryPlan([outcome("ok-1", "ok", 0)], ["ok-1"])).toEqual({ retry: [], skipped: [] });
   });
 });

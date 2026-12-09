@@ -637,6 +637,13 @@ export const it: Dictionary = {
       one: " sul server {count}?",
       other: " sui server {count}?",
     },
+    retryFailed: {
+      one: "Riprova sul server non riuscito ({count})",
+      other: "Riprova sui {count} server non riusciti",
+    },
+    retryGroupAria: "Riprova errori",
+    retrySkipped: "Non riprovabili per ora (root non consentito, impronta o password mancante): {servers}",
+    retryConfirmNote: "Nuovo tentativo sui server non riusciti nell'esecuzione precedente.",
     rootWarningBefore: "Account root",
     rootWarningAfter: " su {servers}: il comando verrà eseguito con privilegi completi.",
     timeoutNote: "Se il timeout scade, Pharos smette di aspettare, ma il comando può continuare a funzionare sul server.",
