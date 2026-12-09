@@ -47,7 +47,7 @@
     type EventEntry,
   } from "../lib/event-log";
   import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
-  import { cycle, orderedSessions, shortcutFor, type ToolView } from "../lib/session-shortcuts";
+  import { afterClose, cycle, orderedSessions, shortcutFor, type ToolView } from "../lib/session-shortcuts";
   import {
     UPDATE_CHECK_EVENT,
     checkNow,
@@ -84,6 +84,9 @@
   let showMultiLogs = $state(false);
   let openServerIds = $state<string[]>([]);
   let activeServerId = $state<string | null>(null);
+  let sessionStrip = $state<HTMLElement | null>(null);
+  let stripOverflows = $state(false);
+  let sessionMenuOpen = $state(false);
   let terminalStates = $state<Record<string, TabState>>({});
   const tabStatus = $derived(Object.fromEntries(
     Object.entries(terminalStates).map(([id, tab]) => [id, tab.status]),
@@ -163,6 +166,8 @@
   const servers = $derived(config?.sshServers ?? []);
   const promptServer = $derived(servers.find((s) => s.id === hostKeyPrompt?.serverId) ?? null);
   const activeServer = $derived(servers.find((server) => server.id === activeServerId));
+  // Session tabs follow the sidebar order, like Ctrl+Tab.
+  const sessionTabs = $derived(orderedSessions(servers.map((s) => s.id), openServerIds));
   const activeTerminal = $derived(activeServer ? terminals[activeServer.id] : undefined);
   const connection = $derived((activeServer && terminalStates[activeServer.id]) || INITIAL_TAB);
   const selectedTool = $derived.by(() => {
@@ -345,6 +350,63 @@
     void refreshDockerStatus(server.id);
   }
 
+  /** Closes one SSH session tab: its terminal unmounts, which disconnects it. */
+  function closeSession(serverId: string) {
+    const next = afterClose(sessionTabs, activeServerId, serverId);
+    openServerIds = openServerIds.filter((id) => id !== serverId);
+    activeServerId = next.active;
+    delete terminalStates[serverId];
+    delete sessions[serverId];
+    delete views[serverId];
+    delete terminals[serverId];
+    dockerAlertTracker.resetServer(serverId);
+    dockerUnavailableServers.delete(serverId);
+    if (openServerIds.length === 0) sessionMenuOpen = false;
+    if (next.active) void refreshDockerStatus(next.active);
+  }
+
+  // Overflow of the session tab strip: a menu lists every open session.
+  $effect(() => {
+    const strip = sessionStrip;
+    if (!strip) return;
+    const measure = () => (stripOverflows = strip.scrollWidth > strip.clientWidth + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    const children = new MutationObserver(measure);
+    children.observe(strip, { childList: true, subtree: true, characterData: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      children.disconnect();
+    };
+  });
+
+  $effect(() => {
+    const id = activeServerId;
+    const strip = sessionStrip;
+    if (!id || !strip) return;
+    strip.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  $effect(() => {
+    if (!sessionMenuOpen) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      if (event instanceof MouseEvent && (event.target as Element | null)?.closest(".session-overflow")) return;
+      sessionMenuOpen = false;
+    };
+    window.addEventListener("pointerdown", close, true);
+    window.addEventListener("keydown", close, true);
+    return () => {
+      window.removeEventListener("pointerdown", close, true);
+      window.removeEventListener("keydown", close, true);
+    };
+  });
+
+  function sessionLabel(id: string): string {
+    return servers.find((s) => s.id === id)?.label ?? id;
+  }
+
   function applyConfig(next: AppConfig) {
     config = next;
     if (!next.dockerAllowRoot) dockerRootConfirmed = false;
@@ -406,6 +468,13 @@
       event.preventDefault();
       event.stopPropagation();
       openSession(server);
+      return;
+    }
+    if (action.kind === "closeSession") {
+      if (!showSession || !activeServerId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeSession(activeServerId);
       return;
     }
     if (action.kind === "tool") {
@@ -844,6 +913,63 @@
     <div class="session-workspace" class:hidden={showSettings || showMultiExec || showMultiLogs}>
     {#if showSession}
       {@const live = connection.status === "connected" || connection.status === "connecting"}
+      <nav class="session-tabs" aria-label={t("full.sessionTabsAria")}>
+        <ul class="session-strip" bind:this={sessionStrip}>
+          {#each sessionTabs as id (id)}
+            {@const label = sessionLabel(id)}
+            <li
+              class="session-tab"
+              class:active={id === activeServerId}
+              data-session={id}
+              data-link={linkState(tabStatus[id])}
+            >
+              <button
+                type="button"
+                class="session-tab-open"
+                aria-current={id === activeServerId ? "page" : undefined}
+                title={`${label} — ${statusLabel(terminalStates[id] ?? INITIAL_TAB)}`}
+                onclick={() => { const server = servers.find((s) => s.id === id); if (server) openSession(server); }}
+                onmousedown={(event) => { if (event.button === 1) event.preventDefault(); }}
+                onauxclick={(event) => { if (event.button === 1) { event.preventDefault(); closeSession(id); } }}
+              >{label}</button>
+              <button
+                type="button"
+                class="session-tab-close"
+                aria-label={t("full.closeSessionAria", { label })}
+                title={t("full.closeSessionTitle")}
+                onclick={() => closeSession(id)}
+              >×</button>
+            </li>
+          {/each}
+        </ul>
+        {#if stripOverflows}
+          <div class="session-overflow">
+            <button
+              type="button"
+              class="btn-ghost"
+              aria-haspopup="menu"
+              aria-expanded={sessionMenuOpen}
+              aria-label={t("full.sessionMenuAria", { count: sessionTabs.length })}
+              title={t("full.sessionMenuAria", { count: sessionTabs.length })}
+              onclick={() => (sessionMenuOpen = !sessionMenuOpen)}
+            >⌄ {sessionTabs.length}</button>
+            {#if sessionMenuOpen}
+              <ul class="session-menu" role="menu">
+                {#each sessionTabs as id (id)}
+                  <li role="none" data-link={linkState(tabStatus[id])}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-current={id === activeServerId ? "page" : undefined}
+                      onclick={() => { sessionMenuOpen = false; const server = servers.find((s) => s.id === id); if (server) openSession(server); }}
+                    >{sessionLabel(id)}</button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        {/if}
+      </nav>
       <div class="session-tools">
         <div class="tool-tabs" role="tablist" aria-label={t("full.serverTools")} aria-keyshortcuts="Control+Shift+PageDown Control+Shift+PageUp" title={t("shortcuts.toolTabsTitle")}>
           {@render toolTab("terminal", t("full.tabTerminal"))}
@@ -1478,6 +1604,125 @@
     padding: 4px 8px;
     border-bottom: 1px solid var(--border);
     background: var(--surface);
+  }
+  /* Open SSH sessions: one tab each, scrolled horizontally, with a menu when they overflow. */
+  .session-tabs {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px 8px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+  .session-strip {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: row;
+    gap: 2px;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .session-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .session-tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    max-width: 220px;
+    padding: 0;
+    border-radius: 6px 6px 0 0;
+    background: transparent;
+  }
+  .session-tab.active {
+    background: var(--surface);
+  }
+  .session-tab[data-link]::before {
+    top: auto;
+    bottom: 0;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    height: 2px;
+  }
+  .session-tab-open {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 6px 4px 6px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .session-tab.active .session-tab-open {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .session-tab-close {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-inline-end: 4px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.6;
+  }
+  .session-tab:hover .session-tab-close,
+  .session-tab.active .session-tab-close,
+  .session-tab-close:focus-visible {
+    opacity: 1;
+  }
+  .session-tab-close:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  .session-overflow {
+    position: relative;
+    flex: none;
+    align-self: center;
+  }
+  .session-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 200px;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px color-mix(in srgb, #000 25%, transparent);
+  }
+  .session-menu li {
+    padding: 0;
+  }
+  .session-menu button {
+    width: 100%;
+    padding: 6px 10px 6px 14px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .session-menu button:hover,
+  .session-menu button[aria-current="page"] {
+    background: var(--surface-hover);
   }
   .tool-tabs, .terminal-actions {
     display: flex;

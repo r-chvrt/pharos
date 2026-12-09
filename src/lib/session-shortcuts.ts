@@ -7,7 +7,8 @@ export type ToolView = "terminal" | "files" | "commands" | "docker" | "metrics";
 export type ShortcutAction =
   | { kind: "session"; step: 1 | -1 }
   | { kind: "sessionIndex"; index: number }
-  | { kind: "tool"; step: 1 | -1 };
+  | { kind: "tool"; step: 1 | -1 }
+  | { kind: "closeSession" };
 
 export interface ShortcutKey {
   key: string;
@@ -25,6 +26,9 @@ export function shortcutFor(event: ShortcutKey): ShortcutAction | null {
   if (event.key === "PageDown") return { kind: event.shiftKey ? "tool" : "session", step: 1 };
   if (event.key === "PageUp") return { kind: event.shiftKey ? "tool" : "session", step: -1 };
   // `code` keeps the physical digit row, whatever the layout (AZERTY digits need Shift).
+  // Ctrl+W alone stays with the shell (readline deletes the previous word).
+  // The printed letter counts here, so AZERTY users press the key marked W.
+  if (event.shiftKey && event.key.toLowerCase() === "w") return { kind: "closeSession" };
   const digit = /^Digit([1-9])$/.exec(event.code);
   if (event.shiftKey && digit) return { kind: "sessionIndex", index: Number(digit[1]) - 1 };
   return null;
@@ -44,11 +48,27 @@ export function orderedSessions(serverIds: readonly string[], openIds: readonly 
   return serverIds.filter((id) => open.has(id));
 }
 
+/**
+ * Open sessions after closing `closing`, and the session to show next:
+ * the active one stays, else the right neighbour, else the left one.
+ */
+export function afterClose(
+  openIds: readonly string[],
+  activeId: string | null,
+  closing: string,
+): { open: string[]; active: string | null } {
+  const index = openIds.indexOf(closing);
+  const open = openIds.filter((id) => id !== closing);
+  if (index === -1 || activeId !== closing) return { open, active: activeId };
+  return { open, active: open[index] ?? open[index - 1] ?? null };
+}
+
 /** Displayed shortcut list, as [keys, message key] pairs (keys stay untranslated). */
 export const SHORTCUT_LIST = [
   ["Ctrl+Tab · Ctrl+PageDown", "shortcuts.nextSession"],
   ["Ctrl+Shift+Tab · Ctrl+PageUp", "shortcuts.previousSession"],
   ["Ctrl+Shift+1 … 9", "shortcuts.serverByIndex"],
+  ["Ctrl+Shift+W", "shortcuts.closeSession"],
   ["Ctrl+Shift+PageDown", "shortcuts.nextTool"],
   ["Ctrl+Shift+PageUp", "shortcuts.previousTool"],
   ["Ctrl+Shift+C · Ctrl+Shift+V", "shortcuts.copyPaste"],

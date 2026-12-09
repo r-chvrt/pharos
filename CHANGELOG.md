@@ -17,6 +17,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Metrics tab on an SSH server linked to a Prometheus probe: CPU, memory and network in/out over 1 h, 6 h or 24 h, with the current, average and maximum values. It reuses the probe set in the server entry; the tab does not appear and nothing is requested for a server without a probe. Only the linked instance is queried, with its label escaped, at most once a minute.
 - Reusable server groups in **Run on servers**: save the current server selection as a named group (`prod`, `home`, `db`…), rename or delete groups, and select or deselect an entire group in one click. Groups are stored locally and included in Settings Import/Export (no secrets).
 - Run on servers: after a run, **Retry on the failed servers** reuses the same command on only the servers that failed or timed out. The target list is shown and must be confirmed, through the same send path and safeguards as a normal run (root rules, confirmation); a run with `sudo` is not offered, and servers that cannot be reached right now are listed instead of retried.
+- Console: open SSH sessions now have a tab bar above the tool tabs, in sidebar order, with the connection color under each tab. A tab closes with its **×**, a middle click or `Ctrl+Shift+W` (which disconnects that session); `Ctrl+W` alone still reaches the remote shell, where it deletes the previous word. When tabs no longer fit, a **⌄** menu lists every open session. Tabs are not restored after a restart.
 
 ### Fixed
 

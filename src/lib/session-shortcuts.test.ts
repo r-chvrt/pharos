@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cycle, orderedSessions, shortcutFor, type ShortcutKey } from "./session-shortcuts";
+import { afterClose, cycle, orderedSessions, shortcutFor, type ShortcutKey } from "./session-shortcuts";
 
 const key = (patch: Partial<ShortcutKey>): ShortcutKey => ({
   key: "",
@@ -64,4 +64,25 @@ describe("cycle", () => {
 
 test("orderedSessions follows the sidebar order", () => {
   expect(orderedSessions(["s1", "s2", "s3", "s4"], ["s4", "s1", "s3"])).toEqual(["s1", "s3", "s4"]);
+});
+
+describe("closing a session", () => {
+  test("Ctrl+Shift+W closes, Ctrl+W alone goes to the shell", () => {
+    expect(shortcutFor(key({ key: "W", code: "KeyW", ctrlKey: true, shiftKey: true }))).toEqual({ kind: "closeSession" });
+    expect(shortcutFor(key({ key: "w", code: "KeyW", ctrlKey: true }))).toBeNull();
+    // AZERTY: the key marked W (physical KeyZ) closes; the key marked Z does not.
+    expect(shortcutFor(key({ key: "W", code: "KeyZ", ctrlKey: true, shiftKey: true }))).toEqual({ kind: "closeSession" });
+    expect(shortcutFor(key({ key: "Z", code: "KeyW", ctrlKey: true, shiftKey: true }))).toBeNull();
+  });
+
+  test("closing the active session shows its right neighbour, else the left one", () => {
+    expect(afterClose(["a", "b", "c"], "b", "b")).toEqual({ open: ["a", "c"], active: "c" });
+    expect(afterClose(["a", "b", "c"], "c", "c")).toEqual({ open: ["a", "b"], active: "b" });
+    expect(afterClose(["a"], "a", "a")).toEqual({ open: [], active: null });
+  });
+
+  test("closing another session keeps the active one", () => {
+    expect(afterClose(["a", "b", "c"], "a", "c")).toEqual({ open: ["a", "b"], active: "a" });
+    expect(afterClose(["a", "b"], "a", "zz")).toEqual({ open: ["a", "b"], active: "a" });
+  });
 });
