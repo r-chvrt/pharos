@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.title | escape }}</title>
+  <link rel="icon" type="image/png" href="{{ '/assets/pharos.png' | relative_url }}">
   <link rel="stylesheet" href="{{ '/assets/guide.css' | relative_url }}">
   {% if page.other_language %}
   {% assign other_lang = 'fr' %}
@@ -13,16 +14,42 @@
   {% endif %}
 </head>
 <body>
+  {% if page.lang == 'en' %}{% assign home = '/' %}{% else %}{% assign home = '/fr.html' %}{% endif %}
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="{{ home | relative_url }}">
+        <img src="{{ '/assets/pharos.png' | relative_url }}" alt="" width="28" height="28">
+        <span>Pharos</span>
+      </a>
+      <nav aria-label="Site">
+        {% if page.lang == 'en' %}
+        <a href="{{ '/' | relative_url }}">Guide</a>
+        <a href="https://github.com/r-chvrt/pharos/releases/latest">Download</a>
+        <a href="https://github.com/r-chvrt/pharos">GitHub</a>
+        <a href="{{ '/fr.html' | relative_url }}" hreflang="fr" lang="fr">Français</a>
+        {% else %}
+        <a href="{{ '/fr.html' | relative_url }}">Guide</a>
+        <a href="{{ '/development.html' | relative_url }}">Développement</a>
+        <a href="https://github.com/r-chvrt/pharos/releases/latest">Télécharger</a>
+        <a href="https://github.com/r-chvrt/pharos">GitHub</a>
+        <a href="{{ '/' | relative_url }}" hreflang="en" lang="en">English</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
   <main>
     {% if page.other_language %}
     <form role="search" hidden>
       <label for="guide-search">{% if page.lang == 'fr' %}Rechercher dans le guide{% else %}Search the guide{% endif %}</label>
-      <input id="guide-search" type="search" autocomplete="off" aria-controls="guide-results">
+      <input id="guide-search" type="search" autocomplete="off" aria-controls="guide-results" placeholder="{% if page.lang == 'fr' %}Docker, sudo, clé SSH…{% else %}Docker, sudo, SSH key…{% endif %}">
       <p role="status" id="guide-no-results" hidden>{% if page.lang == 'fr' %}Aucune section trouvée.{% else %}No sections found.{% endif %}</p>
       <ul id="guide-results" aria-live="polite"></ul>
     </form>
     {% endif %}
     <article>{{ content }}</article>
   </main>
+  <footer class="site-footer">
+    <p>Pharos · <a href="https://github.com/r-chvrt/pharos/blob/main/LICENSE">GPL-3.0-or-later</a> · <a href="https://github.com/r-chvrt/pharos/blob/main/CHANGELOG.md">Changelog</a></p>
+  </footer>
 </body>
 </html>

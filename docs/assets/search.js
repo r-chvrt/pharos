@@ -16,6 +16,7 @@ const sections = Array.from(document.querySelectorAll("article > h2[id]"), (head
   return { id: heading.id, title, content: normalize(content) };
 });
 
+document.querySelector("article > h1 + p + ul")?.after(form);
 form.hidden = false;
 form.addEventListener("submit", (event) => event.preventDefault());
 input.addEventListener("input", () => {

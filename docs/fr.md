@@ -13,7 +13,10 @@ other_language: /
 - [Console serveur](#console-serveur)
 - [Sécurité et sauvegardes](#sécurité-et-sauvegardes)
 - [Dépannage](#dépannage)
+- [Nouveautés de la 0.6](#nouveautés-de-la-06)
 - [Nouveautés de la 0.5](#nouveautés-de-la-05)
+
+![Console serveur de Pharos avec des données de démonstration](screenshots/console-fr.png)
 
 ## Installation
 
@@ -70,6 +73,21 @@ Pharos utilise les données du collecteur pour l’état des hôtes, le CPU, la 
 - **Accès Docker refusé.** Vérifie les droits du compte SSH avec l’administrateur du serveur.
 - **Clé SSH modifiée.** Compare l’empreinte affichée avec celle de l’administrateur avant de modifier la fiche.
 
+## Nouveautés de la 0.6
+
+Ces fonctions sont arrivées avec la version 0.6. La plupart sont décrites dans les sections précédentes ; cette liste en fait le tour.
+
+- **Actions Docker.** Démarre, arrête ou redémarre un conteneur depuis l’onglet Docker, après une confirmation qui affiche la commande exacte. Indisponible sur un compte root. Voir [Console serveur](#console-serveur).
+- **Logs de plusieurs conteneurs.** **Logs Docker**, dans la barre latérale de la console, réunit les lignes récentes de 12 conteneurs au plus sur les serveurs connectés, avec des filtres par texte, serveur et conteneur.
+- **Glisser-déposer SFTP.** Dépose des fichiers dans le dossier courant quand l’envoi est activé ; l’aperçu gagne une bascule JSON et une recherche numérotée.
+- **Journal d’événements.** Le tiroir **Événements** garde les alertes Docker, de supervision et SSH récentes, même après la fermeture d’une bannière.
+- **Onglet Métriques.** CPU, mémoire et réseau sur 1 h, 6 h ou 24 h pour un serveur relié à une sonde Prometheus.
+- **Groupes de serveurs.** Enregistre une sélection de serveurs dans **Commande groupée** et coche tout le groupe en un clic.
+- **Import depuis `~/.ssh/config`.** **Paramètres → Serveurs SSH** liste les hôtes de ta configuration SSH locale ; tu choisis ceux à créer.
+- **Gestion des alias.** Dans le répertoire de commandes, **✎** modifie un alias (libellé et commande), **×** le supprime après confirmation et **+** copie un exemple intégré dans **Mes commandes**.
+- **Relance des échecs.** Si des serveurs ont échoué, **Relancer sur les serveurs en échec** reprend la même commande pour ces seuls serveurs et réaffiche la confirmation. Non proposé après une commande `sudo`, dont le mot de passe n’est pas conservé.
+- **Onglets de session.** Chaque session SSH ouverte a un onglet au-dessus des onglets d’outil, dans l’ordre de la liste des serveurs. Ferme-le avec son **×**, un clic molette ou `Ctrl+Maj+W` : la session est déconnectée. `Ctrl+W` seul reste au shell distant (il efface le mot précédent). Quand les onglets ne tiennent plus, le bouton **⌄** liste toutes les sessions ouvertes. Les onglets ne sont pas restaurés au redémarrage de Pharos.
+
 ## Nouveautés de la 0.5
 
 Ces fonctions sont arrivées avec la version 0.5. Les sections précédentes décrivent le reste de l’application.
@@ -77,12 +95,10 @@ Ces fonctions sont arrivées avec la version 0.5. Les sections précédentes dé
 - **Paramètres → Supervision** regroupe le collecteur Prometheus, la fréquence de collecte, les seuils et le widget. Le tableau **Serveurs suivis** règle séparément la présence dans le widget et les alertes. Renseigne **Sonde Prometheus** dans une fiche SSH pour la relier aux métriques du collecteur.
 - **Paramètres → Général** regroupe la langue (français, anglais, espagnol, allemand, portugais brésilien, italien et néerlandais), l’apparence, la sécurité et l’import/export. Les réglages d’apparence couvrent notamment l’accent, le fond et les animations.
 - **Paramètres → Général → Sécurité** permet de verrouiller la console au démarrage, à la demande ou après une période d’inactivité. Le coffre système conserve une empreinte Argon2id du mot de passe. L’aperçu et le widget restent visibles pendant le verrouillage. Le verrou protège l’accès à la console et laisse les fichiers locaux en clair.
-- Dans le répertoire de commandes, choisis un exemple intégré ou un alias pour préremplir le champ. Relis-le avant de l’exécuter. Si l’alias ou la fonction dépend d’un fichier d’initialisation du shell, active **Charger la configuration du shell** pour la commande. Pour garder une commande saisie, clique sur **Enregistrer comme alias** sous le champ et donne-lui un libellé : elle rejoint **Mes commandes**, ici et dans l’onglet Commandes de chaque serveur. Dans le répertoire de commandes, **✎** modifie un alias (libellé et commande), **×** le supprime après confirmation et **+** copie un exemple intégré dans **Mes commandes**. Les alias sont stockés en clair : n’y mets jamais de mot de passe ni de jeton.
+- Dans le répertoire de commandes, choisis un exemple intégré ou un alias pour préremplir le champ. Relis-le avant de l’exécuter. Si l’alias ou la fonction dépend d’un fichier d’initialisation du shell, active **Charger la configuration du shell** pour la commande. Pour garder une commande saisie, clique sur **Enregistrer comme alias** sous le champ et donne-lui un libellé : elle rejoint **Mes commandes**, ici et dans l’onglet Commandes de chaque serveur. Les alias sont stockés en clair : n’y mets jamais de mot de passe ni de jeton.
 - Après une commande groupée, utilise **Copier tout** ou **Enregistrer (.txt)** pour réunir les statuts, les échecs et les sorties de chaque serveur dans un texte brut. Relis le contenu avant de le partager.
-- Si des serveurs ont échoué, **Relancer sur les serveurs en échec** reprend la même commande pour ces seuls serveurs et réaffiche la confirmation. Non proposé après une commande `sudo`, dont le mot de passe n’est pas conservé.
 - **Historique local des commandes multi-serveurs.** Dans **Commande groupée**, Pharos conserve localement les exécutions récentes (`multi-exec-history.json`, jamais exporté) avec la date, la commande et les résultats par serveur. Tu peux régler la durée de conservation (désactivé, 1, 7, 30 ou 90 jours), supprimer une entrée ou effacer tout l’historique depuis l’interface. Les commandes ou sorties semblant contenir des secrets sont exclues de l’enregistrement.
 - Sur les serveurs SSH connectés autorisés pour Docker, Pharos surveille l’état et la santé des conteneurs en arrière-plan et avertit localement une seule fois lorsqu’un conteneur s’arrête ou devient `unhealthy`, même si l’onglet Docker n’est pas ouvert. L’option **Alertes conteneurs** dans l’onglet Docker permet de désactiver ou réactiver ces alertes.
 - **Signalement des changements de clé ou de port SSH.** Pharos mémorise localement le port et l’empreinte de la dernière connexion vérifiée (jamais exportés). Si le port ou l’empreinte configurée change, un repère apparaît dans la liste des serveurs et la fiche, et le terminal demande une vérification avant d’ouvrir la session. En cas de clé d’hôte différente détectée, l’empreinte attendue et l’empreinte reçue sont affichées côte à côte et la connexion reste refusée.
 - **Raccourcis clavier.** `Ctrl+Tab` / `Ctrl+Maj+Tab` (ou `Ctrl+Page suiv.` / `Ctrl+Page préc.`) passent d’une session SSH ouverte à l’autre, dans l’ordre de la liste des serveurs. `Ctrl+Maj+1` à `9` ouvrent le serveur correspondant de la liste, et `Ctrl+Maj+Page suiv.` / `Ctrl+Maj+Page préc.` changent d’onglet d’outil (Terminal, Fichiers, Commandes, Docker, Métriques). Ils marchent depuis le terminal sans être envoyés au serveur. La liste est dans **Paramètres → Terminal**.
-- **Onglets de session.** Chaque session SSH ouverte a un onglet au-dessus des onglets d’outil, dans l’ordre de la liste des serveurs. Ferme-le avec son **×**, un clic molette ou `Ctrl+Maj+W` : la session est déconnectée. `Ctrl+W` seul reste au shell distant (il efface le mot précédent). Quand les onglets ne tiennent plus, le bouton **⌄** liste toutes les sessions ouvertes. Les onglets ne sont pas restaurés au redémarrage de Pharos.
 - **Indicateur de mise à jour (facultatif, désactivé par défaut).** Dans **Paramètres → Général**, active **Signaler les nouvelles versions de Pharos**. Une fois par jour, quand la console est ouverte, Pharos envoie une requête HTTPS anonyme à `api.github.com` pour lire le numéro de la dernière version publiée. Si une version plus récente existe, un repère apparaît en bas de la barre latérale et ouvre la page GitHub de la version. Rien n’est téléchargé ni installé automatiquement ; vérifie l’installateur avec `SHA256SUMS.txt` comme d’habitude.

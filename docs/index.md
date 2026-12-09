@@ -13,7 +13,10 @@ other_language: /fr.html
 - [Server console](#server-console)
 - [Security and backups](#security-and-backups)
 - [Troubleshooting](#troubleshooting)
+- [New in 0.6](#new-in-06)
 - [New in 0.5](#new-in-05)
+
+![Pharos server console with sample data](screenshots/console-en.png)
 
 ## Installation
 
@@ -70,6 +73,21 @@ Pharos uses the collector’s data for availability, CPU, load, memory, disk and
 - **Docker access denied.** Check the SSH account’s Docker permissions with the server administrator.
 - **SSH key changed.** Compare the reported fingerprint with the administrator’s before editing the server entry.
 
+## New in 0.6
+
+These features were added in version 0.6. Most are described in the sections above; this list is a quick tour.
+
+- **Docker actions.** Start, stop or restart a container from the Docker tab, after a confirmation that shows the exact command. Not available on a root account. See [Server console](#server-console).
+- **Docker logs across containers.** **Docker logs** in the console sidebar merges recent lines from up to 12 containers on connected servers, with text, server and container filters.
+- **SFTP drag and drop.** Drop files into the current folder when uploads are enabled; the preview gains a JSON toggle and a numbered search.
+- **Event log.** The **Events** drawer keeps recent Docker, monitoring and SSH alerts, even after a banner is closed.
+- **Metrics tab.** CPU, memory and network over 1 h, 6 h or 24 h for a server linked to a Prometheus probe.
+- **Server groups.** Save a selection of servers in **Run on servers** and tick the whole group in one click.
+- **Import from `~/.ssh/config`.** **Settings → SSH Servers** lists the hosts of your local SSH config; you choose which ones to create.
+- **Alias management.** In the command library, **✎** edits an alias (label and command), **×** deletes it after confirmation, and **+** copies a built-in example into **My commands**.
+- **Retry on failed servers.** If some servers failed, **Retry on the failed servers** fills in the same command for only those servers and shows the confirmation again. Not offered after a `sudo` run, where the password is not kept.
+- **Session tabs.** Each open SSH session has a tab above the tool tabs, in sidebar order. Close one with its **×**, a middle click or `Ctrl+Shift+W`: this disconnects that session. `Ctrl+W` alone is left to the remote shell (it deletes the previous word). When the tabs no longer fit, the **⌄** button lists every open session. Tabs are not restored when Pharos restarts.
+
 ## New in 0.5
 
 These features were added in version 0.5. The sections above describe the rest of the application.
@@ -77,12 +95,10 @@ These features were added in version 0.5. The sections above describe the rest o
 - **Settings → Monitoring** groups the Prometheus collector, collection interval, alert thresholds and widget. The **Monitored servers** table controls widget visibility and alerts independently. Fill in **Prometheus probe** on an SSH server’s entry to associate it with the collector’s metrics.
 - **Settings → General** groups language (French, English, Spanish, German, Brazilian Portuguese, Italian and Dutch), appearance, security and import/export. Appearance includes accent color, background and animation settings.
 - **Settings → General → Security** can lock the console at startup, on demand and after inactivity. The system vault holds an Argon2id password hash. The tray overview and widget remain visible while the console is locked. The lock controls access to the console and leaves local files unencrypted.
-- In the command library, choose a built-in example or an alias to fill in the command. Review it before running. For aliases or functions that need a shell startup file, enable **Load shell configuration** for the command. To keep a command you typed, click **Save as alias** under the command field and give it a label: it joins **My commands** here and in each server’s Commands tab. In the command library, **✎** edits an alias (label and command), **×** deletes it after confirmation, and **+** copies a built-in example into **My commands**. Aliases are stored in plain text, so never include a password or token.
+- In the command library, choose a built-in example or an alias to fill in the command. Review it before running. For aliases or functions that need a shell startup file, enable **Load shell configuration** for the command. To keep a command you typed, click **Save as alias** under the command field and give it a label: it joins **My commands** here and in each server’s Commands tab. Aliases are stored in plain text, so never include a password or token.
 - After running a multi-server command, use **Copy all** or **Save (.txt)** to export every server’s status, failure marker and output in one plain-text report. Review the output before sharing it.
-- If some servers failed, **Retry on the failed servers** fills in the same command for only those servers and shows the confirmation again. Not offered after a `sudo` run, where the password is not kept.
 - **Multi-server command history.** In **Run on servers**, Pharos stores recent runs locally (`multi-exec-history.json`, never exported) with timestamp, command and per-server outcomes. Choose the retention period (disabled, 1, 7, 30 or 90 days), delete individual entries or clear the full history from the interface. Commands or outputs that appear to contain secrets are excluded from recording.
 - On connected SSH servers with Docker access, Pharos checks container state and health in the background and alerts locally once when a container stops or becomes `unhealthy`, even if the Docker tab is not open. Toggle **Container alerts** in the Docker tab to disable or re-enable notifications.
 - **SSH key and port change alerts.** Pharos remembers the port and host key fingerprint of the last verified connection on this machine (never exported). When a server’s configured port or fingerprint changes, Pharos highlights it in the sidebar and server form and pauses automatic terminal connection until you review the change. On a detected host key mismatch, the terminal and connection test display expected and received fingerprints side by side and continue to refuse the connection.
 - **Keyboard shortcuts.** `Ctrl+Tab` / `Ctrl+Shift+Tab` (or `Ctrl+PageDown` / `Ctrl+PageUp`) switch between open SSH sessions in sidebar order, `Ctrl+Shift+1` to `9` open the matching server of the list, and `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` switch tool tabs (Terminal, Files, Commands, Docker, Metrics). They work from the terminal without reaching the server. The list is in **Settings → Terminal**.
-- **Session tabs.** Each open SSH session has a tab above the tool tabs, in sidebar order. Close one with its **×**, a middle click or `Ctrl+Shift+W`: this disconnects that session. `Ctrl+W` alone is left to the remote shell (it deletes the previous word). When the tabs no longer fit, the **⌄** button lists every open session. Tabs are not restored when Pharos restarts.
 - **Update indicator (optional, off by default).** In **Settings → General**, enable **Notify me about new Pharos versions**. Once a day, while the console is open, Pharos sends one anonymous HTTPS request to `api.github.com` to read the latest published version number. When a newer version exists, a marker appears at the bottom of the sidebar and opens the GitHub release page. Nothing is downloaded or installed automatically; verify the installer with `SHA256SUMS.txt` as usual.
