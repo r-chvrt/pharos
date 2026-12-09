@@ -1,0 +1,419 @@
+<script lang="ts">
+  import { isPreview } from "../lib/docker";
+  import { dockerErrorMessage, sshDockerApi } from "../lib/docker-ssh";
+  import {
+    eligibleDockerServers,
+    formatMultiLogsForCopy,
+    MAX_MULTI_LOG_CONTAINERS,
+    mergeAndFilterMultiLogs,
+    MULTI_LOG_TAIL_OPTIONS,
+    parseDockerLogLines,
+    type MultiLogEntry,
+    type MultiLogTarget,
+  } from "../lib/docker-multi-logs";
+  import { t } from "../lib/locale";
+  import type { TabState } from "../lib/ssh";
+  import type { SshServerConfig } from "../lib/types";
+
+  interface Props {
+    servers: SshServerConfig[];
+    tabStatus: Record<string, TabState["status"]>;
+    dockerAllowRoot?: boolean;
+    dockerRootConfirmed?: boolean;
+    onclose: () => void;
+  }
+
+  let {
+    servers,
+    tabStatus,
+    dockerAllowRoot = false,
+    dockerRootConfirmed = false,
+    onclose,
+  }: Props = $props();
+
+  const preview = isPreview();
+  const eligible = $derived(
+    eligibleDockerServers(servers, tabStatus, dockerAllowRoot, dockerRootConfirmed),
+  );
+
+  let targets = $state<MultiLogTarget[]>([]);
+  let discoverErrors = $state<Array<{ serverLabel: string; message: string }>>([]);
+  let discovering = $state(false);
+  let selectedKeys = $state<string[]>([]);
+  let tail = $state<number>(MULTI_LOG_TAIL_OPTIONS[0]);
+  let loadingLogs = $state(false);
+  let rawEntries = $state<MultiLogEntry[]>([]);
+  let logErrors = $state<Array<{ label: string; message: string }>>([]);
+  let query = $state("");
+  let serverFilter = $state("");
+  let containerFilter = $state("");
+  let copied = $state(false);
+
+  const visibleEntries = $derived(
+    mergeAndFilterMultiLogs(rawEntries, {
+      query,
+      serverId: serverFilter || null,
+      targetKey: containerFilter || null,
+    }),
+  );
+
+  const loadedServers = $derived.by(() => {
+    const map = new Map<string, string>();
+    for (const e of rawEntries) map.set(e.serverId, e.serverLabel);
+    return [...map.entries()];
+  });
+
+  const loadedContainers = $derived.by(() => {
+    const map = new Map<string, string>();
+    for (const e of rawEntries) map.set(e.targetKey, `${e.serverLabel} / ${e.containerName}`);
+    return [...map.entries()];
+  });
+
+  async function discoverContainers() {
+    discovering = true;
+    discoverErrors = [];
+    const found: MultiLogTarget[] = [];
+    const errs: Array<{ serverLabel: string; message: string }> = [];
+
+    for (const server of eligible) {
+      try {
+        const list = await sshDockerApi.ps(server.id);
+        for (const c of list) {
+          found.push({
+            key: `${server.id}:${c.id}`,
+            serverId: server.id,
+            serverLabel: server.label,
+            containerId: c.id,
+            containerName: c.name,
+            state: c.state,
+            health: c.health,
+          });
+        }
+      } catch (err) {
+        errs.push({ serverLabel: server.label, message: dockerErrorMessage(err) });
+      }
+    }
+
+    targets = found;
+    discoverErrors = errs;
+    const valid = new Set(found.map((item) => item.key));
+    selectedKeys = selectedKeys.filter((k) => valid.has(k));
+    discovering = false;
+  }
+
+  $effect(() => {
+    if (eligible.length > 0) {
+      void discoverContainers();
+    } else {
+      targets = [];
+      selectedKeys = [];
+    }
+  });
+
+  function toggleTarget(key: string) {
+    if (selectedKeys.includes(key)) {
+      selectedKeys = selectedKeys.filter((k) => k !== key);
+    } else if (selectedKeys.length < MAX_MULTI_LOG_CONTAINERS) {
+      selectedKeys = [...selectedKeys, key];
+    }
+  }
+
+  function selectAllTargets() {
+    selectedKeys = targets.slice(0, MAX_MULTI_LOG_CONTAINERS).map((item) => item.key);
+  }
+
+  function clearTargets() {
+    selectedKeys = [];
+  }
+
+  async function fetchLogs() {
+    const chosen = targets.filter((item) => selectedKeys.includes(item.key));
+    if (chosen.length === 0) return;
+    loadingLogs = true;
+    logErrors = [];
+    const collected: MultiLogEntry[] = [];
+    const errs: Array<{ label: string; message: string }> = [];
+
+    for (const target of chosen) {
+      try {
+        const res = await sshDockerApi.logs(target.serverId, target.containerId, tail);
+        collected.push(...parseDockerLogLines(target, res.text));
+      } catch (err) {
+        errs.push({
+          label: `${target.serverLabel} / ${target.containerName}`,
+          message: dockerErrorMessage(err),
+        });
+      }
+    }
+
+    rawEntries = collected;
+    logErrors = errs;
+    serverFilter = "";
+    containerFilter = "";
+    loadingLogs = false;
+  }
+
+  async function copyVisible() {
+    if (visibleEntries.length === 0) return;
+    await navigator.clipboard?.writeText(formatMultiLogsForCopy(visibleEntries)).catch(() => {});
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
+</script>
+
+<section class="multi-logs" aria-labelledby="multi-logs-title">
+  <header class="toolbar">
+    <div class="title-group">
+      <h1 id="multi-logs-title">{t("docker.multiLogsTitle")}</h1>
+      <span class="badge">{t("common.readOnly")}</span>
+      {#if preview}<span class="badge">{t("common.demo")}</span>{/if}
+    </div>
+    <button type="button" class="btn-secondary" onclick={onclose}>{t("common.backToClient")}</button>
+  </header>
+
+  <p class="meta">{t("docker.multiLogsIntro", { max: MAX_MULTI_LOG_CONTAINERS })}</p>
+
+  {#if eligible.length === 0}
+    <p class="meta" role="status">{t("docker.multiLogsNoServer")}</p>
+  {:else}
+    <div class="picker">
+      <div class="picker-head">
+        <strong>{t("docker.multiLogsSelectHeading", { count: selectedKeys.length, max: MAX_MULTI_LOG_CONTAINERS })}</strong>
+        <div class="picker-actions">
+          <button type="button" class="btn-ghost" disabled={discovering} onclick={discoverContainers}>
+            {discovering ? "…" : t("common.refresh")}
+          </button>
+          <button type="button" class="btn-ghost" disabled={targets.length === 0} onclick={selectAllTargets}>
+            {t("multiExec.selectAll")}
+          </button>
+          <button type="button" class="btn-ghost" disabled={selectedKeys.length === 0} onclick={clearTargets}>
+            {t("multiExec.deselectAll")}
+          </button>
+        </div>
+      </div>
+
+      {#each discoverErrors as err (err.serverLabel)}
+        <p class="error" role="alert">{err.serverLabel}: {err.message}</p>
+      {/each}
+
+      {#if targets.length === 0 && !discovering}
+        <p class="meta">{t("docker.emptyServerFiltered")}</p>
+      {:else}
+        <div class="target-grid">
+          {#each targets as target (target.key)}
+            {@const checked = selectedKeys.includes(target.key)}
+            <label class="target-chip" class:selected={checked}>
+              <input
+                type="checkbox"
+                {checked}
+                disabled={!checked && selectedKeys.length >= MAX_MULTI_LOG_CONTAINERS}
+                onchange={() => toggleTarget(target.key)}
+              />
+              <span class="target-server">{target.serverLabel}</span>
+              <span class="target-name">{target.containerName}</span>
+            </label>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="fetch-bar">
+        <label class="tail-select">
+          <span>{t("docker.multiLogsLines")}</span>
+          <select bind:value={tail}>
+            {#each MULTI_LOG_TAIL_OPTIONS as opt (opt)}
+              <option value={opt}>{opt}</option>
+            {/each}
+          </select>
+        </label>
+        <button
+          type="button"
+          class="btn-primary"
+          disabled={loadingLogs || selectedKeys.length === 0}
+          onclick={fetchLogs}
+        >
+          {loadingLogs ? t("common.loading") : t("docker.multiLogsFetch")}
+        </button>
+      </div>
+    </div>
+
+    {#each logErrors as err (err.label)}
+      <p class="error" role="alert">{err.label}: {err.message}</p>
+    {/each}
+
+    {#if rawEntries.length > 0}
+      <div class="filter-bar">
+        <input
+          type="search"
+          bind:value={query}
+          placeholder={t("docker.multiLogsSearchPlaceholder")}
+          aria-label={t("docker.multiLogsSearchAria")}
+          spellcheck="false"
+        />
+        {#if loadedServers.length > 1}
+          <select bind:value={serverFilter} aria-label={t("docker.multiLogsFilterServer")}>
+            <option value="">{t("docker.multiLogsAllServers")}</option>
+            {#each loadedServers as [id, label] (id)}
+              <option value={id}>{label}</option>
+            {/each}
+          </select>
+        {/if}
+        {#if loadedContainers.length > 1}
+          <select bind:value={containerFilter} aria-label={t("docker.multiLogsFilterContainer")}>
+            <option value="">{t("docker.multiLogsAllContainers")}</option>
+            {#each loadedContainers as [key, label] (key)}
+              <option value={key}>{label}</option>
+            {/each}
+          </select>
+        {/if}
+        <span class="meta">{t("docker.multiLogsMatches", { shown: visibleEntries.length, total: rawEntries.length })}</span>
+        <button type="button" class="btn-secondary" disabled={visibleEntries.length === 0} onclick={copyVisible}>
+          {copied ? t("common.copied") : t("common.copy")}
+        </button>
+      </div>
+
+      {#if visibleEntries.length === 0}
+        <p class="meta">{t("files.noMatchingLine")}</p>
+      {:else}
+        <div class="log-stream" role="log" aria-label={t("docker.multiLogsTitle")}>
+          {#each visibleEntries as entry (entry.id)}
+            <div class="log-row">
+              <span class="log-origin">[{entry.serverLabel} / {entry.containerName}]</span>
+              {#if entry.timestamp}<span class="log-ts">{entry.timestamp}</span>{/if}
+              <span class="log-msg">{entry.message}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .multi-logs {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .title-group h1 {
+    margin: 0;
+    font-size: var(--font-size-2xl);
+  }
+  .badge {
+    font-size: var(--font-size-xs);
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .meta {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--muted);
+  }
+  .error {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--crit);
+  }
+  .picker {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: grid;
+    gap: 8px;
+    background: var(--surface);
+  }
+  .picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .picker-actions,
+  .fetch-bar,
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .target-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .target-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-alt);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+  }
+  .target-chip.selected {
+    border-color: var(--accent);
+  }
+  .target-server {
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+  }
+  .tail-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-sm);
+  }
+  .filter-bar input[type="search"] {
+    min-width: 220px;
+    flex: 1;
+  }
+  .log-stream {
+    flex: 1;
+    min-height: 220px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--surface-alt);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
+  }
+  .log-row {
+    display: flex;
+    gap: 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .log-origin {
+    color: var(--accent);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .log-ts {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .log-msg {
+    flex: 1;
+  }
+</style>

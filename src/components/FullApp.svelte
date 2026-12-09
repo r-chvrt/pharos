@@ -19,6 +19,7 @@
   import EventLogDrawer from "./EventLogDrawer.svelte";
   import RootConfirm from "./RootConfirm.svelte";
   import MultiExecView from "./MultiExecView.svelte";
+  import MultiDockerLogsView from "./MultiDockerLogsView.svelte";
   import CommandView from "./CommandView.svelte";
   import { dockerApi, dockerSourceFor, type DockerSnapshot } from "../lib/docker";
   import { isDockerAllowedForServer, pollIntervalMs, sshDockerApi, type SshDockerContainer } from "../lib/docker-ssh";
@@ -79,6 +80,7 @@
   let snapshot = $state<FleetSnapshot | null>(null);
   let showSettings = $state(false);
   let showMultiExec = $state(false);
+  let showMultiLogs = $state(false);
   let openServerIds = $state<string[]>([]);
   let activeServerId = $state<string | null>(null);
   let terminalStates = $state<Record<string, TabState>>({});
@@ -166,7 +168,7 @@
     const view = activeServer ? views[activeServer.id] : undefined;
     return view === "docker" && !dockerAllowed(activeServer) ? "terminal" : view ?? "terminal";
   });
-  const showSession = $derived(!!activeServer && editing === null && !showSettings && !showMultiExec);
+  const showSession = $derived(!!activeServer && editing === null && !showSettings && !showMultiExec && !showMultiLogs);
   const dockerSource = $derived(activeServer && dockerSnapshot ? dockerSourceFor(activeServer, dockerSnapshot) : null);
 
   onMount(async () => {
@@ -187,6 +189,7 @@
       unlistenSettings = await listen<void>("pharos://open-settings", () => {
         editing = null;
         showMultiExec = false;
+        showMultiLogs = false;
         showSettings = true;
       });
     }
@@ -294,18 +297,28 @@
   function openSettings() {
     editing = null;
     showMultiExec = false;
+    showMultiLogs = false;
     showSettings = true;
   }
 
   function openMultiExec() {
     editing = null;
     showSettings = false;
+    showMultiLogs = false;
     showMultiExec = true;
+  }
+
+  function openMultiLogs() {
+    editing = null;
+    showSettings = false;
+    showMultiExec = false;
+    showMultiLogs = true;
   }
 
   function editServer(server: SshServerConfig | null) {
     showSettings = false;
     showMultiExec = false;
+    showMultiLogs = false;
     editing = server ?? "new";
   }
 
@@ -322,6 +335,7 @@
   function openSession(server: SshServerConfig) {
     showSettings = false;
     showMultiExec = false;
+    showMultiLogs = false;
     editing = null;
     if (!openServerIds.includes(server.id)) openServerIds = [...openServerIds, server.id];
     activeServerId = server.id;
@@ -448,6 +462,7 @@
     if (!server) return;
     showSettings = false;
     showMultiExec = false;
+    showMultiLogs = false;
     editing = null;
     if (!openServerIds.includes(serverId)) openServerIds = [...openServerIds, serverId];
     activeServerId = serverId;
@@ -725,6 +740,17 @@
       {collapsed ? "⇶" : t("full.multiExec")}
     </button>
 
+    <button
+      type="button"
+      class="btn-ghost add-server"
+      aria-current={showMultiLogs ? "page" : undefined}
+      aria-label={t("docker.multiLogsTitle")}
+      title={t("docker.multiLogsTitle")}
+      onclick={openMultiLogs}
+    >
+      {collapsed ? "▤" : t("docker.multiLogsNav")}
+    </button>
+
     <footer class="sidebar-footer">
       {#if availableUpdate}
         <button
@@ -792,13 +818,22 @@
     {#if showMultiExec}
       <MultiExecView {servers} {tabStatus} allowRoot={config?.multiExecAllowRoot ?? false} onclose={() => (showMultiExec = false)} />
     {/if}
+    {#if showMultiLogs}
+      <MultiDockerLogsView
+        {servers}
+        {tabStatus}
+        dockerAllowRoot={config?.dockerAllowRoot ?? false}
+        {dockerRootConfirmed}
+        onclose={() => (showMultiLogs = false)}
+      />
+    {/if}
     <DockerAlertBanner
       alerts={dockerAlerts}
       onOpenDocker={openDockerFromAlert}
       onDismiss={(key) => (dockerAlerts = dockerAlerts.filter((a) => a.key !== key))}
       onDismissAll={() => (dockerAlerts = [])}
     />
-    <div class="session-workspace" class:hidden={showSettings || showMultiExec}>
+    <div class="session-workspace" class:hidden={showSettings || showMultiExec || showMultiLogs}>
     {#if showSession}
       {@const live = connection.status === "connected" || connection.status === "connecting"}
       <div class="session-tools">

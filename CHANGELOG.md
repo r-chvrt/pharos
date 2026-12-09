@@ -13,6 +13,11 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Docker actions over SSH: in a server's Docker tab, start a stopped container, or stop or restart a running one. Each action asks for confirmation and shows the exact command (`docker start|stop|restart <id>`) before it runs; only these three verbs exist, the container id is checked, and nothing uses sudo. Actions are never offered or accepted on a root account, even when root may read Docker. Every action is written to the local audit log first, and an action that cannot be logged does not run.
 - SFTP comfort: drag-and-drop files into the current remote directory when uploads are enabled (always confirming before overwriting existing files), pretty-printed JSON preview with raw toggle, line-numbered text search with match counts, and explicit refusal above the 1 MiB preview limit.
 - Unified event log drawer in the console: lists recent Docker container alerts (stopped / `unhealthy`), Prometheus monitoring threshold/offline transitions, and SSH port or host-key changes, with source filters, unread badge, mark-as-read, clear (also cleared when erasing local history), and capped local storage (never exported, no secrets).
+- Multi-container Docker log search (`Docker logs` in the console sidebar): select up to 12 containers across connected SSH servers, load a bounded number of recent lines per container, merge chronologically, filter by text, server or container, identify every line by server and container, and copy the filtered view.
+
+### Fixed
+
+- Italian translation: replaced the erroneous timeout label (`E' ora.`) with `Tempo scaduto`.
 
 ## [0.5.1] - 2026-12-08
 
