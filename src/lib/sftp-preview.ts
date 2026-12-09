@@ -51,3 +51,12 @@ export function searchPreviewLines(text: string, query: string): PreviewSearchRe
   const filtered = all.filter((line) => line.text.toLocaleLowerCase(loc).includes(needle));
   return { lines: filtered, totalLines: all.length, matchedLines: filtered.length };
 }
+
+/** Formats numbered lines into a single plain-text block for fast rendering in one `<pre>`. */
+export function formatNumberedLines(lines: PreviewLine[]): string {
+  if (lines.length === 0) return "";
+  const width = String(lines[lines.length - 1].lineNumber).length;
+  return lines
+    .map((line) => `${String(line.lineNumber).padStart(width, " ")} │ ${line.text}`)
+    .join("\n");
+}

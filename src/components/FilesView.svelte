@@ -1,12 +1,11 @@
 <script lang="ts">
   import { errorText } from "../lib/errors";
   import { onDestroy, onMount, tick } from "svelte";
-  import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { isTauriRuntime } from "../lib/backend";
   import { formatBytes } from "../lib/format";
   import { t } from "../lib/locale";
   import {
     formatJsonPreview,
+    formatNumberedLines,
     isJsonPath,
     isTooLargeForPreview,
     MAX_PREVIEW_BYTES,
@@ -22,6 +21,7 @@
     formatDate,
     isFinished,
     isPreviewablePath,
+    onSftpDragDrop,
     progressPercent,
     pruneStarted,
     reduceDownloads,
@@ -89,6 +89,7 @@
   const previewSearch = $derived(
     preview ? searchPreviewLines(displayedPreviewSource, previewQuery) : { lines: [], totalLines: 0, matchedLines: 0 },
   );
+  const formattedPreviewText = $derived(formatNumberedLines(previewSearch.lines));
   const previewSize = $derived(preview?.size ?? previewEntry?.size ?? null);
 
   let unlistenDrop: (() => void) | null = null;
@@ -108,25 +109,21 @@
       })
       .catch(() => null);
 
-    if (isTauriRuntime()) {
-      unlistenDrop = await getCurrentWindow()
-        .onDragDropEvent((event) => {
-          if (!active || !canUpload || sessionId === null || !listing) {
-            dragOver = false;
-            return;
-          }
-          if (event.payload.type === "enter" || event.payload.type === "over") {
-            dragOver = true;
-          } else if (event.payload.type === "leave") {
-            dragOver = false;
-          } else if (event.payload.type === "drop") {
-            dragOver = false;
-            const paths = event.payload.paths;
-            if (paths.length > 0) void dropFiles(paths);
-          }
-        })
-        .catch(() => null);
-    }
+    unlistenDrop = await onSftpDragDrop((event) => {
+        if (!active || !canUpload || sessionId === null || !listing) {
+          dragOver = false;
+          return;
+        }
+        if (event.kind === "over") {
+          dragOver = true;
+        } else if (event.kind === "leave") {
+          dragOver = false;
+        } else if (event.kind === "drop") {
+          dragOver = false;
+          if (event.token) void dropFiles(event.token);
+        }
+      })
+      .catch(() => null);
   });
   onDestroy(() => {
     unlisten?.();
@@ -299,12 +296,12 @@
     }
   }
 
-  async function dropFiles(paths: string[]) {
+  async function dropFiles(dropToken: string) {
     if (sessionId === null || !listing || !canUpload || picking) return;
     error = null;
     picking = true;
     try {
-      await filesApi.upload(sessionId, listing.path, paths);
+      await filesApi.upload(sessionId, listing.path, dropToken);
     } catch (err) {
       error = toFsError(err);
     } finally {
@@ -503,11 +500,7 @@
           {#if previewSearch.lines.length === 0 && previewQuery.trim()}
             <p class="preview-state">{t("files.noMatchingLine")}</p>
           {:else}
-            <div class="preview-lines" role="region" aria-label={previewEntry.name}>
-              {#each previewSearch.lines as line (line.lineNumber)}
-                <div class="preview-line"><span class="line-no">{line.lineNumber}</span><span class="line-body">{line.text || " "}</span></div>
-              {/each}
-            </div>
+            <pre class="preview-lines" role="region" aria-label={previewEntry.name}>{formattedPreviewText}</pre>
           {/if}
         {/if}
       </aside>
@@ -806,23 +799,12 @@
   .preview-lines {
     flex: 1;
     min-height: 0;
+    margin: 0;
     overflow: auto;
     padding: 8px 10px;
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     line-height: 1.45;
-  }
-  .preview-line {
-    display: grid;
-    grid-template-columns: 3.5em 1fr;
-    gap: 10px;
-  }
-  .line-no {
-    color: var(--muted);
-    text-align: right;
-    user-select: none;
-  }
-  .line-body {
     white-space: pre-wrap;
     word-break: break-word;
   }

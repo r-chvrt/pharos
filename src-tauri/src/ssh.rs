@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use pharos_core::config::{save_config, SecretStore};
 use pharos_core::models::AppConfig;
@@ -42,6 +43,9 @@ use crate::AppState;
 
 pub const FULL_WINDOW: &str = "full";
 pub const SSH_EVENT: &str = "pharos://ssh";
+pub const SFTP_DRAG_EVENT: &str = "pharos://sftp-drag";
+const DROP_TOKEN_TTL: Duration = Duration::from_secs(30);
+const MAX_DROP_UPLOAD_FILES: usize = 100;
 
 pub fn show_full_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(FULL_WINDOW) {
@@ -252,6 +256,20 @@ pub async fn test_ssh_server(
     })
 }
 
+struct PendingDrop {
+    token: String,
+    paths: Vec<PathBuf>,
+    created_at: Instant,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum SftpDragPayload {
+    Over,
+    Leave,
+    Drop { token: String },
+}
+
 /// Per-app SSH runtime state of the full window.
 #[derive(Default)]
 pub struct Console {
@@ -260,6 +278,66 @@ pub struct Console {
     gate: Arc<TransferGate>,
     next_transfer: AtomicU64,
     running: Mutex<HashMap<u64, Arc<AtomicBool>>>,
+    next_drop: AtomicU64,
+    pending_drop: Mutex<Option<PendingDrop>>,
+}
+
+/// Captures native drag-and-drop paths on the full window in Rust so local
+/// file paths never cross IPC from or to the webview.
+pub fn on_full_drag_drop(window: &tauri::Window, event: &tauri::DragDropEvent) {
+    let app = window.app_handle();
+    match event {
+        tauri::DragDropEvent::Enter { .. } | tauri::DragDropEvent::Over { .. } => {
+            let _ = app.emit_to(FULL_WINDOW, SFTP_DRAG_EVENT, SftpDragPayload::Over);
+        }
+        tauri::DragDropEvent::Leave => {
+            let _ = app.emit_to(FULL_WINDOW, SFTP_DRAG_EVENT, SftpDragPayload::Leave);
+        }
+        tauri::DragDropEvent::Drop { paths, .. } => {
+            let regular: Vec<PathBuf> = paths
+                .iter()
+                .filter(|p| p.is_file())
+                .take(MAX_DROP_UPLOAD_FILES)
+                .cloned()
+                .collect();
+            if regular.is_empty() {
+                let _ = app.emit_to(FULL_WINDOW, SFTP_DRAG_EVENT, SftpDragPayload::Leave);
+                return;
+            }
+            let Some(console) = app.try_state::<Console>() else {
+                return;
+            };
+            let seq = console.next_drop.fetch_add(1, Ordering::Relaxed) + 1;
+            let token = format!("drop-{seq}");
+            if let Ok(mut slot) = console.pending_drop.lock() {
+                *slot = Some(PendingDrop {
+                    token: token.clone(),
+                    paths: regular,
+                    created_at: Instant::now(),
+                });
+            }
+            let _ = app.emit_to(
+                FULL_WINDOW,
+                SFTP_DRAG_EVENT,
+                SftpDragPayload::Drop { token },
+            );
+        }
+        _ => {}
+    }
+}
+
+fn take_pending_drop(console: &Console, token: &str) -> Vec<PathBuf> {
+    let mut slot = console
+        .pending_drop
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let Some(pending) = slot.take() else {
+        return Vec::new();
+    };
+    if pending.token != token || pending.created_at.elapsed() > DROP_TOKEN_TTL {
+        return Vec::new();
+    }
+    pending.paths
 }
 
 fn audit(app: &AppHandle, event: &str, server: &SshServerConfig) -> Result<(), String> {
@@ -1053,11 +1131,6 @@ async fn pick_files(app: &AppHandle, title: String) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Opens the native file picker (local paths never come from the frontend),
-/// asks once before replacing anything, then queues one transfer per file.
-/// Returns the transfer ids; empty when the user cancels.
-const MAX_DROP_UPLOAD_FILES: usize = 100;
-
 async fn run_sftp_upload(
     app: &AppHandle,
     state: &State<'_, AppState>,
@@ -1169,6 +1242,10 @@ async fn run_sftp_upload(
     Ok(ids)
 }
 
+/// Opens the native file picker, or consumes a single-use drop token captured
+/// natively in Rust (local paths never come from the frontend), asks once
+/// before replacing anything, then queues one transfer per file.
+/// Returns the transfer ids; empty when the user cancels or the drop token expired.
 #[tauri::command]
 pub async fn sftp_upload(
     app: AppHandle,
@@ -1177,7 +1254,7 @@ pub async fn sftp_upload(
     console: State<'_, Console>,
     session_id: u64,
     dir: String,
-    paths: Option<Vec<String>>,
+    drop_token: Option<String>,
 ) -> Result<Vec<u64>, FsErrorView> {
     require_full(&window).map_err(fs_view)?;
     let server = upload_server(&state, session_id).map_err(|e| e.view())?;
@@ -1189,13 +1266,8 @@ pub async fn sftp_upload(
         .map_err(|e| e.view())?;
     let resolved_dir = browser.resolve(&dir).await.map_err(|e| e.view())?.0;
 
-    let picked: Vec<PathBuf> = match paths {
-        Some(dropped) => dropped
-            .into_iter()
-            .take(MAX_DROP_UPLOAD_FILES)
-            .map(PathBuf::from)
-            .filter(|p| p.is_file())
-            .collect(),
+    let picked: Vec<PathBuf> = match drop_token {
+        Some(token) => take_pending_drop(&console, &token),
         None => {
             let target_label = format!("{}:{resolved_dir}", server.label);
             pick_files(

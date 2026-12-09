@@ -799,6 +799,9 @@ pub fn run() {
             },
             "full" => {
                 full_window::on_event(window, event);
+                if let WindowEvent::DragDrop(drop_event) = event {
+                    ssh::on_full_drag_drop(window, drop_event);
+                }
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.emit("pharos://full-close-request", ());

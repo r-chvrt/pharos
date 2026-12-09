@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { applyLanguage } from "./locale";
 import {
   formatJsonPreview,
+  formatNumberedLines,
   isJsonPath,
   isTooLargeForPreview,
   MAX_PREVIEW_BYTES,
@@ -49,15 +50,22 @@ describe("sftp preview helpers", () => {
       { lineNumber: 2, text: "ERROR disk full" },
       { lineNumber: 4, text: "error timeout" },
     ]);
+    expect(formatNumberedLines(filtered.lines)).toBe("2 │ ERROR disk full\n4 │ error timeout");
+    expect(formatNumberedLines([{ lineNumber: 9, text: "a" }, { lineNumber: 10, text: "b" }])).toBe(
+      " 9 │ a\n10 │ b",
+    );
   });
 
-  test("sftp_upload accepts dropped paths while keeping require_full and overwrite confirmation", () => {
+  test("sftp_upload uses a Rust drop token and never accepts local paths from the webview", () => {
     const ssh = readFileSync(resolve(import.meta.dir, "../../src-tauri/src/ssh.rs"), "utf8");
     const fnStart = ssh.indexOf("pub async fn sftp_upload");
     expect(fnStart).toBeGreaterThan(-1);
     const body = ssh.slice(fnStart, fnStart + 1500);
-    expect(body).toContain("paths: Option<Vec<String>>");
+    expect(body).toContain("drop_token: Option<String>");
+    expect(body).not.toContain("paths: Option<Vec<String>>");
     expect(body).toContain("require_full(&window)");
+    expect(body).toContain("take_pending_drop(&console, &token)");
     expect(body).toContain("run_sftp_upload(");
+    expect(ssh).toContain("pub fn on_full_drag_drop(");
   });
 });

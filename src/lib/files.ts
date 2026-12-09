@@ -227,6 +227,18 @@ export function toFsError(err: unknown): FsErrorView {
   return toCodedError(err);
 }
 
+export type SftpDragEvent =
+  | { kind: "over" }
+  | { kind: "leave" }
+  | { kind: "drop"; token: string };
+
+const SFTP_DRAG_EVENT = "pharos://sftp-drag";
+
+/** Listens for drag-and-drop events captured in Rust (no local paths cross IPC). */
+export function onSftpDragDrop(handler: (event: SftpDragEvent) => void): Promise<UnlistenFn> {
+  return listen<SftpDragEvent>(SFTP_DRAG_EVENT, (e) => handler(e.payload));
+}
+
 /**
  * Reading, plus one write: `upload` (refused by the backend unless the server
  * allows it). There is deliberately no rename, delete, mkdir or chmod.
@@ -237,9 +249,9 @@ export const filesApi = {
   readText: (sessionId: number, path: string) =>
     invoke<TextPreview>("sftp_read_text", { sessionId, path }),
   download: (sessionId: number, path: string) => invoke<number | null>("sftp_download", { sessionId, path }),
-  /** Opens the native file picker in the backend, or uploads dropped local file paths with the same overwrite confirmation. */
-  upload: (sessionId: number, dir: string, paths?: string[]) =>
-    invoke<number[]>("sftp_upload", paths ? { sessionId, dir, paths } : { sessionId, dir }),
+  /** Opens the native file picker in the backend, or consumes a single-use Rust drop token (local paths never cross IPC). */
+  upload: (sessionId: number, dir: string, dropToken?: string) =>
+    invoke<number[]>("sftp_upload", dropToken ? { sessionId, dir, dropToken } : { sessionId, dir }),
   cancel: (downloadId: number) => invoke<void>("sftp_cancel", { downloadId }),
   onDownload: (handler: (event: DownloadEvent) => void): Promise<UnlistenFn> =>
     listen<DownloadEvent>(SFTP_EVENT, (e) => handler(e.payload)),
