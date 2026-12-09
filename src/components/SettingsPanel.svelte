@@ -20,6 +20,7 @@
   import AppearanceSettings from "./AppearanceSettings.svelte";
   import AppLockSettings from "./AppLockSettings.svelte";
   import SettingsImportExport from "./SettingsImportExport.svelte";
+  import SshConfigImport from "./SshConfigImport.svelte";
   import TerminalSettings from "./TerminalSettings.svelte";
   import UpdateCheckSettings from "./UpdateCheckSettings.svelte";
   import { t, tn } from "../lib/locale";
@@ -476,6 +477,7 @@
       </ul>
     {/if}
     <p class="hint">{t("settings.servers.hint")}</p>
+    <SshConfigImport existingServers={config.sshServers} onImported={onConfigSaved} />
   </div>
   {:else if category === "monitoring"}
   <div class="section-block">

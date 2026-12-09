@@ -11,6 +11,7 @@ pub mod root;
 pub mod russh_transport;
 pub mod session;
 pub mod sftp;
+pub mod ssh_config;
 pub mod sudo;
 pub mod transfer;
 pub mod upload;

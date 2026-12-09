@@ -855,6 +855,7 @@ pub fn run() {
             quit_pharos,
             ssh::open_full_window,
             ssh::list_ssh_keys,
+            ssh::read_ssh_config_candidates,
             ssh::upsert_ssh_server,
             ssh::delete_ssh_server,
             ssh::trust_ssh_host_key,

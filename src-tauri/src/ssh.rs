@@ -23,6 +23,7 @@ use pharos_core::ssh::session::{SessionEventKind, SessionLookup, SessionState, S
 use pharos_core::ssh::sftp::{
     FsError, FsErrorView, Listing, RemoteFs, RootsCache, SftpRoot, TextPreview,
 };
+use pharos_core::ssh::ssh_config::{read_ssh_config_from_dir, SshConfigScan};
 use pharos_core::ssh::sudo::{self, SudoError};
 use pharos_core::ssh::transfer::{clamp_concurrency, TransferGate};
 use pharos_core::ssh::upload::{plan_upload, upload, UploadPlan, UploadTarget};
@@ -75,6 +76,21 @@ pub fn list_ssh_keys() -> SshKeyListing {
         // Shown as a label only: the full user path is not sent to the frontend.
         dir: dir.map(|_| "%USERPROFILE%\\.ssh".to_string()),
     }
+}
+
+/// Reads candidate server sheets from the user's local `~/.ssh/config`.
+/// Local paths never come from the frontend; no server is created automatically.
+#[tauri::command]
+pub fn read_ssh_config_candidates(window: tauri::WebviewWindow) -> Result<SshConfigScan, String> {
+    require_full(&window)?;
+    let Some(dir) = default_ssh_dir() else {
+        return Ok(SshConfigScan {
+            found: false,
+            candidates: Vec::new(),
+            skipped_wildcards: 0,
+        });
+    };
+    read_ssh_config_from_dir(&dir)
 }
 
 fn update_config<T>(
