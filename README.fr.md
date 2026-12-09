@@ -16,7 +16,7 @@
 
 [English](README.md) · [Guide utilisateur](https://r-chvrt.github.io/pharos/fr.html) · [Journal des versions](CHANGELOG.md) · [Anomalies](https://github.com/r-chvrt/pharos/issues)
 
-<img src="docs/screenshots/console-fr.png" alt="Console serveur de Pharos : liste des serveurs à gauche, une commande lancée sur deux serveurs avec un résultat par serveur" width="100%">
+<img src="docs/screenshots/console-fr.png" alt="Console serveur de Pharos avec des données de démonstration : trois sessions SSH en onglets et l’onglet Docker d’un serveur, avec la santé, le CPU et la mémoire des conteneurs et les actions démarrer, arrêter et redémarrer" width="100%">
 
 </div>
 

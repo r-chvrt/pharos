@@ -16,7 +16,7 @@
 
 [Français](README.fr.md) · [User guide](https://r-chvrt.github.io/pharos/) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/r-chvrt/pharos/issues)
 
-<img src="docs/screenshots/console-en.png" alt="Pharos server console: server list on the left, a command run on two servers with one result per server" width="100%">
+<img src="docs/screenshots/console-en.png" alt="Pharos server console with sample data: three SSH sessions in tabs and the Docker tab of one server, with container health, CPU, memory and start, stop and restart actions" width="100%">
 
 </div>
 

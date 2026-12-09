@@ -16,7 +16,7 @@ other_language: /
 - [Nouveautés de la 0.6](#nouveautés-de-la-06)
 - [Nouveautés de la 0.5](#nouveautés-de-la-05)
 
-![Console serveur de Pharos avec des données de démonstration](screenshots/console-fr.png)
+![Console serveur de Pharos avec des données de démonstration : onglets de session SSH et onglet Docker](screenshots/console-fr.png)
 
 ## Installation
 

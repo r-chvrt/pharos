@@ -16,7 +16,7 @@ other_language: /fr.html
 - [New in 0.6](#new-in-06)
 - [New in 0.5](#new-in-05)
 
-![Pharos server console with sample data](screenshots/console-en.png)
+![Pharos server console with sample data: SSH session tabs and the Docker tab](screenshots/console-en.png)
 
 ## Installation
 
