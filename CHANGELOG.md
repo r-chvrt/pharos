@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
 ### Added
 
 - Run on servers: full alias management from the command library. Edit (✎) the label and command of an alias, delete it (×) after confirmation, or copy a built-in example (+) into “My commands”. Same store and same rules as the Commands tab (single line, no `sudo`, 50 aliases at most); an example already saved is marked as such.
@@ -138,7 +140,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/r-chvrt/pharos/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/r-chvrt/pharos/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/r-chvrt/pharos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/r-chvrt/pharos/compare/v0.3.0...v0.4.0
