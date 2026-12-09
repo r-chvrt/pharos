@@ -14,6 +14,7 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - SFTP comfort: drag-and-drop files into the current remote directory when uploads are enabled (always confirming before overwriting existing files), pretty-printed JSON preview with raw toggle, line-numbered text search with match counts, and explicit refusal above the 1 MiB preview limit.
 - Unified event log drawer in the console: lists recent Docker container alerts (stopped / `unhealthy`), Prometheus monitoring threshold/offline transitions, and SSH port or host-key changes, with source filters, unread badge, mark-as-read, clear (also cleared when erasing local history), and capped local storage (never exported, no secrets).
 - Multi-container Docker log search (`Docker logs` in the console sidebar): select up to 12 containers across connected SSH servers, load a bounded number of recent lines per container, merge chronologically, filter by text, server or container, identify every line by server and container, and copy the filtered view.
+- Metrics tab on an SSH server linked to a Prometheus probe: CPU, memory and network in/out over 1 h, 6 h or 24 h, with the current, average and maximum values. It reuses the probe set in the server entry; the tab does not appear and nothing is requested for a server without a probe. Only the linked instance is queried, with its label escaped, at most once a minute.
 
 ### Fixed
 

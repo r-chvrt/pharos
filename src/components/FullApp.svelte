@@ -15,6 +15,7 @@
   import TerminalView from "./TerminalView.svelte";
   import FilesView from "./FilesView.svelte";
   import ServerDockerView from "./ServerDockerView.svelte";
+  import ServerMetricsView from "./ServerMetricsView.svelte";
   import DockerAlertBanner from "./DockerAlertBanner.svelte";
   import EventLogDrawer from "./EventLogDrawer.svelte";
   import RootConfirm from "./RootConfirm.svelte";
@@ -92,7 +93,7 @@
   let promptError = $state<string | null>(null);
   let terminals: Record<string, TerminalView> = $state({});
   let sessions = $state<Record<string, number | null>>({});
-  let views = $state<Record<string, "terminal" | "files" | "commands" | "docker">>({});
+  let views = $state<Record<string, ToolView>>({});
   let dockerSnapshot = $state<DockerSnapshot | null>(null);
   let dockerRootConfirmed = $state(false);
   const dockerAlertTracker = new DockerAlertTracker();
@@ -166,7 +167,9 @@
   const connection = $derived((activeServer && terminalStates[activeServer.id]) || INITIAL_TAB);
   const selectedTool = $derived.by(() => {
     const view = activeServer ? views[activeServer.id] : undefined;
-    return view === "docker" && !dockerAllowed(activeServer) ? "terminal" : view ?? "terminal";
+    if (view === "docker" && !dockerAllowed(activeServer)) return "terminal";
+    if (view === "metrics" && !hasProbe(activeServer)) return "terminal";
+    return view ?? "terminal";
   });
   const showSession = $derived(!!activeServer && editing === null && !showSettings && !showMultiExec && !showMultiLogs);
   const dockerSource = $derived(activeServer && dockerSnapshot ? dockerSourceFor(activeServer, dockerSnapshot) : null);
@@ -360,7 +363,11 @@
     else dockerSnapshot = null;
   }
 
-  function selectTool(view: "terminal" | "files" | "commands" | "docker") {
+  function hasProbe(server: SshServerConfig | undefined): boolean {
+    return !!server?.prometheusLabel?.trim();
+  }
+
+  function selectTool(view: ToolView) {
     if (activeServerId) views[activeServerId] = view;
   }
 
@@ -385,6 +392,7 @@
   function availableTools(): ToolView[] {
     const tools: ToolView[] = ["terminal", "files", "commands"];
     if (dockerAllowed(activeServer)) tools.push("docker");
+    if (hasProbe(activeServer)) tools.push("metrics");
     return tools;
   }
 
@@ -844,6 +852,9 @@
           {#if dockerAllowed(servers.find((s) => s.id === activeServerId))}
             {@render toolTab("docker", t("full.tabDocker"))}
           {/if}
+          {#if hasProbe(activeServer)}
+            {@render toolTab("metrics", t("full.tabMetrics"))}
+          {/if}
         </div>
         <div class="terminal-actions" role="group" aria-label={t("full.terminalActions")}>
           <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(-1)} aria-label={t("full.decreaseFont")} title={t("full.decreaseFontTitle")}>A−</button>
@@ -910,6 +921,9 @@
               onContainers={(list) => handleObservedContainers(server, list)}
             />
           {/if}
+          {#if id === activeServerId && views[id] === "metrics" && hasProbe(server) && config}
+            <ServerMetricsView {server} refreshIntervalSec={config.refreshIntervalSec} />
+          {/if}
         {/if}
       {/each}
 
@@ -936,7 +950,7 @@
   {#if lock.locked}<LockScreen onunlocked={(next) => (lock = next)} />{/if}
 </div>
 
-{#snippet toolTab(view: "terminal" | "files" | "commands" | "docker", label: string)}
+{#snippet toolTab(view: ToolView, label: string)}
   <button
     type="button"
     id={`tool-${view}`}

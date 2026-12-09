@@ -5,6 +5,7 @@ mod i18n;
 mod multi_exec_export;
 mod multi_exec_history;
 mod secrets;
+mod server_metrics;
 mod settings_io;
 mod ssh;
 mod update_check;
@@ -867,7 +868,8 @@ pub fn run() {
             ssh::ssh_root_challenge,
             ssh::set_transfer_concurrency,
             ssh::sftp_upload,
-            docker::docker_snapshot
+            docker::docker_snapshot,
+            server_metrics::server_metrics
         ])
         .run(tauri::generate_context!())
         .expect("error while running Pharos");

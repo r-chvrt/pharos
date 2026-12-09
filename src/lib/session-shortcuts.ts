@@ -2,7 +2,7 @@
 // Only Ctrl/Ctrl+Shift combinations that a remote shell does not need are used:
 // no Alt (AltGr on AZERTY types ~ # { [ …), no Ctrl+Shift+C/V (copy/paste).
 
-export type ToolView = "terminal" | "files" | "commands" | "docker";
+export type ToolView = "terminal" | "files" | "commands" | "docker" | "metrics";
 
 export type ShortcutAction =
   | { kind: "session"; step: 1 | -1 }

@@ -8,8 +8,8 @@ use thiserror::Error;
 use crate::config::validate_source_url;
 use crate::health::evaluate_node_health;
 use crate::models::{
-    AuthType, DiscoveredNode, DiskMetrics, HealthStatus, NodeDisplayConfig, NodeMetrics,
-    SourceConfig, SourceSnapshot, SourceTestResult, SparkPoint, Thresholds, TimeRange,
+    AuthType, DiscoveredNode, DiskMetrics, FleetSnapshot, HealthStatus, NodeDisplayConfig,
+    NodeMetrics, SourceConfig, SourceSnapshot, SourceTestResult, SparkPoint, Thresholds, TimeRange,
 };
 
 const FS_FILTER: &str = r#"fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|autofs|fuse.*""#;
@@ -721,6 +721,177 @@ fn map_history(samples: &[PromMatrixSample], clamp_pct: bool) -> HashMap<String,
     out
 }
 
+// ---- Per-server metrics panel ----------------------------------------------
+// Reads a few range series for the one node linked to an SSH sheet through its
+// Prometheus label (the 0.5 probe). Nothing is queried for an unlinked sheet.
+
+/// Time windows offered by the per-server panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
+pub enum MetricsWindow {
+    #[serde(rename = "1h")]
+    H1,
+    #[serde(rename = "6h")]
+    H6,
+    #[serde(rename = "24h")]
+    H24,
+}
+
+impl MetricsWindow {
+    pub fn duration_secs(self) -> u64 {
+        match self {
+            Self::H1 => 3600,
+            Self::H6 => 6 * 3600,
+            Self::H24 => 24 * 3600,
+        }
+    }
+
+    /// 60 to 96 points per series.
+    pub fn step_secs(self) -> u64 {
+        match self {
+            Self::H1 => 60,
+            Self::H6 => 300,
+            Self::H24 => 900,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerMetrics {
+    pub source_name: String,
+    pub instance: String,
+    pub window: MetricsWindow,
+    pub fetched_at_unix: u64,
+    pub cpu: Vec<SparkPoint>,
+    pub memory: Vec<SparkPoint>,
+    pub net_rx: Vec<SparkPoint>,
+    pub net_tx: Vec<SparkPoint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProbeLookupError {
+    NotFound,
+    Ambiguous,
+}
+
+/// Finds the node a server label points to, with the same rule as the
+/// frontend: instance, instance without port, or hostname. Exactly one match.
+pub fn find_probe<'a>(
+    snapshot: &'a FleetSnapshot,
+    label: &str,
+) -> Result<(&'a SourceSnapshot, &'a NodeMetrics), ProbeLookupError> {
+    let label = label.trim();
+    if label.is_empty() {
+        return Err(ProbeLookupError::NotFound);
+    }
+    let mut found = snapshot.sources.iter().flat_map(|source| {
+        source
+            .nodes
+            .iter()
+            .filter(move |node| {
+                node.instance == label
+                    || node.instance.split(':').next() == Some(label)
+                    || (!node.hostname.is_empty() && node.hostname == label)
+            })
+            .map(move |node| (source, node))
+    });
+    let first = found.next().ok_or(ProbeLookupError::NotFound)?;
+    if found.next().is_some() {
+        return Err(ProbeLookupError::Ambiguous);
+    }
+    Ok(first)
+}
+
+/// Escapes a value for a PromQL double-quoted label matcher.
+pub fn promql_label_value(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+fn first_series(samples: Vec<PromMatrixSample>, clamp_pct: bool) -> Vec<SparkPoint> {
+    samples
+        .into_iter()
+        .next()
+        .map(|s| {
+            s.values
+                .iter()
+                .filter_map(|(ts, raw)| {
+                    let val = parse_sample_value(raw)?;
+                    Some(SparkPoint {
+                        ts: ts.max(0.0).round() as u64,
+                        value: if clamp_pct { clamp_percent(val) } else { val },
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+impl PrometheusClient {
+    /// CPU %, memory % and network in/out for one instance over `window`.
+    /// Fails only when every query fails; a missing series comes back empty.
+    pub async fn fetch_server_metrics(
+        &self,
+        source: &SourceConfig,
+        secret: Option<&str>,
+        instance: &str,
+        window: MetricsWindow,
+        now_unix: u64,
+    ) -> Result<ServerMetrics, PromError> {
+        let auth = AuthRef {
+            kind: source.auth_type,
+            username: source.username.as_deref(),
+            secret,
+        };
+        let base = &source.url;
+        let inst = format!(r#"instance="{}""#, promql_label_value(instance));
+        let step = window.step_secs();
+        let rate = step.max(120);
+        let cpu_q = format!(
+            r#"100 - (avg by (instance) (rate(node_cpu_seconds_total{{mode="idle",{inst}}}[{rate}s])) * 100)"#
+        );
+        let mem_q = format!(
+            "(1 - (node_memory_MemAvailable_bytes{{{inst}}} / node_memory_MemTotal_bytes{{{inst}}})) * 100"
+        );
+        let rx_q = format!(
+            "sum by (instance) (rate(node_network_receive_bytes_total{{{NET_FILTER},{inst}}}[{rate}s]))"
+        );
+        let tx_q = format!(
+            "sum by (instance) (rate(node_network_transmit_bytes_total{{{NET_FILTER},{inst}}}[{rate}s]))"
+        );
+        let start = now_unix.saturating_sub(window.duration_secs());
+        let (cpu, mem, rx, tx) = tokio::join!(
+            self.query_range(base, &cpu_q, start, now_unix, step, auth),
+            self.query_range(base, &mem_q, start, now_unix, step, auth),
+            self.query_range(base, &rx_q, start, now_unix, step, auth),
+            self.query_range(base, &tx_q, start, now_unix, step, auth),
+        );
+        if mem.is_err() && rx.is_err() && tx.is_err() {
+            if let Err(err) = cpu {
+                return Err(err);
+            }
+        }
+        Ok(ServerMetrics {
+            source_name: source.name.clone(),
+            instance: instance.to_string(),
+            window,
+            fetched_at_unix: now_unix,
+            cpu: first_series(cpu.unwrap_or_default(), true),
+            memory: first_series(mem.unwrap_or_default(), true),
+            net_rx: first_series(rx.unwrap_or_default(), false),
+            net_tx: first_series(tx.unwrap_or_default(), false),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1016,5 +1187,182 @@ mod tests {
             && n.display_name == "My server"
             && n.net_rx_bytes_per_sec.is_none()
             && n.net_tx_bytes_per_sec.is_none()));
+    }
+
+    fn node(instance: &str, hostname: &str) -> NodeMetrics {
+        NodeMetrics {
+            instance: instance.into(),
+            display_name: instance.into(),
+            hostname: hostname.into(),
+            up: true,
+            status: HealthStatus::Ok,
+            cpu_percent: None,
+            memory_used_bytes: None,
+            memory_total_bytes: None,
+            memory_percent: None,
+            load1: None,
+            load5: None,
+            load15: None,
+            uptime_seconds: None,
+            net_rx_bytes_per_sec: None,
+            net_tx_bytes_per_sec: None,
+            disks: Vec::new(),
+            cpu_history: Vec::new(),
+            memory_history: Vec::new(),
+            alerts_muted: false,
+        }
+    }
+
+    fn fleet(sources: Vec<(&str, Vec<NodeMetrics>)>) -> FleetSnapshot {
+        FleetSnapshot {
+            status: HealthStatus::Ok,
+            summary: String::new(),
+            time_range: TimeRange::H1,
+            fetched_at_unix: 0,
+            sources: sources
+                .into_iter()
+                .map(|(id, nodes)| SourceSnapshot {
+                    source_id: id.into(),
+                    source_name: id.into(),
+                    url: String::new(),
+                    status: HealthStatus::Ok,
+                    error: None,
+                    fetched_at_unix: 0,
+                    nodes,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn probe_matches_instance_host_or_hostname_once() {
+        let snap = fleet(vec![
+            ("lan", vec![node("arcturus:9100", "arcturus")]),
+            (
+                "ovh",
+                vec![node("10.0.0.5:9100", "zephyr"), node("dup:9100", "")],
+            ),
+            ("other", vec![node("dup:9100", "")]),
+        ]);
+        let (src, n) = find_probe(&snap, "arcturus").unwrap();
+        assert_eq!(
+            (src.source_id.as_str(), n.instance.as_str()),
+            ("lan", "arcturus:9100")
+        );
+        assert_eq!(
+            find_probe(&snap, "arcturus:9100").unwrap().1.instance,
+            "arcturus:9100"
+        );
+        assert_eq!(
+            find_probe(&snap, " zephyr ").unwrap().1.instance,
+            "10.0.0.5:9100"
+        );
+        assert_eq!(find_probe(&snap, "10.0.0.5").unwrap().0.source_id, "ovh");
+        assert_eq!(
+            find_probe(&snap, "dup").err(),
+            Some(ProbeLookupError::Ambiguous)
+        );
+        assert_eq!(
+            find_probe(&snap, "nope").err(),
+            Some(ProbeLookupError::NotFound)
+        );
+        assert_eq!(
+            find_probe(&snap, "").err(),
+            Some(ProbeLookupError::NotFound)
+        );
+    }
+
+    #[test]
+    fn label_values_cannot_break_out_of_the_matcher() {
+        assert_eq!(promql_label_value("arcturus:9100"), "arcturus:9100");
+        assert_eq!(
+            promql_label_value(r#"x"} or vector(1) #\"#),
+            r#"x\"} or vector(1) #\\"#
+        );
+        assert_eq!(promql_label_value("a\nb"), "a\\nb");
+    }
+
+    #[test]
+    fn metrics_windows_parse_and_keep_points_bounded() {
+        for (raw, w) in [
+            ("\"1h\"", MetricsWindow::H1),
+            ("\"6h\"", MetricsWindow::H6),
+            ("\"24h\"", MetricsWindow::H24),
+        ] {
+            assert_eq!(serde_json::from_str::<MetricsWindow>(raw).unwrap(), w);
+            let points = w.duration_secs() / w.step_secs();
+            assert!((60..=96).contains(&points));
+        }
+        assert!(serde_json::from_str::<MetricsWindow>("\"30d\"").is_err());
+    }
+
+    #[tokio::test]
+    async fn server_metrics_query_only_the_linked_instance() {
+        let (base_url, recorded) = spawn_mock_prom(|path| {
+            let query = url_decode_query_param(path, "query");
+            assert!(path.starts_with("/api/v1/query_range"));
+            assert!(query.contains(r#"instance="arcturus:9100""#), "{query}");
+            assert_eq!(url_decode_query_param(path, "step"), "300s");
+            assert_eq!(url_decode_query_param(path, "start"), "78400");
+            let value = if query.contains("node_cpu") {
+                "120"
+            } else if query.contains("receive") {
+                "2048"
+            } else if query.contains("transmit") {
+                return (500, "{}".to_string());
+            } else {
+                "40"
+            };
+            let body = format!(
+                r#"{{"status":"success","data":{{"resultType":"matrix","result":[{{"metric":{{"instance":"arcturus:9100"}},"values":[[100000,"{value}"]]}}]}}}}"#
+            );
+            (200, body)
+        })
+        .await;
+        let source = SourceConfig {
+            id: "lan".into(),
+            name: "LAN".into(),
+            url: base_url,
+            enabled: true,
+            auth_type: AuthType::None,
+            username: None,
+            has_secret: false,
+            nodes: Vec::new(),
+        };
+        let m = PrometheusClient::new()
+            .fetch_server_metrics(&source, None, "arcturus:9100", MetricsWindow::H6, 100_000)
+            .await
+            .unwrap();
+        assert_eq!(recorded.lock().unwrap().len(), 4);
+        assert_eq!(
+            m.cpu,
+            vec![SparkPoint {
+                ts: 100_000,
+                value: 100.0
+            }]
+        );
+        assert_eq!(m.memory[0].value, 40.0);
+        assert_eq!(m.net_rx[0].value, 2048.0);
+        assert!(m.net_tx.is_empty());
+        assert_eq!(m.source_name, "LAN");
+    }
+
+    #[tokio::test]
+    async fn server_metrics_fail_when_every_query_fails() {
+        let (base_url, _) = spawn_mock_prom(|_| (503, "{}".to_string())).await;
+        let source = SourceConfig {
+            id: "lan".into(),
+            name: "LAN".into(),
+            url: base_url,
+            enabled: true,
+            auth_type: AuthType::None,
+            username: None,
+            has_secret: false,
+            nodes: Vec::new(),
+        };
+        let res = PrometheusClient::new()
+            .fetch_server_metrics(&source, None, "arcturus:9100", MetricsWindow::H1, 100_000)
+            .await;
+        assert!(matches!(res, Err(PromError::HttpStatus(503))));
     }
 }
