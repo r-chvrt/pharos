@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from "../lib/errors";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getVersion } from "@tauri-apps/api/app";
@@ -461,7 +461,11 @@
       Object.entries(terminalStates).map(([id, tab]) => [id, tab.error]),
     );
     const sshEvents = collectSshChangeEvents(servers, errors, seenSshEventKeys);
-    for (const ev of sshEvents) recordEvent(ev);
+    if (sshEvents.length > 0) {
+      untrack(() => {
+        for (const ev of sshEvents) recordEvent(ev);
+      });
+    }
   });
 
   // Background polling for container stop / unhealthy transitions across connected servers,
