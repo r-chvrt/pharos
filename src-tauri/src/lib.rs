@@ -656,25 +656,24 @@ pub fn run() {
                         button_state: MouseButtonState::Up,
                         ..
                     } = event
+                        && let Some(window) = app.get_webview_window("main")
                     {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let state = app.state::<AppState>();
-                            let recently_blurred = state
-                                .last_blur_at
-                                .lock()
-                                .ok()
-                                .and_then(|g| *g)
-                                .is_some_and(|t| t.elapsed() < BLUR_DEBOUNCE);
+                        let state = app.state::<AppState>();
+                        let recently_blurred = state
+                            .last_blur_at
+                            .lock()
+                            .ok()
+                            .and_then(|g| *g)
+                            .is_some_and(|t| t.elapsed() < BLUR_DEBOUNCE);
 
-                            if recently_blurred {
-                                return;
-                            }
+                        if recently_blurred {
+                            return;
+                        }
 
-                            if window.is_visible().unwrap_or(false) {
-                                let _ = window.hide();
-                            } else {
-                                show_flyout(app, Position::TrayCenter);
-                            }
+                        if window.is_visible().unwrap_or(false) {
+                            let _ = window.hide();
+                        } else {
+                            show_flyout(app, Position::TrayCenter);
                         }
                     }
                 })
