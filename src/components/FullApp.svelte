@@ -4,7 +4,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { getVersion } from "@tauri-apps/api/app";
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
-  import { INITIAL_TAB, linkState, mayUpload, sshApi, sshChangeAlert, sshChangeSummary, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
+  import { INITIAL_TAB, mayUpload, sshApi, sshChangeAlert, sshChangeSummary, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
   import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
@@ -48,7 +48,7 @@
     writeEventLog,
     type EventEntry,
   } from "../lib/event-log";
-  import { readServerIcons, serverInitials, SERVER_ICONS_EVENT } from "../lib/server-icons";
+  import { readServerIcons, SERVER_ICONS_EVENT } from "../lib/server-icons";
   import { afterClose, cycle, orderedSessions, shortcutFor, type ToolView } from "../lib/session-shortcuts";
   import {
     UPDATE_CHECK_EVENT,
