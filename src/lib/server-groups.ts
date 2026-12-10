@@ -5,7 +5,7 @@ import type { ServerGroup } from "./types";
 export const MAX_SERVER_GROUPS = 50;
 export const MAX_SERVER_GROUP_NAME_LEN = 60;
 
-export function groupNameProblem(name: string): string | null {
+function groupNameProblem(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return t("serverGroups.nameEmpty");
   if ([...trimmed].length > MAX_SERVER_GROUP_NAME_LEN) {

@@ -7,7 +7,7 @@ export const SERVER_ICONS = ["🖥️", "🏠", "☁️", "🗄️", "🐳", "�
 export type ServerIcon = (typeof SERVER_ICONS)[number];
 export type ServerIcons = Record<string, ServerIcon>;
 
-export const SERVER_ICONS_KEY = "pharos.server.icons";
+const SERVER_ICONS_KEY = "pharos.server.icons";
 export const SERVER_ICONS_EVENT = "pharos://server-icons";
 
 export function parseServerIcons(value: unknown): ServerIcons {

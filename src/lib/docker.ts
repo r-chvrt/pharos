@@ -233,7 +233,7 @@ export function isPreview(): boolean {
  * Labeled example used only in the browser preview (no Tauri host). It is never
  * returned when the app runs for real: the values are invented on purpose.
  */
-export function mockDockerSnapshot(): DockerSnapshot {
+function mockDockerSnapshot(): DockerSnapshot {
   const now = Math.floor(Date.now() / 1000);
   const host = { instance: "cadvisor:8080", server: "arcturus", job: "cadvisor" };
   return {

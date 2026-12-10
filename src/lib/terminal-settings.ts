@@ -32,7 +32,7 @@ export const DEFAULT_TERMINAL_SETTINGS: TerminalSettings = {
   scheme: "campbell", fontFamily: "Cascadia Mono NF", fontSize: 14,
   cursorStyle: "block", cursorBlink: true, scrollback: 5000,
 };
-export const TERMINAL_SETTINGS_KEY = "pharos.terminal.settings";
+const TERMINAL_SETTINGS_KEY = "pharos.terminal.settings";
 export const TERMINAL_SETTINGS_EVENT = "pharos://terminal-settings";
 
 export function parseTerminalSettings(value: unknown): TerminalSettings {

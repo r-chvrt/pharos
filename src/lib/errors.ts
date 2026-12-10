@@ -19,7 +19,7 @@ function isView(err: unknown): err is ErrorView {
 }
 
 /** True when `errors.<path>` exists in the dictionary. */
-export function hasErrorMessage(path: string): boolean {
+function hasErrorMessage(path: string): boolean {
   return hasMessage(`errors.${path}`);
 }
 

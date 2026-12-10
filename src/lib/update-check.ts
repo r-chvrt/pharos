@@ -50,7 +50,7 @@ export function readLastCheck(storage: Pick<Storage, "getItem"> = localStorage):
   }
 }
 
-export function writeLastCheck(check: LastCheck, storage: Pick<Storage, "setItem"> = localStorage) {
+function writeLastCheck(check: LastCheck, storage: Pick<Storage, "setItem"> = localStorage) {
   storage.setItem(LAST_KEY, JSON.stringify(check));
 }
 

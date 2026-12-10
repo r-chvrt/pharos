@@ -3,7 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { errorText, toCodedError } from "./errors";
 import { dateLocale, t } from "./locale";
 
-export const SFTP_EVENT = "pharos://sftp";
+const SFTP_EVENT = "pharos://sftp";
 
 export type EntryKind = "file" | "dir" | "symlink" | "other";
 
@@ -111,7 +111,7 @@ export function sortEntries(entries: RemoteEntry[], key: SortKey, ascending: boo
   });
 }
 
-export function isDirLike(e: RemoteEntry): boolean {
+function isDirLike(e: RemoteEntry): boolean {
   return e.kind === "dir" || (e.kind === "symlink" && e.targetKind === "dir");
 }
 

@@ -103,7 +103,7 @@ export function connectBlocker(server: SshServerConfig): string | null {
  * Mirrors the backend: a root server is offered only when the setting is on
  * and the server satisfies the root policy (allowRoot, key only, pinned host key).
  */
-export function rootAllowed(server: SshServerConfig, allowRootSetting: boolean): boolean {
+function rootAllowed(server: SshServerConfig, allowRootSetting: boolean): boolean {
   if (server.username !== "root") return true;
   return allowRootSetting && server.allowRoot && server.authMethod === "key" && !!server.hostKeyFingerprint;
 }
@@ -113,7 +113,7 @@ export function selectableServers(servers: SshServerConfig[], allowRootSetting =
 }
 
 /** Exit status 127: the shell did not find the command. */
-export const COMMAND_NOT_FOUND = 127;
+const COMMAND_NOT_FOUND = 127;
 
 const SHELL_CONFIG_KEY = "pharos.multiExec.loadShellConfig";
 

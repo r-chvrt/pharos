@@ -22,7 +22,7 @@ export interface EventEntry {
   read: boolean;
 }
 
-export const EVENT_LOG_KEY = "pharos.eventLog.entries";
+const EVENT_LOG_KEY = "pharos.eventLog.entries";
 export const EVENT_LOG_CLEAR_EVENT = "pharos:event-log-clear";
 export const MAX_EVENT_LOG_ENTRIES = 100;
 

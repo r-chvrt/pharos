@@ -18,7 +18,7 @@ bun tauri dev      # Application de bureau
 bun tauri build    # Paquets dans target/release/bundle
 ```
 
-L’aperçu web expose aussi `/docker.html`, une page de développement avec des données de démonstration pour la vue cAdvisor. Dans l’application, la vue s’appuie sur les [métriques cAdvisor collectées par Prometheus](docker-view.md). Pour les états et les journaux fournis par Docker, utilise l’onglet Docker de la console SSH.
+Dans l’application, les colonnes CPU et mémoire de l’onglet Docker s’appuient sur les [métriques cAdvisor collectées par Prometheus](docker-view.md). Pour les états et les journaux fournis par Docker, utilise l’onglet Docker de la console SSH.
 
 ```sh
 bun run check

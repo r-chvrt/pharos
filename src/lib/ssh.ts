@@ -4,8 +4,8 @@ import { t } from "./locale";
 import type { AppConfig, SshAuthMethod, SshServerConfig, SshServerInput } from "./types";
 import { toCodedError } from "./errors";
 
-export const DEFAULT_SSH_PORT = 22;
-export const ROOT_USER = "root";
+const DEFAULT_SSH_PORT = 22;
+const ROOT_USER = "root";
 export const MAX_TRANSFER_CONCURRENCY = 8;
 
 /** Mirrors the backend: upload only when switched on, never as root. */
@@ -17,7 +17,7 @@ export function mayUpload(server: Pick<SshServerConfig, "allowWrites" | "usernam
 export function countdownRemaining(startedAtMs: number, delaySec: number, nowMs: number): number {
   return Math.max(0, Math.ceil((startedAtMs + delaySec * 1000 - nowMs) / 1000));
 }
-export const SSH_EVENT = "pharos://ssh";
+const SSH_EVENT = "pharos://ssh";
 
 export interface SshErrorView {
   code: string;
@@ -192,7 +192,7 @@ export interface ServerForm {
   allowWrites: boolean;
 }
 
-export const DEFAULT_SFTP_ROOTS = ["~", "/opt/stacks"];
+const DEFAULT_SFTP_ROOTS = ["~", "/opt/stacks"];
 
 export function emptyForm(): ServerForm {
   return {

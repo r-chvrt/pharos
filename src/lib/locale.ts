@@ -31,7 +31,7 @@ export function applyLanguage(language: Language): void {
   for (const update of listeners) update();
 }
 
-export function locale(): Locale {
+function locale(): Locale {
   track();
   return current;
 }

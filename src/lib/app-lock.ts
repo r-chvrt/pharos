@@ -12,10 +12,10 @@ export interface LockStatus {
   locked: boolean;
 }
 
-export const LOCK_EVENT = "pharos://lock";
+const LOCK_EVENT = "pharos://lock";
 /** Minutes of inactivity; 0 = never. Mirrors `pharos_core::app_lock::AUTO_LOCK_CHOICES`. */
 export const AUTO_LOCK_CHOICES = [0, 1, 5, 15, 30, 60] as const;
-export const MIN_PASSWORD_CHARS = 8;
+const MIN_PASSWORD_CHARS = 8;
 const AUTO_LOCK_KEY = "pharos.lock.autoMinutes";
 
 /** Remembered per machine; never by default. */
