@@ -47,6 +47,7 @@
   let { sessionId, active, canUpload = false }: Props = $props();
   let picking = $state(false);
   let dragOver = $state(false);
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
   const seenUploads = new Set<number>();
 
   let roots = $state<SftpRoot[]>([]);

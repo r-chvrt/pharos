@@ -14,7 +14,7 @@
 - Textes d'interface : jamais en dur. Chaque clé naît dans `src/lib/i18n/fr.ts` (source), puis `en.ts` et `es.ts` (complets, imposés par le type `Dictionary` et `i18n.test.ts`). Dans un composant : `t("clé", { param })`, `tn("clé", n)` pour un pluriel `{ one, other }`, `dateLocale()` pour les dates et nombres (tous depuis `src/lib/locale.ts`, utilisables aussi hors composant et dans les tests). Les erreurs Rust remontent des codes stables, traduits côté interface. `src/lib/i18n.test.ts` vérifie la couverture et les paramètres.
 - Aucun secret en clair dans `config.json`, les logs ou les commits.
 - Toute modification doit passer avant MR :
-  - `bun run check`, `bun test`, `bun run build`
+  - `bun run check`, `bun run lint`, `bun test`, `bun run build`
   - `cargo fmt --all -- --check`
   - `cargo clippy -p pharos-core --all-targets -- -D warnings` et `cargo test -p pharos-core`
   - Pipeline CI complet, y compris `windows-build` (`cargo xwin clippy` + `cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`).

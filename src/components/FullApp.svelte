@@ -100,6 +100,7 @@
   let dockerSnapshot = $state<DockerSnapshot | null>(null);
   let dockerRootConfirmed = $state(false);
   const dockerAlertTracker = new DockerAlertTracker();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
   const dockerUnavailableServers = new Set<string>();
   let dockerAlertsEnabled = $state(readDockerAlertsEnabled());
   let dockerAlerts = $state<ContainerAlert[]>([]);
@@ -514,6 +515,7 @@
     if (!dockerAlertsEnabled) return;
     const triggered = dockerAlertTracker.observe(server.id, server.label, list);
     if (triggered.length === 0) return;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local temporary
     const byKey = new Map(dockerAlerts.map((a) => [a.key, a]));
     for (const alert of triggered) {
       byKey.set(alert.key, alert);

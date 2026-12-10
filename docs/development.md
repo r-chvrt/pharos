@@ -22,6 +22,7 @@ Dans l’application, les colonnes CPU et mémoire de l’onglet Docker s’appu
 
 ```sh
 bun run check
+bun run lint
 bun test
 bun run build
 cargo fmt --all -- --check

@@ -39,6 +39,7 @@ frontend:
   script:
     - bun install --frozen-lockfile
     - bun run check
+    - bun run lint
     - bun test
     - bun run build
   artifacts:

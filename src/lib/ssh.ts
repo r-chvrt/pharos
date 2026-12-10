@@ -290,6 +290,7 @@ export function validateForm(form: ServerForm): string | null {
   if (!form.label.trim()) return t("servers.validation.labelRequired");
   if (!/^[A-Za-z0-9.:_-]+$/.test(form.host.trim())) return t("servers.validation.hostInvalid");
   const prometheusLabel = form.prometheusLabel.trim();
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
   if (prometheusLabel.length > 128 || /[\x00-\x1f\x7f-\x9f]/.test(prometheusLabel)) {
     return t("servers.validation.prometheusLabelInvalid");
   }

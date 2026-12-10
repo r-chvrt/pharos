@@ -28,7 +28,6 @@
   import type {
     AppConfig,
     AuthType,
-    DiscoveredNode,
     FleetSnapshot,
     Language,
     NodeDisplayConfig,
@@ -163,6 +162,7 @@
 
   async function toggleWidgetNode(key: string, checked: boolean) {
     const allKeys = selectableWidgetNodes.map((n) => n.key);
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local temporary
     const currentSet = new Set(
       config.widget.selectedNodes === null ? allKeys : config.widget.selectedNodes,
     );

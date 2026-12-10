@@ -490,6 +490,7 @@
     <div class="confirm" role="alertdialog" aria-labelledby="multi-exec-confirm">
       {#if retrying}<p class="meta"><strong>{t("multiExec.retryConfirmNote")}</strong></p>{/if}
       <p id="multi-exec-confirm">
+        <!-- eslint-disable-next-line svelte/no-useless-mustaches -- deliberate space before the sudo note -->
         {t("multiExec.confirmRunBefore")}<code>{command.trim()}</code>{#if useSudo && sudoOffered}{" "}<strong>{t("multiExec.confirmWithSudo")}</strong>{/if}{tn("multiExec.confirmOnCount", targets.length)}
       </p>
       <ul>

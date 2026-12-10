@@ -58,12 +58,14 @@
   );
 
   const loadedServers = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local temporary
     const map = new Map<string, string>();
     for (const e of rawEntries) map.set(e.serverId, e.serverLabel);
     return [...map.entries()];
   });
 
   const loadedContainers = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local temporary
     const map = new Map<string, string>();
     for (const e of rawEntries) map.set(e.targetKey, `${e.serverLabel} / ${e.containerName}`);
     return [...map.entries()];
