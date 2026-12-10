@@ -1,0 +1,48 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Paris",
+  "schedule": ["before 6am on monday"],
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Dependency Dashboard",
+  "labels": ["dependencies", "renovate"],
+  "automerge": false,
+  "prConcurrentLimit": 3,
+  "rangeStrategy": "bump",
+  "rebaseWhen": "behind-base-branch",
+  "ignorePaths": ["dist/**", "**/node_modules/**", "target/**"],
+  "packageRules": [
+    {
+      "description": "Group patch and minor updates (npm, Cargo, CI images, actions) into one weekly MR",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-minor-patch"
+    },
+    {
+      "description": "Tauri: the npm CLI/API and the Rust crates move together, in their own MR. The cargo-tauri binary and its SHA-256 in .gitlab-ci.yml (windows-build, linux-build) must be bumped by hand in the same MR",
+      "matchPackageNames": ["@tauri-apps/**", "tauri", "tauri-build", "tauri-plugin-**"],
+      "groupName": "Tauri",
+      "groupSlug": "tauri"
+    },
+    {
+      "description": "Svelte toolchain moves together on majors",
+      "matchPackageNames": ["svelte", "svelte-check", "@sveltejs/**", "vite"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Svelte and Vite (major)",
+      "groupSlug": "svelte-vite-major"
+    },
+    {
+      "description": "SSH stack: russh and russh-sftp move together",
+      "matchPackageNames": ["russh", "russh-sftp"],
+      "groupName": "russh",
+      "groupSlug": "russh"
+    },
+    {
+      "description": "Rust images: one Rust version for every CI job",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["rust"],
+      "groupName": "Rust image",
+      "groupSlug": "rust-image"
+    }
+  ]
+}

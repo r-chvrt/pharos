@@ -2,6 +2,10 @@
 
 workflow:
   rules:
+    # Weekly Renovate pass: a schedule with RENOVATE_RUN=true runs only the renovate job.
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RENOVATE_RUN == "true"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
@@ -11,9 +15,17 @@ workflow:
 stages:
   - test
   - build
+  - maintenance
 
 default:
   interruptible: true
+
+# Build and test jobs never run in the Renovate schedule.
+.not-on-schedule:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: on_success
 
 variables:
   CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
@@ -21,7 +33,9 @@ variables:
 
 frontend:
   stage: test
-  image: oven/bun:1-alpine
+  extends: .not-on-schedule
+  # Images are pinned by version and digest; Renovate proposes the updates.
+  image: oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
   script:
     - bun install --frozen-lockfile
     - bun run check
@@ -34,7 +48,8 @@ frontend:
 
 rust-core:
   stage: test
-  image: rust:1-bookworm
+  extends: .not-on-schedule
+  image: rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85
   cache:
     key: cargo-linux-$CI_COMMIT_REF_SLUG
     paths:
@@ -48,7 +63,8 @@ rust-core:
 
 windows-build:
   stage: build
-  image: rust:1-trixie
+  extends: .not-on-schedule
+  image: rust:1.100.1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
   needs: [frontend, rust-core]
   variables:
     CARGO_BUILD_JOBS: "2"
@@ -66,11 +82,20 @@ windows-build:
     - apt-get install -y -qq --no-install-recommends nsis clang lld llvm curl ca-certificates libayatana-appindicator3-dev >/dev/null
     - rustup component add clippy
     - rustup target add x86_64-pc-windows-msvc
+    # Downloaded tools are checked against pinned SHA-256 (same values as the GitHub release assets)
+    # before anything is extracted. Bumping a version means updating its checksum here.
     - |
-      curl -fsSL "https://github.com/rust-cross/cargo-xwin/releases/download/v0.24.1/cargo-xwin-v0.24.1.x86_64-unknown-linux-musl.tar.gz" \
-        | tar -xz -C /usr/local/bin cargo-xwin
-      curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-x86_64-unknown-linux-gnu.tgz" \
-        | tar -xz -C /usr/local/bin cargo-tauri
+      set -e
+      cd /tmp
+      curl -fsSLo cargo-xwin.tar.gz "https://github.com/rust-cross/cargo-xwin/releases/download/v0.24.1/cargo-xwin-v0.24.1.x86_64-unknown-linux-musl.tar.gz"
+      curl -fsSLo cargo-tauri.tgz "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-x86_64-unknown-linux-gnu.tgz"
+      printf '%s  %s\n' \
+        207ec5436db138b60d90cb41513ce2e3db4893a9c4e25da6209790c1a2db88cf cargo-xwin.tar.gz \
+        b1c20ce3911604d27a61b7c7db67bf621e316c6e9d75f52c4b77d78c7069d42a cargo-tauri.tgz \
+        | sha256sum -c -
+      tar -xzf cargo-xwin.tar.gz -C /usr/local/bin cargo-xwin
+      tar -xzf cargo-tauri.tgz -C /usr/local/bin cargo-tauri
+      cd "$CI_PROJECT_DIR"
     - cargo xwin clippy -p pharos --target x86_64-pc-windows-msvc -- -D warnings
     # package.json is the single version source; a tag must match it, other builds get the pipeline number.
     - |
@@ -100,7 +125,8 @@ windows-build:
 
 linux-build:
   stage: build
-  image: rust:1-bookworm
+  extends: .not-on-schedule
+  image: rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85
   needs: [frontend, rust-core]
   variables:
     CARGO_BUILD_JOBS: "2"
@@ -141,3 +167,28 @@ linux-build:
     # and published by the GitHub release workflow.
     paths:
       - target/release/bundle/deb/*.deb
+
+# Weekly Renovate pass (same model as cr/imposteur): a pipeline schedule on the default branch with
+# RENOVATE_RUN=true. Configuration: renovate.json. Uses the RENOVATE_TOKEN CI/CD variable inherited
+# from the group. Commits use the project's neutral identity (the repository is mirrored publicly).
+renovate:
+  stage: maintenance
+  needs: []
+  image:
+    name: renovate/renovate:44.264.1
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RENOVATE_RUN == "true"
+  resource_group: renovate
+  interruptible: false
+  variables:
+    GIT_STRATEGY: none
+    LOG_LEVEL: info
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_ENDPOINT: $CI_API_V4_URL
+    RENOVATE_AUTODISCOVER: "false"
+    RENOVATE_ONBOARDING: "false"
+    RENOVATE_GIT_AUTHOR: "Renovate <noreply@pharos.invalid>"
+  script:
+    - test -n "${RENOVATE_TOKEN:-}" || { echo "RENOVATE_TOKEN manquant (jeton api + write_repository requis)" >&2; exit 1; }
+    - renovate "$CI_PROJECT_PATH"
