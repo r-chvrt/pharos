@@ -2,13 +2,15 @@
   import { errorText } from "../lib/errors";
   import { onDestroy, onMount, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getVersion } from "@tauri-apps/api/app";
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
   import { INITIAL_TAB, linkState, mayUpload, sshApi, sshChangeAlert, sshChangeSummary, statusLabel, type SshErrorView, type TabState } from "../lib/ssh";
   import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
   import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
+  import WindowTitleBar from "./WindowTitleBar.svelte";
+  import ConsoleSidebar from "./ConsoleSidebar.svelte";
+  import SessionTabs from "./SessionTabs.svelte";
   import SshServerForm from "./SshServerForm.svelte";
   import LockScreen from "./LockScreen.svelte";
   import { appLockApi, readAutoLockMinutes, shouldAutoLock, type LockStatus } from "../lib/app-lock";
@@ -59,20 +61,6 @@
     type UpdateStatus,
   } from "../lib/update-check";
 
-  const SIDEBAR_COLLAPSED_KEY = "pharos.sidebar.collapsed";
-
-  // Without native decorations the OS edges are gone: these invisible handles restore resizing.
-  const RESIZE_EDGES = [
-    { direction: "North", position: "n" },
-    { direction: "South", position: "s" },
-    { direction: "East", position: "e" },
-    { direction: "West", position: "w" },
-    { direction: "NorthEast", position: "ne" },
-    { direction: "NorthWest", position: "nw" },
-    { direction: "SouthEast", position: "se" },
-    { direction: "SouthWest", position: "sw" },
-  ] as const;
-
   let config = $state<AppConfig | null>(null);
 
   $effect(() => {
@@ -84,9 +72,6 @@
   let showMultiLogs = $state(false);
   let openServerIds = $state<string[]>([]);
   let activeServerId = $state<string | null>(null);
-  let sessionStrip = $state<HTMLElement | null>(null);
-  let stripOverflows = $state(false);
-  let sessionMenuOpen = $state(false);
   let terminalStates = $state<Record<string, TabState>>({});
   const tabStatus = $derived(Object.fromEntries(
     Object.entries(terminalStates).map(([id, tab]) => [id, tab.status]),
@@ -150,10 +135,6 @@
   let unlistenSettings: (() => void) | null = null;
   let unlistenLock: (() => void) | null = null;
   let lock = $state<LockStatus>({ enabled: false, locked: false });
-  let unlistenResize: (() => void) | null = null;
-  let appWindow: ReturnType<typeof getCurrentWindow> | null = null;
-  let maximized = $state(false);
-  let collapsed = $state(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
   let icons = $state(readServerIcons());
   const refreshIcons = () => (icons = readServerIcons());
   let runningVersion = $state<string | null>(null);
@@ -186,14 +167,6 @@
     if (isTauriRuntime()) runningVersion = await getVersion().catch(() => null);
     refreshUpdate();
     if (isTauriRuntime()) {
-      appWindow = getCurrentWindow();
-      maximized = await appWindow.isMaximized().catch(() => false);
-      unlistenResize = await appWindow.onResized(() => {
-        void appWindow
-          ?.isMaximized()
-          .then((value) => (maximized = value))
-          .catch(() => {});
-      });
       unlistenClose = await listen<void>("pharos://full-close-request", () => (closePrompt = true));
       unlistenSettings = await listen<void>("pharos://open-settings", () => {
         editing = null;
@@ -225,7 +198,6 @@
     unlistenSnapshot?.();
     unlistenClose?.();
     unlistenSettings?.();
-    unlistenResize?.();
     unlistenLock?.();
   });
 
@@ -275,32 +247,6 @@
     });
     config = saved;
     dockerRootConfirmed = saved.dockerAllowRoot;
-  }
-
-  function toggleSidebar() {
-    collapsed = !collapsed;
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
-  }
-
-  function minimizeWindow() {
-    void appWindow?.minimize().catch(() => {});
-  }
-
-  function toggleMaximize() {
-    if (!appWindow) return;
-    void appWindow
-      .toggleMaximize()
-      .then(() => appWindow?.isMaximized().then((value) => (maximized = value)))
-      .catch(() => {});
-  }
-
-  function closeWindow() {
-    // The Rust side intercepts this and shows the keep-companion / quit prompt.
-    void appWindow?.close().catch(() => {});
-  }
-
-  function startResize(direction: (typeof RESIZE_EDGES)[number]["direction"]) {
-    void appWindow?.startResizeDragging(direction).catch(() => {});
   }
 
   function openSettings() {
@@ -362,47 +308,8 @@
     delete terminals[serverId];
     dockerAlertTracker.resetServer(serverId);
     dockerUnavailableServers.delete(serverId);
-    if (openServerIds.length === 0) sessionMenuOpen = false;
     if (next.active) void refreshDockerStatus(next.active);
   }
-
-  // Overflow of the session tab strip: a menu lists every open session.
-  $effect(() => {
-    const strip = sessionStrip;
-    if (!strip) return;
-    const measure = () => (stripOverflows = strip.scrollWidth > strip.clientWidth + 1);
-    const observer = new ResizeObserver(measure);
-    observer.observe(strip);
-    const children = new MutationObserver(measure);
-    children.observe(strip, { childList: true, subtree: true, characterData: true });
-    measure();
-    return () => {
-      observer.disconnect();
-      children.disconnect();
-    };
-  });
-
-  $effect(() => {
-    const id = activeServerId;
-    const strip = sessionStrip;
-    if (!id || !strip) return;
-    strip.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  });
-
-  $effect(() => {
-    if (!sessionMenuOpen) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (event instanceof MouseEvent && (event.target as Element | null)?.closest(".session-overflow")) return;
-      sessionMenuOpen = false;
-    };
-    window.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", close, true);
-    return () => {
-      window.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", close, true);
-    };
-  });
 
   function sessionLabel(id: string): string {
     return servers.find((s) => s.id === id)?.label ?? id;
@@ -667,209 +574,30 @@
 </script>
 
 <div class="window-shell">
-  {#if !maximized}
-    {#each RESIZE_EDGES as edge (edge.direction)}
-      <button
-        type="button"
-        class={`resize-handle ${edge.position}`}
-        tabindex="-1"
-        aria-hidden="true"
-        onpointerdown={(event) => {
-          event.preventDefault();
-          startResize(edge.direction);
-        }}
-      ></button>
-    {/each}
-  {/if}
-  <!-- "deep": the whole bar drags, buttons excluded. Tauri's drag script already maximizes on double-click. -->
-  <header class="titlebar" data-tauri-drag-region="deep">
-    <span class="titlebar-brand">
-      <span class="titlebar-logo" aria-hidden="true">◆</span>
-      <span>Pharos</span>
-      <span class="titlebar-sub">{t("full.subtitle")}</span>
-    </span>
-    {#if showSession && activeServer && !lock.locked}
-      {@const target = `${activeServer.username}@${activeServer.host}:${activeServer.port}`}
-      {@const label = connection.status === "connected" ? t("full.connectedTo", { label: activeServer.label }) : activeServer.label}
-      <div class="session-identity" role="status" title={`${label} — ${target}${connection.status === "connected" ? "" : ` — ${statusLabel(connection)}`}`}>
-        <span class={`dot-ssh dot-${connection.status}`} aria-hidden="true"></span>
-        <strong class="session-name">{label}</strong>
-        {#if connection.status !== "connected"}
-          <span class="session-state">{statusLabel(connection)}</span>
-        {/if}
-        <span class="session-target">{target}</span>
-      </div>
-    {/if}
-    <div class="titlebar-controls">
-      <button type="button" aria-label={t("full.minimize")} title={t("full.minimize")} onclick={minimizeWindow}>
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" /></svg>
-      </button>
-      <button
-        type="button"
-        aria-label={maximized ? t("full.restore") : t("full.maximize")}
-        title={maximized ? t("full.restore") : t("full.maximize")}
-        onclick={toggleMaximize}
-      >
-        {#if maximized}
-          <svg viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M3.5 4.5h4v4h-4z" />
-            <path d="M5 4.5V3.5h3.5V7" />
-          </svg>
-        {:else}
-          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3h6v6H3z" /></svg>
-        {/if}
-      </button>
-      <button type="button" class="close" aria-label={t("full.close")} title={t("full.close")} onclick={closeWindow}>
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
-      </button>
-    </div>
-  </header>
+  <WindowTitleBar server={showSession && activeServer && !lock.locked ? activeServer : null} {connection} />
 
   <div class="full-shell" inert={lock.locked} class:locked={lock.locked}>
-  <aside class="sidebar" class:collapsed aria-label={t("full.navigation")}>
-    <header class="sidebar-head">
-      {#if !collapsed}<strong>{t("full.servers")}</strong>{/if}
-      <button
-        type="button"
-        class="btn-ghost icon-button"
-        aria-expanded={!collapsed}
-        aria-label={collapsed ? t("full.expandSidebar") : t("full.collapseSidebar")}
-        title={collapsed ? t("full.expand") : t("full.collapse")}
-        onclick={toggleSidebar}
-      >
-        {collapsed ? "»" : "«"}
-      </button>
-    </header>
-    {#if !isTauriRuntime() && !collapsed}
-      <p class="muted">{t("full.browserOnlyNote")}</p>
-    {/if}
-    <ul class="server-list">
-      {#each servers as server (server.id)}
-        {@const current = showSession && activeServerId === server.id}
-        {@const action = openServerIds.includes(server.id) ? t("full.showServer") : t("full.connectServer")}
-        {@const status = statusLabel(terminalStates[server.id] ?? INITIAL_TAB)}
-        {@const change = sshChangeAlert(server, terminalStates[server.id]?.error)}
-        {@const changeText = change ? sshChangeSummary(change) : ""}
-        <li class:active={current} class:root={server.username === "root"} data-link={linkState(tabStatus[server.id])}>
-          {#if collapsed}
-            <button
-              type="button"
-              class="server-chip"
-              aria-label={change ? `${action} ${server.label} — ${changeText}` : `${action} ${server.label}`}
-              aria-current={current ? "page" : undefined}
-              title={change ? `${status} — ${server.username}@${server.host}:${server.port} — ${changeText}` : `${status} — ${server.username}@${server.host}:${server.port}`}
-              onclick={() => openSession(server)}
-            >
-              <span class="server-icon">{icons[server.id] ?? serverInitials(server.label)}</span>
-              {#if change}<span class="change-badge compact" aria-hidden="true">!</span>{/if}
-            </button>
-          {:else}
-            <div class="server-meta">
-              <span class="server-icon" aria-hidden="true">{icons[server.id] ?? serverInitials(server.label)}</span>
-              <span class="server-text">
-                <span class="server-name">
-                  {server.label}
-                  {#if change}
-                    <span
-                      class="change-badge"
-                      class:danger={change.keyMismatch !== null}
-                      title={changeText}
-                      aria-label={t("sshChange.badgeAria", { label: server.label, summary: changeText })}
-                    >!</span>
-                  {/if}
-                </span>
-                <span class="server-target">{server.username}@{server.host}:{server.port}</span>
-              </span>
-            </div>
-            <div class="server-actions">
-              <button
-                type="button"
-                class="btn-primary"
-                aria-label={`${action} ${server.label}`}
-                title={status}
-                aria-current={current ? "page" : undefined}
-                onclick={() => openSession(server)}
-              >{action}</button>
-              <button type="button" class="btn-ghost" onclick={() => editServer(server)} title={t("full.sshSettingsTitle")} aria-label={t("full.sshSettingsAria", { label: server.label })}>⚙</button>
-            </div>
-          {/if}
-        </li>
-      {:else}
-        {#if !collapsed}<li class="muted">{t("full.noSshServer")}</li>{/if}
-      {/each}
-    </ul>
-    <button
-      type="button"
-      class="btn-ghost add-server"
-      aria-label={t("full.addServerAria")}
-      title={t("full.addServerAria")}
-      onclick={() => editServer(null)}
-    >
-      {collapsed ? "+" : t("full.addServer")}
-    </button>
-
-    <button
-      type="button"
-      class="btn-ghost add-server"
-      aria-current={showMultiExec ? "page" : undefined}
-      aria-label={t("full.multiExecAria")}
-      title={t("full.multiExecAria")}
-      onclick={openMultiExec}
-    >
-      {collapsed ? "⇶" : t("full.multiExec")}
-    </button>
-
-    <button
-      type="button"
-      class="btn-ghost add-server"
-      aria-current={showMultiLogs ? "page" : undefined}
-      aria-label={t("docker.multiLogsTitle")}
-      title={t("docker.multiLogsTitle")}
-      onclick={openMultiLogs}
-    >
-      {collapsed ? "▤" : t("docker.multiLogsNav")}
-    </button>
-
-    <footer class="sidebar-footer">
-      {#if availableUpdate}
-        <button
-          type="button"
-          class="btn-ghost update-link"
-          aria-label={t("update.badgeAria", { latest: availableUpdate.latest })}
-          title={t("update.badgeTitle", { latest: availableUpdate.latest, current: availableUpdate.current })}
-          onclick={openReleasePage}
-        >
-          <span class="update-dot" aria-hidden="true">↑</span>
-          {#if !collapsed}<span>{t("update.badge", { latest: availableUpdate.latest })}</span>{/if}
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="btn-ghost settings-link"
-        aria-expanded={showEventLog}
-        aria-label={t("eventLog.buttonAria", { count: eventUnread })}
-        title={t("eventLog.title")}
-        onclick={() => (showEventLog = !showEventLog)}
-      >
-        <span aria-hidden="true">🔔</span>
-        {#if !collapsed}<span>{t("eventLog.button")}</span>{/if}
-        {#if eventUnread > 0}
-          <span class="event-badge">{eventUnread}</span>
-        {/if}
-      </button>
-      <button
-        type="button"
-        class="btn-ghost settings-link"
-        aria-current={showSettings ? "page" : undefined}
-        aria-label={t("full.settings")}
-        title={t("full.settings")}
-        onclick={openSettings}
-      >
-        <span aria-hidden="true">⚙</span>
-        {#if !collapsed}<span>{t("full.settings")}</span>{/if}
-      </button>
-    </footer>
-  </aside>
+  <ConsoleSidebar
+    {servers}
+    currentServerId={showSession ? activeServerId : null}
+    {openServerIds}
+    {terminalStates}
+    {tabStatus}
+    {icons}
+    {availableUpdate}
+    {showMultiExec}
+    {showMultiLogs}
+    {showSettings}
+    {showEventLog}
+    {eventUnread}
+    onOpenServer={openSession}
+    onEditServer={editServer}
+    onOpenMultiExec={openMultiExec}
+    onOpenMultiLogs={openMultiLogs}
+    onOpenRelease={openReleasePage}
+    onToggleEventLog={() => (showEventLog = !showEventLog)}
+    onOpenSettings={openSettings}
+  />
 
   <main class="workspace">
     {#if showSettings}
@@ -915,63 +643,15 @@
     <div class="session-workspace" class:hidden={showSettings || showMultiExec || showMultiLogs}>
     {#if showSession}
       {@const live = connection.status === "connected" || connection.status === "connecting"}
-      <nav class="session-tabs" aria-label={t("full.sessionTabsAria")}>
-        <ul class="session-strip" bind:this={sessionStrip}>
-          {#each sessionTabs as id (id)}
-            {@const label = sessionLabel(id)}
-            <li
-              class="session-tab"
-              class:active={id === activeServerId}
-              data-session={id}
-              data-link={linkState(tabStatus[id])}
-            >
-              <button
-                type="button"
-                class="session-tab-open"
-                aria-current={id === activeServerId ? "page" : undefined}
-                title={`${label} — ${statusLabel(terminalStates[id] ?? INITIAL_TAB)}`}
-                onclick={() => { const server = servers.find((s) => s.id === id); if (server) openSession(server); }}
-                onmousedown={(event) => { if (event.button === 1) event.preventDefault(); }}
-                onauxclick={(event) => { if (event.button === 1) { event.preventDefault(); closeSession(id); } }}
-              >{label}</button>
-              <button
-                type="button"
-                class="session-tab-close"
-                aria-label={t("full.closeSessionAria", { label })}
-                title={t("full.closeSessionTitle")}
-                onclick={() => closeSession(id)}
-              >×</button>
-            </li>
-          {/each}
-        </ul>
-        {#if stripOverflows}
-          <div class="session-overflow">
-            <button
-              type="button"
-              class="btn-ghost"
-              aria-haspopup="menu"
-              aria-expanded={sessionMenuOpen}
-              aria-label={t("full.sessionMenuAria", { count: sessionTabs.length })}
-              title={t("full.sessionMenuAria", { count: sessionTabs.length })}
-              onclick={() => (sessionMenuOpen = !sessionMenuOpen)}
-            >⌄ {sessionTabs.length}</button>
-            {#if sessionMenuOpen}
-              <ul class="session-menu" role="menu">
-                {#each sessionTabs as id (id)}
-                  <li role="none" data-link={linkState(tabStatus[id])}>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-current={id === activeServerId ? "page" : undefined}
-                      onclick={() => { sessionMenuOpen = false; const server = servers.find((s) => s.id === id); if (server) openSession(server); }}
-                    >{sessionLabel(id)}</button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-        {/if}
-      </nav>
+      <SessionTabs
+        tabs={sessionTabs}
+        activeId={activeServerId}
+        labelOf={sessionLabel}
+        {terminalStates}
+        {tabStatus}
+        onSelect={(id) => { const server = servers.find((s) => s.id === id); if (server) openSession(server); }}
+        onClose={closeSession}
+      />
       <div class="session-tools">
         <div class="tool-tabs" role="tablist" aria-label={t("full.serverTools")} aria-keyshortcuts="Control+Shift+PageDown Control+Shift+PageUp" title={t("shortcuts.toolTabsTitle")}>
           {@render toolTab("terminal", t("full.tabTerminal"))}
@@ -1152,30 +832,6 @@
 <style>
   .session-workspace { display: contents; }
   .session-workspace.hidden { display: none; }
-  .change-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
-    background: var(--warn);
-    color: var(--bg);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-  .change-badge.danger {
-    background: var(--crit);
-    color: #fff;
-  }
-  .change-badge.compact {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 14px;
-    height: 14px;
-  }
   .modal-change-warn {
     border: 1px solid var(--warn);
     border-radius: 8px;
@@ -1196,166 +852,6 @@
     height: 100vh;
     min-width: 0;
   }
-  .resize-handle {
-    position: fixed;
-    z-index: 20;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .resize-handle.n,
-  .resize-handle.s {
-    left: 8px;
-    right: 8px;
-    height: 4px;
-    cursor: ns-resize;
-  }
-  .resize-handle.n {
-    top: 0;
-  }
-  .resize-handle.s {
-    bottom: 0;
-  }
-  .resize-handle.e,
-  .resize-handle.w {
-    top: 8px;
-    bottom: 8px;
-    width: 4px;
-    cursor: ew-resize;
-  }
-  .resize-handle.e {
-    right: 0;
-  }
-  .resize-handle.w {
-    left: 0;
-  }
-  .resize-handle.ne,
-  .resize-handle.nw,
-  .resize-handle.se,
-  .resize-handle.sw {
-    width: 8px;
-    height: 8px;
-    z-index: 21;
-  }
-  .resize-handle.ne,
-  .resize-handle.sw {
-    cursor: nesw-resize;
-  }
-  .resize-handle.nw,
-  .resize-handle.se {
-    cursor: nwse-resize;
-  }
-  .resize-handle.ne {
-    top: 0;
-    right: 0;
-  }
-  .resize-handle.nw {
-    top: 0;
-    left: 0;
-  }
-  .resize-handle.se {
-    right: 0;
-    bottom: 0;
-  }
-  .resize-handle.sw {
-    left: 0;
-    bottom: 0;
-  }
-  .titlebar {
-    display: grid;
-    grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr) minmax(150px, 1fr);
-    flex: 0 0 auto;
-    align-items: center;
-    height: 38px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-alt);
-    user-select: none;
-  }
-  .titlebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    padding-inline-start: 14px;
-  }
-  .titlebar-logo {
-    color: var(--accent);
-    font-size: var(--font-size-sm);
-    line-height: 1;
-  }
-  .titlebar-sub {
-    color: var(--muted);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .session-identity {
-    display: flex;
-    grid-column: 2;
-    justify-self: center;
-    align-items: center;
-    gap: 8px;
-    max-width: 100%;
-    white-space: nowrap;
-  }
-  .session-identity .dot-ssh {
-    flex: none;
-  }
-  .session-name, .session-state, .session-target {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .session-state {
-    flex-shrink: 0;
-    max-width: 45%;
-    color: var(--muted);
-    font-size: var(--font-size-sm);
-  }
-  .session-target {
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-  }
-  .titlebar-controls {
-    display: flex;
-    grid-column: 3;
-    justify-self: end;
-    height: 100%;
-  }
-  .titlebar-controls button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 46px;
-    height: 100%;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    transition:
-      background 0.12s ease,
-      color 0.12s ease;
-  }
-  .titlebar-controls button:hover {
-    background: var(--surface-hover);
-    color: var(--text);
-  }
-  .titlebar-controls button.close:hover {
-    background: var(--crit);
-    color: var(--bg);
-  }
-  .titlebar-controls svg {
-    width: 12px;
-    height: 12px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
   .full-shell.locked {
     visibility: hidden;
   }
@@ -1364,176 +860,6 @@
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
-  }
-  .sidebar {
-    width: 260px;
-    flex-shrink: 0;
-    border-right: 1px solid var(--border);
-    background: var(--surface-alt);
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    transition: width 0.15s ease;
-  }
-  .sidebar.collapsed {
-    width: 60px;
-  }
-  .sidebar-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px;
-  }
-  .sidebar.collapsed .sidebar-head {
-    justify-content: center;
-    padding: 12px 0;
-  }
-  .icon-button {
-    min-width: 32px;
-  }
-  .server-list {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0 8px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  li {
-    position: relative;
-    border: 0;
-    border-radius: 8px;
-    padding: 8px 10px 8px 12px;
-    background: transparent;
-    transition: background 0.12s ease;
-  }
-  li:hover {
-    background: var(--surface);
-  }
-  li.active {
-    background: var(--surface-hover);
-  }
-  /* Connection bar: green when connected, amber while connecting, red otherwise. */
-  li[data-link]::before,
-  li[data-link] .server-chip::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: var(--radius-full);
-    background: var(--crit);
-  }
-  li[data-link="up"]::before,
-  li[data-link="up"] .server-chip::before {
-    background: var(--ok);
-  }
-  li[data-link="pending"]::before,
-  li[data-link="pending"] .server-chip::before {
-    background: var(--warn);
-  }
-  li.root {
-    background: color-mix(in srgb, var(--crit) 7%, transparent);
-  }
-  li.root:hover {
-    background: color-mix(in srgb, var(--crit) 11%, var(--surface));
-  }
-  li.root.active {
-    background: color-mix(in srgb, var(--crit) 22%, var(--surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 55%, transparent);
-  }
-  .sidebar.collapsed ul {
-    padding: 0 6px 8px;
-    align-items: center;
-  }
-  .sidebar.collapsed li {
-    padding: 0;
-    background: transparent;
-  }
-  .sidebar.collapsed li::before {
-    display: none;
-  }
-  .server-chip {
-    position: relative;
-    display: block;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    cursor: pointer;
-    transition: background 0.12s ease;
-  }
-  .server-chip:hover {
-    background: var(--surface);
-  }
-  li.active .server-chip {
-    background: var(--surface-hover);
-  }
-  li[data-link] .server-chip::before {
-    left: -6px;
-  }
-  li.root .server-chip {
-    background: color-mix(in srgb, var(--crit) 10%, transparent);
-  }
-  li.root .server-chip:hover {
-    background: color-mix(in srgb, var(--crit) 15%, var(--surface));
-  }
-  li.root.active .server-chip {
-    background: color-mix(in srgb, var(--crit) 24%, var(--surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 60%, transparent);
-  }
-  .server-icon {
-    width: 36px;
-    height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--text);
-    font-size: var(--font-size-xl);
-    font-weight: 600;
-    flex-shrink: 0;
-  }
-  .server-chip .server-icon {
-    background: transparent;
-  }
-  .add-server {
-    margin: 0 8px 8px;
-  }
-  .settings-link {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: left;
-  }
-  .sidebar.collapsed .settings-link {
-    justify-content: center;
-  }
-  .update-link {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: left;
-    margin-bottom: 4px;
-    color: var(--accent);
-  }
-  .sidebar.collapsed .update-link {
-    justify-content: center;
-  }
-  .update-dot {
-    font-weight: 700;
-  }
-  .settings-link[aria-current="page"] {
-    color: var(--accent);
   }
   .settings-page {
     flex: 1;
@@ -1557,39 +883,6 @@
     padding: 0;
     margin: 0;
   }
-  .sidebar-footer {
-    margin-top: auto;
-    padding: 8px;
-    border-top: 1px solid var(--border);
-    background: var(--surface-alt);
-  }
-  .server-meta {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    min-width: 0;
-  }
-  .server-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .server-name {
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .server-target {
-    color: var(--muted);
-    font-size: var(--font-size-sm);
-    word-break: break-all;
-  }
-  .server-actions {
-    display: flex;
-    gap: 6px;
-    margin-top: 6px;
-  }
   .workspace {
     flex: 1;
     min-width: 0;
@@ -1606,125 +899,6 @@
     padding: 4px 8px;
     border-bottom: 1px solid var(--border);
     background: var(--surface);
-  }
-  /* Open SSH sessions: one tab each, scrolled horizontally, with a menu when they overflow. */
-  .session-tabs {
-    display: flex;
-    flex: none;
-    align-items: stretch;
-    gap: 4px;
-    padding: 4px 8px 0;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-alt);
-  }
-  .session-strip {
-    flex: 1 1 auto;
-    min-width: 0;
-    flex-direction: row;
-    gap: 2px;
-    padding: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .session-strip::-webkit-scrollbar {
-    display: none;
-  }
-  .session-tab {
-    display: flex;
-    flex: none;
-    align-items: center;
-    max-width: 220px;
-    padding: 0;
-    border-radius: 6px 6px 0 0;
-    background: transparent;
-  }
-  .session-tab.active {
-    background: var(--surface);
-  }
-  .session-tab[data-link]::before {
-    top: auto;
-    bottom: 0;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    height: 2px;
-  }
-  .session-tab-open {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 6px 4px 6px 12px;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font: inherit;
-    cursor: pointer;
-  }
-  .session-tab.active .session-tab-open {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .session-tab-close {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    margin-inline-end: 4px;
-    border: 0;
-    border-radius: var(--radius-full);
-    background: transparent;
-    color: var(--muted);
-    font: inherit;
-    line-height: 1;
-    cursor: pointer;
-    opacity: 0.6;
-  }
-  .session-tab:hover .session-tab-close,
-  .session-tab.active .session-tab-close,
-  .session-tab-close:focus-visible {
-    opacity: 1;
-  }
-  .session-tab-close:hover {
-    background: var(--surface-hover);
-    color: var(--text);
-  }
-  .session-overflow {
-    position: relative;
-    flex: none;
-    align-self: center;
-  }
-  .session-menu {
-    position: absolute;
-    z-index: 20;
-    top: calc(100% + 4px);
-    right: 0;
-    min-width: 200px;
-    max-height: 60vh;
-    overflow-y: auto;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    box-shadow: 0 8px 24px color-mix(in srgb, #000 25%, transparent);
-  }
-  .session-menu li {
-    padding: 0;
-  }
-  .session-menu button {
-    width: 100%;
-    padding: 6px 10px 6px 14px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-  .session-menu button:hover,
-  .session-menu button[aria-current="page"] {
-    background: var(--surface-hover);
   }
   .tool-tabs, .terminal-actions {
     display: flex;
@@ -1761,38 +935,6 @@
   }
   .tool-panel.hidden {
     display: none;
-  }
-  @media (max-width: 760px) {
-    .titlebar-sub, .session-target {
-      display: none;
-    }
-  }
-  @media (max-width: 640px) {
-    .titlebar {
-      grid-template-columns: minmax(96px, 1fr) minmax(0, 3fr) minmax(96px, 1fr);
-    }
-    .titlebar-controls button {
-      width: 32px;
-    }
-    .sidebar:not(.collapsed) {
-      width: clamp(150px, 34vw, 220px);
-    }
-  }
-  .dot-ssh {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--unknown);
-    display: inline-block;
-  }
-  .dot-connected {
-    background: var(--ok);
-  }
-  .dot-connecting {
-    background: var(--warn);
-  }
-  .dot-error {
-    background: var(--crit);
   }
   .empty {
     margin: auto;
@@ -1837,16 +979,5 @@
   }
   .error {
     color: var(--crit);
-  }
-  .event-badge {
-    margin-left: auto;
-    min-width: 18px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--bg);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    text-align: center;
   }
 </style>
