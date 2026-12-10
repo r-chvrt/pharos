@@ -13,9 +13,9 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::docker_exec::{check_user, RemoteExec};
+use super::docker_exec::{RemoteExec, check_user};
 use super::multi_exec::{
-    validate_command, MultiExecError, OutcomeStatus, ServerOutcome, OUTPUT_MAX_BYTES,
+    MultiExecError, OUTPUT_MAX_BYTES, OutcomeStatus, ServerOutcome, validate_command,
 };
 
 pub const GROUPS_COMMAND: &str = "id -nG";
@@ -175,7 +175,7 @@ async fn run_checked(
             return Ok(ServerOutcome {
                 duration_ms,
                 ..ServerOutcome::without_run(server_id, OutcomeStatus::Timeout)
-            })
+            });
         }
         Ok(Err(_)) => return Err(SudoError::SshUnavailable),
         Ok(Ok(out)) => out,

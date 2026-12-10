@@ -7,12 +7,12 @@
 use std::time::Instant;
 
 use pharos_core::app_lock::{self, AppLock, LockError};
-use pharos_core::config::{save_config, SecretStore};
+use pharos_core::config::{SecretStore, save_config};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::ssh::require_full;
 use crate::AppState;
+use crate::ssh::require_full;
 
 pub const LOCK_EVENT: &str = "pharos://lock";
 

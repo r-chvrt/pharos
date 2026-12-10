@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::root::{check_root_policy, ROOT_USER};
-use super::session::BoxFuture;
 use super::SshServerConfig;
+use super::root::{ROOT_USER, check_root_policy};
+use super::session::BoxFuture;
 
 pub const DOCKER_TIMEOUT: Duration = Duration::from_secs(15);
 pub const LOGS_MAX_BYTES: usize = 1024 * 1024;

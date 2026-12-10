@@ -12,15 +12,15 @@ mod update_check;
 
 use std::path::PathBuf;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering},
     Arc, Mutex,
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pharos_core::config::{
-    can_reuse_stored_secret, delete_source_in_config, load_config_or_recover, save_config,
-    secret_key_for_source, update_command_aliases, update_general_settings, update_server_groups,
-    upsert_source_in_config, validate_source_url, SecretStore,
+    SecretStore, can_reuse_stored_secret, delete_source_in_config, load_config_or_recover,
+    save_config, secret_key_for_source, update_command_aliases, update_general_settings,
+    update_server_groups, upsert_source_in_config, validate_source_url,
 };
 use pharos_core::health::evaluate_fleet_health;
 use pharos_core::models::{

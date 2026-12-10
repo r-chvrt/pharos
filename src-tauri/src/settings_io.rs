@@ -13,9 +13,9 @@ use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
-use crate::i18n::{tr, Text};
-use crate::ssh::require_full;
 use crate::AppState;
+use crate::i18n::{Text, tr};
+use crate::ssh::require_full;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

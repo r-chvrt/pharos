@@ -747,9 +747,11 @@ mod tests {
         assert!(!saved.allow_writes && !saved.may_upload());
         let mut i = input("arcturus");
         i.allow_writes = true;
-        assert!(upsert_ssh_server(&mut servers, i, &store)
-            .unwrap()
-            .may_upload());
+        assert!(
+            upsert_ssh_server(&mut servers, i, &store)
+                .unwrap()
+                .may_upload()
+        );
         let mut i = input("root box");
         i.username = "root".into();
         i.allow_root = true;

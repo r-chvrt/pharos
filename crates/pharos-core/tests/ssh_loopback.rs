@@ -11,7 +11,7 @@ use pharos_core::ssh::russh_transport::RusshTransport;
 use pharos_core::ssh::session::{
     ConnectRequest, ResolvedAuth, ShellInput, ShellOutput, SshError, SshTransport,
 };
-use russh::keys::{ssh_key::LineEnding, Algorithm, HashAlg, PrivateKey, PublicKey};
+use russh::keys::{Algorithm, HashAlg, PrivateKey, PublicKey, ssh_key::LineEnding};
 use russh::server::{self, Auth, Msg, Session};
 use russh::{Channel, ChannelId};
 
@@ -806,7 +806,7 @@ fn build_jail(tag: &str) -> jail::Jail {
 #[cfg(unix)]
 #[tokio::test]
 async fn sftp_read_only_on_the_shell_connection() {
-    use pharos_core::ssh::sftp::{default_roots, EntryKind, FsError, ReadOnlyBrowser};
+    use pharos_core::ssh::sftp::{EntryKind, FsError, ReadOnlyBrowser, default_roots};
 
     let jail = build_jail("ro");
     let fx = start_server_with(Some(jail.clone())).await;
@@ -921,7 +921,7 @@ async fn sftp_read_only_on_the_shell_connection() {
 
 #[tokio::test]
 async fn sftp_unavailable_is_reported() {
-    use pharos_core::ssh::sftp::{default_roots, FsError, ReadOnlyBrowser};
+    use pharos_core::ssh::sftp::{FsError, ReadOnlyBrowser, default_roots};
 
     let fx = start_server().await;
     let mut pipe = RusshTransport
@@ -983,8 +983,8 @@ async fn dead_sftp_channel_is_reopened_without_touching_the_terminal() {
 #[cfg(unix)]
 #[tokio::test]
 async fn explicit_upload_is_the_only_possible_write() {
-    use pharos_core::ssh::sftp::{default_roots, FsError, ReadOnlyBrowser};
-    use pharos_core::ssh::upload::{plan_upload, upload, TEMP_PREFIX};
+    use pharos_core::ssh::sftp::{FsError, ReadOnlyBrowser, default_roots};
+    use pharos_core::ssh::upload::{TEMP_PREFIX, plan_upload, upload};
     use std::os::unix::fs::PermissionsExt;
 
     let mut jail = build_jail("up");

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::io::AsyncReadExt;
 
 use super::session::BoxFuture;
-use super::sftp::{join_remote, EntryKind, FsError, Progress, RawAttrs, ReadOnlyBrowser, CHUNK};
+use super::sftp::{CHUNK, EntryKind, FsError, Progress, RawAttrs, ReadOnlyBrowser, join_remote};
 
 /// Prefix of the temporary files written during an upload.
 pub const TEMP_PREFIX: &str = ".pharos-upload-";

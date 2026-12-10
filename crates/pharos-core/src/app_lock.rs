@@ -4,13 +4,13 @@
 //! the console hides its content and its commands refuse to run. It guards an
 //! unattended desktop session; it does not encrypt anything on disk.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
-use argon2::Argon2;
 
 /// Vault entry holding the hash.
 pub const SECRET_KEY: &str = "app-lock";

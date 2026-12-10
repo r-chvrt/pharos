@@ -8,19 +8,19 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use russh::client::{self, Handle};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{ChannelMsg, Disconnect};
-use russh_sftp::client::error::Error as SftpClientError;
 use russh_sftp::client::SftpSession;
+use russh_sftp::client::error::Error as SftpClientError;
 use russh_sftp::protocol::{FileAttributes, FileType, OpenFlags, StatusCode};
 use tokio::io::AsyncWriteExt;
-use tokio::sync::{mpsc, Mutex as AsyncMutex};
+use tokio::sync::{Mutex as AsyncMutex, mpsc};
 
 use super::docker_exec::{ExecOutput, OutputBuffer, RemoteExec};
 use super::session::{
     BoxFuture, ConnectRequest, ResolvedAuth, ShellInput, ShellOutput, ShellPipe, SshError,
     SshTransport,
 };
-use super::sftp::{join_remote, EntryKind, FsError, RawAttrs, RawEntry, RemoteFs, RemoteReader};
-use super::upload::{UploadFile, UploadTarget, TEMP_PREFIX};
+use super::sftp::{EntryKind, FsError, RawAttrs, RawEntry, RemoteFs, RemoteReader, join_remote};
+use super::upload::{TEMP_PREFIX, UploadFile, UploadTarget};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const AUTH_TIMEOUT: Duration = Duration::from_secs(20);

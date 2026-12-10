@@ -1,6 +1,7 @@
 import { mount, type Component } from "svelte";
 import "./app.css";
 import { appearance } from "./lib/appearance";
+import { installGlobalErrorNet } from "./lib/global-errors";
 import { typography } from "./lib/typography";
 import App from "./App.svelte";
 import WidgetApp from "./components/WidgetApp.svelte";
@@ -8,6 +9,9 @@ import WidgetApp from "./components/WidgetApp.svelte";
 const params = new URLSearchParams(window.location.search);
 const view = params.get("view");
 const target = document.getElementById("app")!;
+
+// Installed first, in every window: unhandled rejections and exceptions are logged once.
+installGlobalErrorNet();
 
 // Applied before the first render, in every window.
 appearance();

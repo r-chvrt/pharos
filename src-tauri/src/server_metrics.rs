@@ -1,13 +1,13 @@
 //! Per-server metrics panel: range series for the node an SSH sheet is linked
 //! to through its Prometheus label. An unlinked sheet makes no request.
 
-use pharos_core::config::{secret_key_for_source, SecretStore};
+use pharos_core::config::{SecretStore, secret_key_for_source};
 use pharos_core::docker::current_unix_secs;
-use pharos_core::prometheus::{find_probe, MetricsWindow, ProbeLookupError, ServerMetrics};
+use pharos_core::prometheus::{MetricsWindow, ProbeLookupError, ServerMetrics, find_probe};
 use tauri::State;
 
-use crate::ssh::require_full;
 use crate::AppState;
+use crate::ssh::require_full;
 
 /// Stable error codes: `not_linked`, `probe_not_found`, `probe_ambiguous`,
 /// `source_disabled`, `secret_unavailable`, `prom_unavailable`.

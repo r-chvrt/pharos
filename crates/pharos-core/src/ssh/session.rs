@@ -604,11 +604,13 @@ mod tests {
         }));
         assert_eq!(mgr.active_sessions(), 0);
         assert!(mgr.write(id, b"x".to_vec()).await.is_err());
-        assert!(events
-            .lock()
-            .unwrap()
-            .iter()
-            .all(|e| e.server_id == "zephyr" && e.session_id == id));
+        assert!(
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|e| e.server_id == "zephyr" && e.session_id == id)
+        );
     }
 
     #[tokio::test]

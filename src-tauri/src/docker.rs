@@ -1,9 +1,9 @@
 //! Read-only Docker view: reads cAdvisor metrics from the configured
 //! Prometheus sources. No Docker socket, no SSH command, no container action.
 
-use pharos_core::config::{secret_key_for_source, SecretStore};
+use pharos_core::config::{SecretStore, secret_key_for_source};
 use pharos_core::docker::{
-    current_unix_secs, fetch_snapshot, DockerSnapshot, DockerSourceSnapshot,
+    DockerSnapshot, DockerSourceSnapshot, current_unix_secs, fetch_snapshot,
 };
 use pharos_core::models::SourceConfig;
 use tauri::State;

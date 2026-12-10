@@ -7,8 +7,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use thiserror::Error;
@@ -921,12 +921,13 @@ mod tests {
         // Symlink inside a root is followed.
         let via_link = b.list("/home/deploy/stacks").await.unwrap();
         assert_eq!(via_link.path, "/opt/stacks");
-        assert!(!fs
-            .calls
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|c| c == "read_dir /etc"));
+        assert!(
+            !fs.calls
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c == "read_dir /etc")
+        );
         assert!(
             !fs.calls
                 .lock()

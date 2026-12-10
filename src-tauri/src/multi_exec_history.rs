@@ -5,19 +5,19 @@
 //! are never persisted; `last_skipped_secret` tells the UI to display a notice.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use pharos_core::config::save_config;
 use pharos_core::ssh::multi_exec::ServerOutcome;
 use pharos_core::ssh::multi_exec_history::{
-    self, clamp_retention_days, now_unix, HistoryEntry, RecordStatus, HISTORY_FILE,
+    self, HISTORY_FILE, HistoryEntry, RecordStatus, clamp_retention_days, now_unix,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::ssh::require_full;
 use crate::AppState;
+use crate::ssh::require_full;
 
 pub struct MultiExecHistory {
     path: PathBuf,

@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::{SshAuthMethod, SshServerConfig};
@@ -224,14 +224,16 @@ mod tests {
     fn confirmation_needs_the_countdown_and_is_single_use() {
         let gate = RootGate::new(Duration::from_millis(80), Duration::from_secs(5));
         let token = gate.issue("zephyr");
-        assert!(gate
-            .redeem(&token, "zephyr")
-            .unwrap_err()
-            .contains("root_confirm_too_early"));
-        assert!(gate
-            .redeem(&token, "arcturus")
-            .unwrap_err()
-            .contains("root_confirm_other_server"));
+        assert!(
+            gate.redeem(&token, "zephyr")
+                .unwrap_err()
+                .contains("root_confirm_too_early")
+        );
+        assert!(
+            gate.redeem(&token, "arcturus")
+                .unwrap_err()
+                .contains("root_confirm_other_server")
+        );
         std::thread::sleep(Duration::from_millis(100));
         gate.redeem(&token, "zephyr").unwrap();
         assert!(gate.redeem(&token, "zephyr").is_err(), "token reused");
@@ -243,10 +245,11 @@ mod tests {
         let gate = RootGate::new(Duration::ZERO, Duration::from_millis(30));
         let token = gate.issue("zephyr");
         std::thread::sleep(Duration::from_millis(50));
-        assert!(gate
-            .redeem(&token, "zephyr")
-            .unwrap_err()
-            .contains("root_confirm_expired"));
+        assert!(
+            gate.redeem(&token, "zephyr")
+                .unwrap_err()
+                .contains("root_confirm_expired")
+        );
     }
 
     #[test]

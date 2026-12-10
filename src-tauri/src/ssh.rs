@@ -7,37 +7,37 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use pharos_core::config::{save_config, SecretStore};
+use pharos_core::config::{SecretStore, save_config};
 use pharos_core::models::AppConfig;
 use pharos_core::ssh::docker_exec::{
     self, ContainerAction, DockerLogs, DockerSshError, RemoteExec, SshContainer,
 };
 use pharos_core::ssh::multi_exec::{self, ExecSource, MultiExecError, ServerOutcome, Target};
 use pharos_core::ssh::root::{
-    append_audit, authorize_connection, check_root_policy, is_root, RootGate, ROOT_CONFIRM_DELAY,
+    ROOT_CONFIRM_DELAY, RootGate, append_audit, authorize_connection, check_root_policy, is_root,
 };
 use pharos_core::ssh::session::{
-    decode_input, ConnectRequest, ResolvedAuth, SessionEvent, SshError, SshErrorView,
+    ConnectRequest, ResolvedAuth, SessionEvent, SshError, SshErrorView, decode_input,
 };
 use pharos_core::ssh::session::{SessionEventKind, SessionLookup, SessionState, SessionTarget};
 use pharos_core::ssh::sftp::{
     FsError, FsErrorView, Listing, RemoteFs, RootsCache, SftpRoot, TextPreview,
 };
-use pharos_core::ssh::ssh_config::{read_ssh_config_from_dir, SshConfigScan};
+use pharos_core::ssh::ssh_config::{SshConfigScan, read_ssh_config_from_dir};
 use pharos_core::ssh::sudo::{self, SudoError};
-use pharos_core::ssh::transfer::{clamp_concurrency, TransferGate};
-use pharos_core::ssh::upload::{plan_upload, upload, UploadPlan, UploadTarget};
+use pharos_core::ssh::transfer::{TransferGate, clamp_concurrency};
+use pharos_core::ssh::upload::{UploadPlan, UploadTarget, plan_upload, upload};
 use pharos_core::ssh::{
-    default_ssh_dir, delete_ssh_server as delete_server_in, list_private_keys, pin_host_key,
+    SshAuthMethod, SshKeyFile, SshServerConfig, SshServerInput, default_ssh_dir,
+    delete_ssh_server as delete_server_in, list_private_keys, pin_host_key,
     record_known_connection, resolve_key_path, secret_key_for_ssh,
-    upsert_ssh_server as upsert_server_in, SshAuthMethod, SshKeyFile, SshServerConfig,
-    SshServerInput,
+    upsert_ssh_server as upsert_server_in,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-use crate::i18n::{tr, Text};
+use crate::i18n::{Text, tr};
 use tokio::sync::oneshot;
 
 use crate::AppState;
@@ -728,7 +728,7 @@ fn multi_exec_source(
     {
         SessionLookup::Match(exec) => ExecSource::Session(exec),
         SessionLookup::Unreadable => {
-            return ExecSource::Unavailable("sessions_unreadable".to_string())
+            return ExecSource::Unavailable("sessions_unreadable".to_string());
         }
         // No terminal, or one opened before the sheet changed.
         SessionLookup::None | SessionLookup::Stale => {

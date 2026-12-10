@@ -1,7 +1,7 @@
 //! Console commands of the opt-in update indicator. The check is started by the
 //! interface only when the user enabled it; nothing is downloaded or installed.
 
-use pharos_core::update_check::{check_latest, UpdateStatus, LATEST_RELEASE_API, RELEASES_PAGE};
+use pharos_core::update_check::{LATEST_RELEASE_API, RELEASES_PAGE, UpdateStatus, check_latest};
 
 use std::process::Stdio;
 

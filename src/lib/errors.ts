@@ -35,6 +35,8 @@ function describe(path: string, detail?: string, extra: Record<string, string> =
 export function errorText(err: unknown): string {
   if (isView(err)) {
     const extra = { fingerprint: err.fingerprint ?? "", expected: err.expected ?? "" };
+    // `unknown` (from toCodedError) carries the raw message as detail, not a code.
+    if (err.code === "unknown") return err.detail ? errorText(err.detail) : t("errors.unknown", { code: "?" });
     if (hasErrorMessage(err.code)) return describe(err.code, err.detail ?? undefined, extra);
     return err.detail ? errorText(err.detail) : t("errors.unknown", { code: err.code });
   }

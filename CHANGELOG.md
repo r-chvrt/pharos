@@ -12,6 +12,11 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Documentation: the README is back to a full presentation (badges, console screenshot first, smaller tray screenshot, features, install table), the GitHub Pages guide has a header, section cards and a light and dark theme, and both guides gain a “New in 0.6” section.
 - Documentation: the console screenshots are retaken in the installed 0.6.0 app, with sample data: SSH session tabs and the Docker tab.
 
+### Fixed
+
+- An unexpected error no longer shows a raw `{code}` placeholder (“Unexpected error ({code}) (…)”): the original message is shown as is.
+- Errors that no code handled (a rejected background request, an exception in an event handler) are now logged once with a readable message in the developer console, instead of being lost or reported twice.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

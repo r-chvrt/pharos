@@ -17,10 +17,10 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 
+use super::SshServerConfig;
 use super::docker_exec::RemoteExec;
 use super::root::{check_root_policy, is_root};
 use super::session::{BoxFuture, SshError};
-use super::SshServerConfig;
 
 /// Servers running the command at the same time.
 pub const MULTI_EXEC_CONCURRENCY: usize = 3;
@@ -266,8 +266,8 @@ pub async fn run_on_servers(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::super::docker_exec::fake::FakeExec;
     use super::super::docker_exec::{ExecOutput, OutputBuffer};

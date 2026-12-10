@@ -5,7 +5,7 @@ use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
-use crate::i18n::{tr, Text};
+use crate::i18n::{Text, tr};
 use crate::ssh::require_full;
 
 const MAX_MULTI_EXEC_EXPORT_BYTES: usize = 16 * 1024 * 1024;

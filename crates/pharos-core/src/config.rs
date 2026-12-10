@@ -1,18 +1,18 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use thiserror::Error;
 use url::Url;
 
 use crate::models::{
-    AppConfig, AuthType, CommandAlias, NodeDisplayConfig, ServerGroup, SourceConfig,
-    SourceSaveInput, Thresholds, TimeRange, MAX_REFRESH_INTERVAL_SEC, MIN_REFRESH_INTERVAL_SEC,
+    AppConfig, AuthType, CommandAlias, MAX_REFRESH_INTERVAL_SEC, MIN_REFRESH_INTERVAL_SEC,
+    NodeDisplayConfig, ServerGroup, SourceConfig, SourceSaveInput, Thresholds, TimeRange,
 };
-use crate::ssh::multi_exec::{validate_command, MultiExecError};
+use crate::ssh::multi_exec::{MultiExecError, validate_command};
 
 static SOURCE_SEQ: AtomicU64 = AtomicU64::new(1);
 const MAX_COMMAND_ALIASES: usize = 50;

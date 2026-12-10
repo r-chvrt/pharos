@@ -987,17 +987,20 @@ mod tests {
         assert!(disc.ok);
         assert_eq!(disc.nodes.len(), 2);
         assert!(disc.nodes.iter().any(|n| n.hostname == "arcturus" && n.up));
-        assert!(disc
-            .nodes
-            .iter()
-            .any(|n| n.hostname == "srv-alpha" && !n.up));
+        assert!(
+            disc.nodes
+                .iter()
+                .any(|n| n.hostname == "srv-alpha" && !n.up)
+        );
 
         // Ensure Bearer header was sent
-        assert!(recorded
-            .lock()
-            .unwrap()
-            .iter()
-            .all(|auth| auth.as_deref() == Some("Bearer secret-tok")));
+        assert!(
+            recorded
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|auth| auth.as_deref() == Some("Bearer secret-tok"))
+        );
 
         let source = SourceConfig {
             id: "lan".to_string(),
@@ -1084,11 +1087,13 @@ mod tests {
             .await;
         assert_eq!(snap.status, HealthStatus::Offline);
         assert!(snap.error.as_deref().unwrap_or("").contains("503"));
-        assert!(recorded
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|auth| auth.as_deref().unwrap_or("").starts_with("Basic ")));
+        assert!(
+            recorded
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|auth| auth.as_deref().unwrap_or("").starts_with("Basic "))
+        );
     }
     #[tokio::test]
     async fn topology_discovers_three_exporters_and_preserves_custom_aliases() {
@@ -1151,22 +1156,30 @@ mod tests {
             )
             .await;
         assert_eq!(snapshot.nodes.len(), 3);
-        assert!(snapshot
-            .nodes
-            .iter()
-            .any(|n| n.instance == "srv-alpha" && n.net_rx_bytes_per_sec == Some(2048.0)));
-        assert!(snapshot
-            .nodes
-            .iter()
-            .any(|n| n.instance == "arcturus" && n.net_rx_bytes_per_sec == Some(512.0)));
-        assert!(snapshot
-            .nodes
-            .iter()
-            .any(|n| n.instance == "srv-alpha" && n.display_name == "srv-alpha"));
-        assert!(snapshot
-            .nodes
-            .iter()
-            .any(|n| n.instance == "srv-beta" && n.display_name == "srv-beta" && !n.up));
+        assert!(
+            snapshot
+                .nodes
+                .iter()
+                .any(|n| n.instance == "srv-alpha" && n.net_rx_bytes_per_sec == Some(2048.0))
+        );
+        assert!(
+            snapshot
+                .nodes
+                .iter()
+                .any(|n| n.instance == "arcturus" && n.net_rx_bytes_per_sec == Some(512.0))
+        );
+        assert!(
+            snapshot
+                .nodes
+                .iter()
+                .any(|n| n.instance == "srv-alpha" && n.display_name == "srv-alpha")
+        );
+        assert!(
+            snapshot
+                .nodes
+                .iter()
+                .any(|n| n.instance == "srv-beta" && n.display_name == "srv-beta" && !n.up)
+        );
         source.nodes.push(NodeDisplayConfig {
             instance: "srv-alpha".into(),
             alias: Some("My server".into()),
