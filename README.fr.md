@@ -1,1 +1,92 @@
-PGRpdiBhbGlnbj0iY2VudGVyIj4KCiMgUGhhcm9zCgoqKlVuZSBhcHBsaWNhdGlvbiBkZSBsYSB6b25lIGRlIG5vdGlmaWNhdGlvbiwgcG91ciBXaW5kb3dzIGV0IExpbnV4LCBxdWkgc3VydmVpbGxlIGRlcyBzZXJ2ZXVycyBMaW51eCB2aWEgUHJvbWV0aGV1cywgYXZlYyB1bmUgY29uc29sZSBTU0ggaW50w6lncsOpZS4qKgoKWyFbQ0ldKGh0dHBzOi8vaW1nLnNoaWVsZHMuaW8vZ2l0aHViL2FjdGlvbnMvd29ya2Zsb3cvc3RhdHVzL3ItY2h2cnQvcGhhcm9zL2NpLnltbD9icmFuY2g9bWFpbiZsYWJlbD1DSSZsb2dvPWdpdGh1YildKGh0dHBzOi8vZ2l0aHViLmNvbS9yLWNodnJ0L3BoYXJvcy9hY3Rpb25zL3dvcmtmbG93cy9jaS55bWwpClshW0Rlcm5pw6hyZSB2ZXJzaW9uXShodHRwczovL2ltZy5zaGllbGRzLmlvL2dpdGh1Yi92L3JlbGVhc2Uvci1jaHZydC9waGFyb3M/c29ydD1zZW12ZXImbGFiZWw9dmVyc2lvbildKGh0dHBzOi8vZ2l0aHViLmNvbS9yLWNodnJ0L3BoYXJvcy9yZWxlYXNlcy9sYXRlc3QpClshW1TDqWzDqWNoYXJnZW1lbnRzXShodHRwczovL2ltZy5zaGllbGRzLmlvL2dpdGh1Yi9kb3dubG9hZHMvci1jaHZydC9waGFyb3MvdG90YWwpXShodHRwczovL2dpdGh1Yi5jb20vci1jaHZydC9waGFyb3MvcmVsZWFzZXMpClshW0xpY2VuY2UgOiBHUEwtMy4wLW9yLWxhdGVyXShodHRwczovL2ltZy5zaGllbGRzLmlvL2JhZGdlL2xpY2VuY2UtR1BMLS0zLjAtLW9yLS1sYXRlci1ibHVlLnN2ZyldKExJQ0VOU0UpClshW1BsYXRlZm9ybWVdKGh0dHBzOi8vaW1nLnNoaWVsZHMuaW8vYmFkZ2UvcGxhdGVmb3JtZS1XaW5kb3dzJTIwJTdDJTIwTGludXgtMDA3OEQ2KV0oI2luc3RhbGxhdGlvbikKWyFbVGF1cmkgMl0oaHR0cHM6Ly9pbWcuc2hpZWxkcy5pby9iYWRnZS9UYXVyaS0yLTI0QzhEQj9sb2dvPXRhdXJpJmxvZ29Db2xvcj13aGl0ZSldKCN0ZWNobm9sb2dpZXMpClshW1N2ZWx0ZSA1XShodHRwczovL2ltZy5zaGllbGRzLmlvL2JhZGdlL1N2ZWx0ZS01LUZGM0UwMD9sb2dvPXN2ZWx0ZSZsb2dvQ29sb3I9d2hpdGUpXSgjdGVjaG5vbG9naWVzKQpbIVtSdXN0XShodHRwczovL2ltZy5zaGllbGRzLmlvL2JhZGdlL1J1c3Qtc3RhYmxlLTAwMDAwMD9sb2dvPXJ1c3QmbG9nb0NvbG9yPXdoaXRlKV0oI3RlY2hub2xvZ2llcykKWyFbQnVuXShodHRwczovL2ltZy5zaGllbGRzLmlvL2JhZGdlL0J1bi0xLjMrLWY0NzJiNj9sb2dvPWJ1biZsb2dvQ29sb3I9d2hpdGUpXSgjdGVjaG5vbG9naWVzKQoKW0VuZ2xpc2hdKFJFQURNRS5tZCkgwrcgW0d1aWRlIHV0aWxpc2F0ZXVyXShodHRwczovL3ItY2h2cnQuZ2l0aHViLmlvL3BoYXJvcy9mci5odG1sKSDCtyBbSm91cm5hbCBkZXMgdmVyc2lvbnNdKENIQU5HRUxPRy5tZCkgwrcgW0Fub21hbGllc10oaHR0cHM6Ly9naXRodWIuY29tL3ItY2h2cnQvcGhhcm9zL2lzc3VlcykKCjxpbWcgc3JjPSJkb2NzL3NjcmVlbnNob3RzL2NvbnNvbGUtZnIucG5nIiBhbHQ9IkNvbnNvbGUgc2VydmV1ciBkZSBQaGFyb3MgYXZlYyBkZXMgZG9ubsOpZXMgZGUgZMOpbW9uc3RyYXRpb24gOiB0cm9pcyBzZXNzaW9ucyBTU0ggZW4gb25nbGV0cyBldCBs4oCZb25nbGV0IERvY2tlciBk4oCZdW4gc2VydmV1ciwgYXZlYyBsYSBzYW50w6ksIGxlIENQVSBldCBsYSBtw6ltb2lyZSBkZXMgY29udGVuZXVycyBldCBsZXMgYWN0aW9ucyBkw6ltYXJyZXIsIGFycsOqdGVyIGV0IHJlZMOpbWFycmVyIiB3aWR0aD0iMTAwJSI+Cgo8L2Rpdj4KClBoYXJvcyByZW1wbGl0IGRldXggcsO0bGVzIGRhbnMgdW5lIHNldWxlIHBldGl0ZSBhcHBsaWNhdGlvbiBkZSBidXJlYXUuIEVsbGUgbW9udHJlIGQndW4gY291cCBkJ8WTaWwgbCfDqXRhdCBkZSB2b3MgbWFjaGluZXMsIMOgIHBhcnRpciBkZSBQcm9tZXRoZXVzIGV0IGBub2RlX2V4cG9ydGVyYCwgZXQgZ2FyZGUgdW5lIGNvbnNvbGUgc2VydmV1ciDDoCB1biBjbGljIDogdGVybWluYWwgU1NILCBuYXZpZ2F0ZXVyIFNGVFAsIHZ1ZSBEb2NrZXIgZXQgY29tbWFuZGVzIGdyb3Vww6llcy4KCkF1Y3VuIGFnZW50IMOgIGluc3RhbGxlciBzdXIgbGVzIHNlcnZldXJzLCBhdWN1bmUgYmFzZSBkZSBkb25uw6llcywgYXVjdW4gY29tcHRlIGRhbnMgbGUgY2xvdWQuIFBoYXJvcyBuJ291dnJlIHF1ZSBsZXMgY29ubmV4aW9ucyBIVFRQIGV0IFNTSCBxdWUgdm91cyBjb25maWd1cmV6LgoKIyMgRm9uY3Rpb25zCgojIyMgU3VwZXJ2aXNpb24gZGVwdWlzIGxhIHpvbmUgZGUgbm90aWZpY2F0aW9uCgo8aW1nIHNyYz0iZG9jcy9zY3JlZW5zaG90cy90cmF5LWZyLnBuZyIgYWx0PSJGZW7DqnRyZSBkZSBsYSB6b25lIGRlIG5vdGlmaWNhdGlvbiBkZSBQaGFyb3MgOiDDqXRhdCBnbG9iYWwsIHB1aXMgdW5lIGNhcnRlIHBhciBzZXJ2ZXVyIGF2ZWMgQ1BVLCBSQU0sIGNoYXJnZSwgcsOpc2VhdSBldCBkaXNxdWVzIiB3aWR0aD0iMjIwIiBhbGlnbj0icmlnaHQiPgoKLSAqKkljw7RuZSoqIGRvbnQgbGEgY291bGV1ciBkb25uZSBsJ8OpdGF0IGdsb2JhbCA6IE9LLCBhdmVydGlzc2VtZW50LCBjcml0aXF1ZSBvdSBob3JzIGxpZ25lLgotICoqQXBlcsOndSByYXBpZGUqKiBhdmVjIHVuZSBjYXJ0ZSBwYXIgc2VydmV1ciA6IENQVSwgbcOpbW9pcmUsIGNoYXJnZSwgcsOpc2VhdSBldCBkaXNxdWVzLCBhdmVjIGRlcyBjb3VyYmVzIHN1ciAxNSBtaW4sIDEgaCBvdSA2IGguCi0gKipXaWRnZXQgZGUgYnVyZWF1KiogcXVpIHJlc3RlIMOgIGwnw6ljcmFuLCBhdmVjIGwnw6l0YXQgc2V1bCBvdSBsZXMgbcOpdHJpcXVlcyBkZXMgc2VydmV1cnMgY2hvaXNpcy4KLSAqKlBsdXNpZXVycyBzb3VyY2VzIFByb21ldGhldXMqKiwgb3UgdW4gc2V1bCBhZ3LDqWdhdGV1ciBjb21tZSBwcm9teHkuIExlcyBzZXJ2ZXVycyBzb250IGTDqWNvdXZlcnRzLCBwdWlzIHJlbm9tbcOpcyBvdSBtYXNxdcOpcy4KLSAqKlLDqGdsZXMgZGUgc2FudMOpKiogY2FsY3Vsw6llcyBlbiBSdXN0LiBVbiBzZXJ2ZXVyIHF1ZSBQcm9tZXRoZXVzIG5lIHJlbW9udGUgcGx1cyBlc3QgYWZmaWNow6kgaG9ycyBsaWduZSwgamFtYWlzIHN1cHBvc8OpIHNhaW4uCgo8YnIgY2xlYXI9InJpZ2h0Ij4KCiMjIyBDb25zb2xlIHNlcnZldXIKCi0gKipUZXJtaW5hbCBTU0gqKiBhdmVjIHVuIG9uZ2xldCBwYXIgc2Vzc2lvbiwgdW5lIGJhcnJlIGQnb25nbGV0cyBldCBkZXMgcmFjY291cmNpcyBjbGF2aWVyLgotICoqTmF2aWdhdGV1ciBTRlRQKiogOiBwYXJjb3VyaXIsIHTDqWzDqWNoYXJnZXIsIHByw6l2aXN1YWxpc2VyIGR1IHRleHRlIGV0IGR1IEpTT04ganVzcXUnw6AgMSBNaW8uIEwnZW52b2ksIGdsaXNzZXItZMOpcG9zZXIgY29tcHJpcywgc2V1bGVtZW50IHMnaWwgZXN0IGFjdGl2w6kgcG91ciBsZSBzZXJ2ZXVyLgotICoqRG9ja2VyKiogOiDDqXRhdCwgc2FudMOpIGV0IGpvdXJuYXV4IGRlcyBjb250ZW5ldXJzLCBkw6ltYXJyZXIgLyBhcnLDqnRlciAvIHJlZMOpbWFycmVyIGFwcsOocyBjb25maXJtYXRpb24sIGV0IGxlcyBqb3VybmF1eCBkZSAxMiBjb250ZW5ldXJzIGF1IHBsdXMgcsOpdW5pcyBkYW5zIHVuZSBzZXVsZSB2dWUuCi0gKipPbmdsZXQgTcOpdHJpcXVlcyoqIHBvdXIgdW4gc2VydmV1ciByZWxpw6kgw6AgdW5lIHNvbmRlIFByb21ldGhldXMgOiBDUFUsIG3DqW1vaXJlIGV0IHLDqXNlYXUgc3VyIDEgaCwgNiBoIG91IDI0IGguCi0gKipDb21tYW5kZXMgZ3JvdXDDqWVzKiogOiB1bmUgY29tbWFuZGUsIHVuIHLDqXN1bHRhdCBwYXIgc2VydmV1ciwgZGVzIGdyb3VwZXMgZGUgc2VydmV1cnMgZW5yZWdpc3Ryw6lzLCBsYSByZWxhbmNlIHN1ciBsZXMgc2V1bHMgw6ljaGVjcywgdW4gaGlzdG9yaXF1ZSBsb2NhbC4KLSAqKkpvdXJuYWwgZCfDqXbDqW5lbWVudHMqKiBxdWkgbGlzdGUgbGVzIGFsZXJ0ZXMgRG9ja2VyLCBkZSBzdXBlcnZpc2lvbiBldCBTU0ggcsOpY2VudGVzIGVuIGxpZ25lcyBjb21wYWN0ZXMuCi0gKipJbXBvcnQgZGVwdWlzIGB+Ly5zc2gvY29uZmlnYCoqIDogdm91cyByZWxpc2V6IGV0IGNvY2hleiBjaGFxdWUgc2VydmV1ciBhdmFudCBzYSBjcsOpYXRpb24uCgojIyMgU8OpY3VyaXTDqQoKLSBNb3RzIGRlIHBhc3NlLCBwaHJhc2VzIGRlIHBhc3NlIGV0IGpldG9ucyBzb250IGRhbnMgbGUgY29mZnJlIGR1IHN5c3TDqG1lIChHZXN0aW9ubmFpcmUgZCdpZGVudGlmaWNhdGlvbiBXaW5kb3dzLCBTZWNyZXQgU2VydmljZSBzb3VzIExpbnV4KSwgamFtYWlzIGRhbnMgbGUgZmljaGllciBkZSBjb25maWd1cmF0aW9uLgotIExhIGNsw6kgZCdow7R0ZSBTU0ggZXN0IGNvbmZpcm3DqWUgw6AgbGEgcHJlbWnDqHJlIGNvbm5leGlvbiwgcHVpcyDDqXBpbmdsw6llIDsgdW5lIGNsw6kgZGlmZsOpcmVudGUgZXN0IHJlZnVzw6llLgotIExhIGNvbm5leGlvbiBgcm9vdGAgZXN0IGTDqXNhY3RpdsOpZSBwYXIgZMOpZmF1dCBldCBqb3VybmFsaXPDqWUuIExlcyBhY3Rpb25zIERvY2tlciBuZSBzb250IGphbWFpcyBwcm9wb3PDqWVzIHN1ciB1biBjb21wdGUgcm9vdC4gYHN1ZG9gIHMndXRpbGlzZSBzdXIgdW4gc2VydmV1ciDDoCBsYSBmb2lzLCBhdmVjIGxlIG1vdCBkZSBwYXNzZSBzYWlzaSDDoCBjaGFxdWUgZm9pcyBldCBqYW1haXMgY29uc2VydsOpLgotIFZlcnJvdWlsbGFnZSBmYWN1bHRhdGlmIGRlIGxhIGNvbnNvbGUsIGV4cG9ydCBzYW5zIHNlY3JldCwgbmkgdHJhbnNmZXJ0IGQnYWdlbnQsIG5pIFgxMSwgbmkgdHVubmVsLgoKSW50ZXJmYWNlIGVuIGZyYW7Dp2FpcywgYW5nbGFpcywgZXNwYWdub2wsIGFsbGVtYW5kLCBwb3J0dWdhaXMgZHUgQnLDqXNpbCwgaXRhbGllbiBldCBuw6llcmxhbmRhaXMuCgojIyBJbnN0YWxsYXRpb24KClTDqWzDqWNoYXJnZXogbGUgZmljaGllciBkZSB2b3RyZSBzeXN0w6htZSBkZXB1aXMgbGEgW2Rlcm5pw6hyZSB2ZXJzaW9uXShodHRwczovL2dpdGh1Yi5jb20vci1jaHZydC9waGFyb3MvcmVsZWFzZXMvbGF0ZXN0KSBldCB2w6lyaWZpZXotbGUgYXZlYyBgU0hBMjU2U1VNUy50eHRgLgoKfCBTeXN0w6htZSB8IEZpY2hpZXIgfCBSZW1hcnF1ZXMgfAp8LS0tfC0tLXwtLS18CnwgV2luZG93cyAxMCAvIDExLCB4NjQgfCBgUGhhcm9zX3gueS56X3g2NC1zZXR1cC5leGVgIHwgSW5zdGFsbGF0aW9uIHBhciB1dGlsaXNhdGV1ciwgc2FucyBkcm9pdHMgYWRtaW5pc3RyYXRldXIgfAp8IERlYmlhbiAxMiwgVWJ1bnR1IDIyLjA0IG91IHBsdXMgcsOpY2VudCB8IGBQaGFyb3NfeC55LnpfYW1kNjQuZGViYCB8IGBzdWRvIGFwdCBpbnN0YWxsIC4vUGhhcm9zX3gueS56X2FtZDY0LmRlYmAgfAp8IEF1dHJlIExpbnV4LCB4NjQgfCBgUGhhcm9zX3gueS56X2FtZDY0LkFwcEltYWdlYCB8IGBjaG1vZCAreGAsIHB1aXMgbGFuY2V6LWxlIHwKClNvdXMgTGludXgsIFBoYXJvcyBhIGJlc29pbiBkZSBXZWJLaXRHVEsgNC4xLCBkJ3VuIFNlY3JldCBTZXJ2aWNlIChHTk9NRSBLZXlyaW5nIG91IEtXYWxsZXQpIGV0IGQndW5lIHpvbmUgZGUgbm90aWZpY2F0aW9uIGNvbXBhdGlibGUgQXBwSW5kaWNhdG9yLiBMYSBzdXBlcnZpc2lvbiBkZW1hbmRlIHVuIHBvaW50IGQnYWNjw6hzIFByb21ldGhldXMgYXZlYyBgbm9kZV9leHBvcnRlcmAgOyBsYSBjb25zb2xlIG4nYSBiZXNvaW4gcXVlIGRlIFNTSC4KCioqUG91ciBjb21tZW5jZXIgOioqIG91dnJleiAqKlBhcmFtw6h0cmVzKiogZGVwdWlzIGwnaWPDtG5lLCBham91dGV6IHVuZSBzb3VyY2UgUHJvbWV0aGV1cyBwb3VyIHN1cGVydmlzZXIsIG91IHVuIHNlcnZldXIgU1NIIHBvdXIgb3V2cmlyIGxhIGNvbnNvbGUuIExlIFtndWlkZSB1dGlsaXNhdGV1cl0oaHR0cHM6Ly9yLWNodnJ0LmdpdGh1Yi5pby9waGFyb3MvZnIuaHRtbCkgZMOpdGFpbGxlIGNoYXF1ZSDDqXRhcGUuCgojIyBUZWNobm9sb2dpZXMKCnwgQ291Y2hlIHwgVGVjaG5vbG9naWUgfAp8LS0tfC0tLXwKfCBBcHBsaWNhdGlvbiBkZSBidXJlYXUgfCBbVGF1cmkgMl0oaHR0cHM6Ly90YXVyaS5hcHApIDogem9uZSBkZSBub3RpZmljYXRpb24sIGZlbsOqdHJlcywgZMOpbWFycmFnZSBhdXRvbWF0aXF1ZSB8CnwgSW50ZXJmYWNlIHwgW1N2ZWx0ZSA1XShodHRwczovL3N2ZWx0ZS5kZXYpLCBUeXBlU2NyaXB0IChzdHJpY3QpLCBDU1Mgw6ljcml0IMOgIGxhIG1haW4sIFt4dGVybS5qc10oaHR0cHM6Ly94dGVybWpzLm9yZykgfAp8IEPFk3VyIHwgQ3JhdGUgUnVzdCBgcGhhcm9zLWNvcmVgIDogYHJlcXdlc3RgIHBvdXIgUHJvbWV0aGV1cywgYHJ1c3NoYCBldCBgcnVzc2gtc2Z0cGAgcG91ciBTU0ggZXQgU0ZUUCwgYHRva2lvYCB8CnwgU2VjcmV0cyB8IGBrZXlyaW5nYCwgc3VyIGxlIEdlc3Rpb25uYWlyZSBkJ2lkZW50aWZpY2F0aW9uIFdpbmRvd3Mgb3UgbGUgU2VjcmV0IFNlcnZpY2UgTGludXggfAp8IEJ1aWxkIGV0IHRlc3RzIHwgQnVuLCBgYnVuIHRlc3RgLCBgY2FyZ28gdGVzdGAsIEdpdEh1YiBBY3Rpb25zIHBvdXIgbGEgQ0kgZXQgbGVzIHZlcnNpb25zIHwKCiMjIENvbW1lbnQgY2UgcHJvamV0IGVzdCBjb25zdHJ1aXQKClBoYXJvcyBlc3QgdW4gcHJvamV0IHBpbG90w6kgcGFyIGwnSUEsIHBhcyB1bmUgYXBwbGljYXRpb24gwqsgdmliZS1jb2TDqWUgwrsuIEplIHN1aXMgaW5nw6luaWV1ciBEZXZPcHMgOiBqJ8OpY3JpcyB1bmUgcGFydGllIGR1IGNvZGUgbW9pLW3Dqm1lIGV0IGonb3JjaGVzdHJlIGxlIHJlc3RlLCBkw6l2ZWxvcHDDqSBwYXIgZGVzIGFnZW50cyBJQSBzb3VzIG1hIGRpcmVjdGlvbi4gUmllbiBuJ2Fycml2ZSBzdXIgYG1haW5gIHNhbnMgbWVyZ2UgcmVxdWVzdCwgcmVsZWN0dXJlIGR1IGNvZGUsIHRlc3RzIGF1dG9tYXRpc8OpcyBldCBjb21waWxhdGlvbiBlbiBDSSBzb3VzIFdpbmRvd3MgZXQgTGludXguCgojIyBDb250cmlidWVyIGV0IGxpY2VuY2UKCkxlcyBhbm9tYWxpZXMgZXQgcHVsbCByZXF1ZXN0cyBzb250IGxlcyBiaWVudmVudWVzIDsgbGUgW2d1aWRlIGRlIGTDqXZlbG9wcGVtZW50XShkb2NzL2RldmVsb3BtZW50Lm1kKSBleHBsaXF1ZSBjb21tZW50IGNvbnN0cnVpcmUgZXQgdGVzdGVyLiBUb3V0IGNoYW5nZW1lbnQgdmlzaWJsZSBtZXQgw6Agam91ciBgQ0hBTkdFTE9HLm1kYC4KCltHTlUgR1BMIHYzLjAgb3UgdWx0w6lyaWV1cmVdKExJQ0VOU0UpLgo=
+<div align="center">
+
+# Pharos
+
+**Une application de la zone de notification, pour Windows et Linux, qui surveille des serveurs Linux via Prometheus, avec une console SSH intégrée.**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/r-chvrt/pharos/ci.yml?branch=main&label=CI&logo=github)](https://github.com/r-chvrt/pharos/actions/workflows/ci.yml)
+[![Dernière version](https://img.shields.io/github/v/release/r-chvrt/pharos?sort=semver&label=version)](https://github.com/r-chvrt/pharos/releases/latest)
+[![Téléchargements](https://img.shields.io/github/downloads/r-chvrt/pharos/total)](https://github.com/r-chvrt/pharos/releases)
+[![Licence : GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Plateforme](https://img.shields.io/badge/plateforme-Windows%20%7C%20Linux-0078D6)](#installation)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](#technologies)
+[![Svelte 5](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](#technologies)
+[![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)](#technologies)
+[![Bun](https://img.shields.io/badge/Bun-1.3+-f472b6?logo=bun&logoColor=white)](#technologies)
+
+[English](README.md) · [Guide utilisateur](https://r-chvrt.github.io/pharos/fr.html) · [Journal des versions](CHANGELOG.md) · [Anomalies](https://github.com/r-chvrt/pharos/issues)
+
+<img src="docs/screenshots/console-fr.png" alt="Console serveur de Pharos avec des données de démonstration : trois sessions SSH en onglets et l’onglet Docker d’un serveur, avec la santé, le CPU et la mémoire des conteneurs et les actions démarrer, arrêter et redémarrer" width="100%">
+
+</div>
+
+Pharos remplit deux rôles dans une seule petite application de bureau. Elle montre d'un coup d'œil l'état de vos machines, à partir de Prometheus et `node_exporter`, et garde une console serveur à un clic : terminal SSH, navigateur SFTP, vue Docker et commandes groupées.
+
+Aucun agent à installer sur les serveurs, aucune base de données, aucun compte dans le cloud. Pharos n'ouvre que les connexions HTTP et SSH que vous configurez.
+
+## Fonctions
+
+### Supervision depuis la zone de notification
+
+<img src="docs/screenshots/tray-fr.png" alt="Fenêtre de la zone de notification de Pharos : état global, puis une carte par serveur avec CPU, RAM, charge, réseau et disques" width="220" align="right">
+
+- **Icône** dont la couleur donne l'état global : OK, avertissement, critique ou hors ligne.
+- **Aperçu rapide** avec une carte par serveur : CPU, mémoire, charge, réseau et disques, avec des courbes sur 15 min, 1 h ou 6 h.
+- **Widget de bureau** qui reste à l'écran, avec l'état seul ou les métriques des serveurs choisis.
+- **Plusieurs sources Prometheus**, ou un seul agrégateur comme promxy. Les serveurs sont découverts, puis renommés ou masqués.
+- **Règles de santé** calculées en Rust. Un serveur que Prometheus ne remonte plus est affiché hors ligne, jamais supposé sain.
+
+<br clear="right">
+
+### Console serveur
+
+- **Terminal SSH** avec un onglet par session, une barre d'onglets et des raccourcis clavier.
+- **Navigateur SFTP** : parcourir, télécharger, prévisualiser du texte et du JSON jusqu'à 1 Mio. L'envoi, glisser-déposer compris, seulement s'il est activé pour le serveur.
+- **Docker** : état, santé et journaux des conteneurs, démarrer / arrêter / redémarrer après confirmation, et les journaux de 12 conteneurs au plus réunis dans une seule vue.
+- **Onglet Métriques** pour un serveur relié à une sonde Prometheus : CPU, mémoire et réseau sur 1 h, 6 h ou 24 h.
+- **Commandes groupées** : une commande, un résultat par serveur, des groupes de serveurs enregistrés, la relance sur les seuls échecs, un historique local.
+- **Journal d'événements** qui liste les alertes Docker, de supervision et SSH récentes en lignes compactes.
+- **Import depuis `~/.ssh/config`** : vous relisez et cochez chaque serveur avant sa création.
+
+### Sécurité
+
+- Mots de passe, phrases de passe et jetons sont dans le coffre du système (Gestionnaire d'identification Windows, Secret Service sous Linux), jamais dans le fichier de configuration.
+- La clé d'hôte SSH est confirmée à la première connexion, puis épinglée ; une clé différente est refusée.
+- La connexion `root` est désactivée par défaut et journalisée. Les actions Docker ne sont jamais proposées sur un compte root. `sudo` s'utilise sur un serveur à la fois, avec le mot de passe saisi à chaque fois et jamais conservé.
+- Verrouillage facultatif de la console, export sans secret, ni transfert d'agent, ni X11, ni tunnel.
+
+Interface en français, anglais, espagnol, allemand, portugais du Brésil, italien et néerlandais.
+
+## Installation
+
+Téléchargez le fichier de votre système depuis la [dernière version](https://github.com/r-chvrt/pharos/releases/latest) et vérifiez-le avec `SHA256SUMS.txt`.
+
+| Système | Fichier | Remarques |
+|---|---|---|
+| Windows 10 / 11, x64 | `Pharos_x.y.z_x64-setup.exe` | Installation par utilisateur, sans droits administrateur |
+| Debian 12, Ubuntu 22.04 ou plus récent | `Pharos_x.y.z_amd64.deb` | `sudo apt install ./Pharos_x.y.z_amd64.deb` |
+| Autre Linux, x64 | `Pharos_x.y.z_amd64.AppImage` | `chmod +x`, puis lancez-le |
+
+Sous Linux, Pharos a besoin de WebKitGTK 4.1, d'un Secret Service (GNOME Keyring ou KWallet) et d'une zone de notification compatible AppIndicator. La supervision demande un point d'accès Prometheus avec `node_exporter` ; la console n'a besoin que de SSH.
+
+**Pour commencer :** ouvrez **Paramètres** depuis l'icône, ajoutez une source Prometheus pour superviser, ou un serveur SSH pour ouvrir la console. Le [guide utilisateur](https://r-chvrt.github.io/pharos/fr.html) détaille chaque étape.
+
+## Technologies
+
+| Couche | Technologie |
+|---|---|
+| Application de bureau | [Tauri 2](https://tauri.app) : zone de notification, fenêtres, démarrage automatique |
+| Interface | [Svelte 5](https://svelte.dev), TypeScript (strict), CSS écrit à la main, [xterm.js](https://xtermjs.org) |
+| Cœur | Crate Rust `pharos-core` : `reqwest` pour Prometheus, `russh` et `russh-sftp` pour SSH et SFTP, `tokio` |
+| Secrets | `keyring`, sur le Gestionnaire d'identification Windows ou le Secret Service Linux |
+| Build et tests | Bun, `bun test`, `cargo test`, GitHub Actions pour la CI et les versions |
+
+## Comment ce projet est construit
+
+Pharos est un projet piloté par l'IA, pas une application « vibe-codée ». Je suis ingénieur DevOps : j'écris une partie du code moi-même et j'orchestre le reste, développé par des agents IA sous ma direction. Rien n'arrive sur `main` sans merge request, relecture du code, tests automatisés et compilation en CI sous Windows et Linux.
+
+## Contribuer et licence
+
+Les anomalies et pull requests sont les bienvenues ; le [guide de développement](docs/development.md) explique comment construire et tester. Tout changement visible met à jour `CHANGELOG.md`.
+
+[GNU GPL v3.0 ou ultérieure](LICENSE).
