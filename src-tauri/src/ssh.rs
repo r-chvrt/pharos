@@ -741,10 +741,8 @@ fn multi_exec_source(
             }
         }
     };
-    if root {
-        if let Err(e) = audit(app, "root_multi_exec", &server) {
-            return ExecSource::Unavailable(e);
-        }
+    if root && let Err(e) = audit(app, "root_multi_exec", &server) {
+        return ExecSource::Unavailable(e);
     }
     source
 }
@@ -999,10 +997,10 @@ fn finish_transfer(app: &AppHandle, event: &DownloadEvent, result: Result<u64, F
         },
     };
     let _ = app.emit_to(FULL_WINDOW, SFTP_EVENT, &final_event);
-    if let Some(console) = app.try_state::<Console>() {
-        if let Ok(mut map) = console.running.lock() {
-            map.remove(&event.download_id);
-        }
+    if let Some(console) = app.try_state::<Console>()
+        && let Ok(mut map) = console.running.lock()
+    {
+        map.remove(&event.download_id);
     }
 }
 

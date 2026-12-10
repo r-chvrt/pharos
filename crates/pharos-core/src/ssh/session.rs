@@ -316,12 +316,12 @@ impl SessionManager {
             match transport.open_shell(req).await {
                 Err(err) => emit(SessionEventKind::Error { error: err.view() }),
                 Ok(mut pipe) => {
-                    if let Ok(mut map) = sessions.lock() {
-                        if let Some(slot) = map.get_mut(&session_id) {
-                            slot.fs = pipe.fs.take();
-                            slot.upload = pipe.upload.take();
-                            slot.exec = pipe.exec.take();
-                        }
+                    if let Ok(mut map) = sessions.lock()
+                        && let Some(slot) = map.get_mut(&session_id)
+                    {
+                        slot.fs = pipe.fs.take();
+                        slot.upload = pipe.upload.take();
+                        slot.exec = pipe.exec.take();
                     }
                     emit(SessionEventKind::State {
                         state: SessionState::Connected,

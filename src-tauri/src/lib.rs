@@ -543,10 +543,10 @@ pub fn run() {
         .setup(|app| {
             // Refresh existing Windows login entries so upgrades gain the tray-only flag.
             #[cfg(windows)]
-            if app.autolaunch().is_enabled().unwrap_or(false) {
-                if let Err(error) = app.autolaunch().enable() {
-                    eprintln!("Pharos: could not update autostart: {error}");
-                }
+            if app.autolaunch().is_enabled().unwrap_or(false)
+                && let Err(error) = app.autolaunch().enable()
+            {
+                eprintln!("Pharos: could not update autostart: {error}");
             }
 
             let config_dir = app.path().app_config_dir()?;

@@ -201,10 +201,10 @@ impl PrometheusClient {
         let mut instances: HashSet<String> = node_jobs.keys().cloned().collect();
         for s in &up_samples {
             let job = s.metric.get("job").map(String::as_str).unwrap_or("");
-            if job.contains("node") {
-                if let Some(inst) = s.metric.get("instance") {
-                    instances.insert(inst.clone());
-                }
+            if job.contains("node")
+                && let Some(inst) = s.metric.get("instance")
+            {
+                instances.insert(inst.clone());
             }
         }
 
@@ -355,10 +355,10 @@ impl PrometheusClient {
         let mut all_instances: HashSet<String> = node_jobs.keys().cloned().collect();
         for s in &up_samples {
             let job = s.metric.get("job").map(String::as_str).unwrap_or("");
-            if job.contains("node") {
-                if let Some(inst) = s.metric.get("instance") {
-                    all_instances.insert(inst.clone());
-                }
+            if job.contains("node")
+                && let Some(inst) = s.metric.get("instance")
+            {
+                all_instances.insert(inst.clone());
             }
         }
         for n in &source.nodes {
@@ -560,10 +560,10 @@ fn extract_node_identity(
     }
 
     for s in mem_samples {
-        if let Some(instance) = s.metric.get("instance") {
-            if let Some(job) = s.metric.get("job") {
-                jobs.entry(instance.clone()).or_insert_with(|| job.clone());
-            }
+        if let Some(instance) = s.metric.get("instance")
+            && let Some(job) = s.metric.get("job")
+        {
+            jobs.entry(instance.clone()).or_insert_with(|| job.clone());
         }
     }
 
@@ -577,13 +577,12 @@ struct UpLookup {
 
 impl UpLookup {
     fn is_up(&self, instance: &str, job: Option<&str>) -> Option<bool> {
-        if let Some(job_name) = job {
-            if let Some(&val) = self
+        if let Some(job_name) = job
+            && let Some(&val) = self
                 .by_pair
                 .get(&(instance.to_string(), job_name.to_string()))
-            {
-                return Some(val);
-            }
+        {
+            return Some(val);
         }
         let entries = self.by_instance.get(instance)?;
         if let Some((_, val)) = entries.iter().find(|(j, _)| j.contains("node")) {
@@ -874,10 +873,12 @@ impl PrometheusClient {
             self.query_range(base, &rx_q, start, now_unix, step, auth),
             self.query_range(base, &tx_q, start, now_unix, step, auth),
         );
-        if mem.is_err() && rx.is_err() && tx.is_err() {
-            if let Err(err) = cpu {
-                return Err(err);
-            }
+        if mem.is_err()
+            && rx.is_err()
+            && tx.is_err()
+            && let Err(err) = cpu
+        {
+            return Err(err);
         }
         Ok(ServerMetrics {
             source_name: source.name.clone(),

@@ -403,16 +403,16 @@ impl<'a> ReadOnlyBrowser<'a> {
             let (mut link_target, mut link_allowed, mut target_kind) = (None, None, None);
             if e.attrs.kind == EntryKind::Symlink && links_resolved < MAX_LINKS_RESOLVED {
                 links_resolved += 1;
-                if let Ok(target) = self.fs.realpath(entry_path.clone()).await {
-                    if let Ok(target) = normalize_remote_path(&target) {
-                        let allowed = self.root_of(&target).is_some();
-                        link_allowed = Some(allowed);
-                        // Never touch a target outside the roots, not even with stat.
-                        if allowed {
-                            target_kind = self.fs.stat(target.clone()).await.ok().map(|a| a.kind);
-                        }
-                        link_target = Some(target);
+                if let Ok(target) = self.fs.realpath(entry_path.clone()).await
+                    && let Ok(target) = normalize_remote_path(&target)
+                {
+                    let allowed = self.root_of(&target).is_some();
+                    link_allowed = Some(allowed);
+                    // Never touch a target outside the roots, not even with stat.
+                    if allowed {
+                        target_kind = self.fs.stat(target.clone()).await.ok().map(|a| a.kind);
                     }
+                    link_target = Some(target);
                 }
             }
             entries.push(RemoteEntry {
@@ -546,10 +546,10 @@ impl<'a> ReadOnlyBrowser<'a> {
             received += n as u64;
             progress(received, total);
         }
-        if let Some(expected) = total {
-            if received < expected {
-                return Err(FsError::Interrupted(format!("{received}/{expected}")));
-            }
+        if let Some(expected) = total
+            && received < expected
+        {
+            return Err(FsError::Interrupted(format!("{received}/{expected}")));
         }
         file.flush()
             .await

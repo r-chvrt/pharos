@@ -412,11 +412,11 @@ pub fn record_known_connection(
         server.last_known_port = Some(port);
         changed = true;
     }
-    if let Some(fp) = fingerprint.and_then(|raw| normalize_fingerprint(raw).ok()) {
-        if server.last_known_fingerprint.as_deref() != Some(fp.as_str()) {
-            server.last_known_fingerprint = Some(fp);
-            changed = true;
-        }
+    if let Some(fp) = fingerprint.and_then(|raw| normalize_fingerprint(raw).ok())
+        && server.last_known_fingerprint.as_deref() != Some(fp.as_str())
+    {
+        server.last_known_fingerprint = Some(fp);
+        changed = true;
     }
     changed
 }

@@ -170,12 +170,11 @@ pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
                 }
             }
             "port" => {
-                if current_values.port.is_none() {
-                    if let Ok(port) = unquote(value.trim()).parse::<u16>() {
-                        if port > 0 {
-                            current_values.port = Some(port);
-                        }
-                    }
+                if current_values.port.is_none()
+                    && let Ok(port) = unquote(value.trim()).parse::<u16>()
+                    && port > 0
+                {
+                    current_values.port = Some(port);
                 }
             }
             "user" => {

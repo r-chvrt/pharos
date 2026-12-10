@@ -281,11 +281,11 @@ pub(crate) fn assemble(
             row.cpu = Some(row.cpu.map_or(cpu, |previous| previous.max(cpu)));
             // During a rollout several images can share a name: keep the image
             // of the busiest series.
-            if let Some(image) = label(sample, "image") {
-                if row.image.is_none() || cpu >= row.image_score {
-                    row.image = Some(image.to_string());
-                    row.image_score = cpu;
-                }
+            if let Some(image) = label(sample, "image")
+                && (row.image.is_none() || cpu >= row.image_score)
+            {
+                row.image = Some(image.to_string());
+                row.image_score = cpu;
             }
         }
     }
@@ -346,10 +346,10 @@ pub(crate) fn assemble(
         }
         // CPU is the main image source; keep this one as a fallback so a failed
         // CPU query does not make the image disappear silently.
-        if row.image.is_none() {
-            if let Some(image) = label(sample, "image") {
-                row.image = Some(image.to_string());
-            }
+        if row.image.is_none()
+            && let Some(image) = label(sample, "image")
+        {
+            row.image = Some(image.to_string());
         }
     }
 

@@ -331,14 +331,13 @@ fn has_url_credentials(lower: &str) -> bool {
             .split(|c: char| c.is_whitespace() || matches!(c, '/' | '?' | '#' | '\'' | '"'))
             .next()
             .unwrap_or("");
-        if let Some((userinfo, host)) = authority.split_once('@') {
-            if !host.is_empty() {
-                if let Some((user, pass)) = userinfo.split_once(':') {
-                    if !user.is_empty() && !pass.is_empty() {
-                        return true;
-                    }
-                }
-            }
+        if let Some((userinfo, host)) = authority.split_once('@')
+            && !host.is_empty()
+            && let Some((user, pass)) = userinfo.split_once(':')
+            && !user.is_empty()
+            && !pass.is_empty()
+        {
+            return true;
         }
         offset = after;
     }
@@ -348,10 +347,10 @@ fn has_url_credentials(lower: &str) -> bool {
 fn has_auth_header(lower: &str) -> bool {
     for line in lower.lines() {
         let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("authorization:") {
-            if !rest.trim().is_empty() {
-                return true;
-            }
+        if let Some(rest) = trimmed.strip_prefix("authorization:")
+            && !rest.trim().is_empty()
+        {
+            return true;
         }
     }
     for scheme in ["bearer ", "basic "] {
@@ -397,20 +396,21 @@ fn has_cli_secret_flag(lower: &str) -> bool {
             if *word == *flag && words.get(idx + 1).is_some() {
                 return true;
             }
-            if let Some(val) = word.strip_prefix(&format!("{flag}=")) {
-                if !is_placeholder(val) {
-                    return true;
-                }
+            if let Some(val) = word.strip_prefix(&format!("{flag}="))
+                && !is_placeholder(val)
+            {
+                return true;
             }
         }
-        if matches!(*word, "-u" | "--user") {
-            if let Some(arg) = words.get(idx + 1) {
-                let cleaned = arg.trim_matches(|c| c == '\'' || c == '"');
-                if let Some((u, p)) = cleaned.split_once(':') {
-                    if !u.is_empty() && !p.is_empty() {
-                        return true;
-                    }
-                }
+        if matches!(*word, "-u" | "--user")
+            && let Some(arg) = words.get(idx + 1)
+        {
+            let cleaned = arg.trim_matches(|c| c == '\'' || c == '"');
+            if let Some((u, p)) = cleaned.split_once(':')
+                && !u.is_empty()
+                && !p.is_empty()
+            {
+                return true;
             }
         }
     }
