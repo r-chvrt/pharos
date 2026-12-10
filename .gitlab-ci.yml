@@ -193,3 +193,26 @@ renovate:
   script:
     - test -n "${RENOVATE_TOKEN:-}" || { echo "RENOVATE_TOKEN manquant (jeton api + write_repository requis)" >&2; exit 1; }
     - renovate "$CI_PROJECT_PATH"
+
+# Analyse SonarQube. Community Build : branche par défaut seulement.
+# Informatif : ne bloque pas le pipeline. Variables CI SONAR_HOST_URL et SONAR_TOKEN (masquée).
+sonarqube:
+  stage: .post
+  needs: []
+  image:
+    name: sonarsource/sonar-scanner-cli:12.5@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  allow_failure: true
+  variables:
+    SONAR_USER_HOME: $CI_PROJECT_DIR/.sonar
+    GIT_DEPTH: "0"
+  before_script: []
+  cache:
+    key: sonar
+    paths: [.sonar/cache]
+  script:
+    - sonar-scanner
