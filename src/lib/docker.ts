@@ -242,7 +242,7 @@ function mockDockerSnapshot(): DockerSnapshot {
       {
         sourceId: "lan-arcturus",
         sourceName: "Prometheus LAN",
-        url: "http://192.168.50.20:9090",
+        url: "https://prometheus.example.test:9090",
         status: "ok",
         error: null,
         missing: [],
@@ -301,7 +301,7 @@ function mockDockerSnapshot(): DockerSnapshot {
       {
         sourceId: "remote-promxy",
         sourceName: "Promxy distant",
-        url: "http://192.168.50.20:9095",
+        url: "https://promxy.example.test:9095",
         status: "partial",
         error: null,
         missing: ["cpu", "last_seen"],
@@ -326,7 +326,7 @@ function mockDockerSnapshot(): DockerSnapshot {
       {
         sourceId: "beta",
         sourceName: "Prometheus beta",
-        url: "http://192.168.50.20:9099",
+        url: "https://prometheus-beta.example.test:9099",
         status: "error",
         error: "Requête réseau impossible : connexion refusée",
         missing: [],

@@ -67,7 +67,7 @@ const DEFAULT_MOCK_CONFIG: AppConfig = {
     {
       id: "lan-arcturus",
       name: "Prometheus LAN",
-      url: "http://192.168.50.10:9090",
+      url: "https://prometheus.example.test:9090",
       enabled: true,
       authType: "none",
       username: null,
