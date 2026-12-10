@@ -972,6 +972,12 @@
 </section>
 
 <style>
+  /* Les blocs d'une catégorie sont empilés ici, pas dans .settings-view : sans gap ils se touchent. */
+  .category-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
   .category-tabs {
     display: flex;
     gap: 2px;

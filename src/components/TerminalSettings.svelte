@@ -43,7 +43,7 @@
     <label>{t("terminal.scrollback")}
       <input type="number" min="100" max="50000" step="100" value={settings.scrollback} onchange={(e) => update({ scrollback: Number(e.currentTarget.value) })} />
     </label>
-    <label class="terminal-check"><input type="checkbox" checked={settings.cursorBlink} onchange={(e) => update({ cursorBlink: e.currentTarget.checked })} /> {t("terminal.cursorBlink")}</label>
+    <label class="checkbox-inline terminal-check"><input type="checkbox" checked={settings.cursorBlink} onchange={(e) => update({ cursorBlink: e.currentTarget.checked })} /> {t("terminal.cursorBlink")}</label>
   </div>
   <button type="button" class="btn-ghost" onclick={() => update(DEFAULT_TERMINAL_SETTINGS)}>{t("terminal.reset")}</button>
 </div>
@@ -63,7 +63,7 @@
   .terminal-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
   .terminal-settings-grid label { display: grid; gap: var(--space-1); }
   .terminal-settings-grid select, .terminal-settings-grid input[type="number"] { width: 100%; }
-  .terminal-settings-grid .terminal-check { display: flex; align-items: center; }
+  .terminal-settings-grid .terminal-check { display: flex; flex-direction: row; align-items: center; align-self: end; min-height: 32px; }
   .shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin: 0; }
   .shortcut-list dt, .shortcut-list dd { margin: 0; }
   .shortcut-list kbd { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }

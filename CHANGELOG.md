@@ -17,6 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 - An unexpected error no longer shows a raw `{code}` placeholder (“Unexpected error ({code}) (…)”): the original message is shown as is.
 - Errors that no code handled (a rejected background request, an exception in an event handler) are now logged once with a readable message in the developer console, instead of being lost or reported twice.
+- Settings: the sections of each tab no longer touch each other, they are spaced like the rest of the console.
+- Settings, Terminal & files: the “Blinking cursor” checkbox sits next to its label, aligned with the fields, instead of being centred above it.
 
 ## [0.6.0] - 2026-12-09
 
