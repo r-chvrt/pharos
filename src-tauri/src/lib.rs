@@ -430,14 +430,6 @@ fn resize_widget(app: AppHandle, width: f64, height: f64) {
 }
 
 #[tauri::command]
-fn open_flyout(app: AppHandle, open_settings: bool) {
-    if open_settings {
-        let _ = app.emit("pharos://open-settings", ());
-    }
-    show_flyout(&app, Position::TrayCenter);
-}
-
-#[tauri::command]
 async fn test_source(
     state: State<'_, AppState>,
     source_id: Option<String>,
@@ -505,11 +497,6 @@ fn get_snapshot(state: State<'_, AppState>) -> Result<FleetSnapshot, String> {
 }
 
 #[tauri::command]
-async fn refresh_now(app: AppHandle) -> Result<FleetSnapshot, String> {
-    run_refresh_cycle(&app).await
-}
-
-#[tauri::command]
 fn get_autostart(app: AppHandle) -> Result<bool, String> {
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
@@ -528,13 +515,6 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 #[tauri::command]
 fn set_auto_hide(state: State<'_, AppState>, enabled: bool) {
     state.auto_hide_on_blur.store(enabled, Ordering::Relaxed);
-}
-
-#[tauri::command]
-fn hide_window(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
-    }
 }
 
 #[tauri::command]
@@ -843,14 +823,11 @@ pub fn run() {
             save_widget_settings,
             reset_widget_position,
             resize_widget,
-            open_flyout,
             test_source,
             get_snapshot,
-            refresh_now,
             get_autostart,
             set_autostart,
             set_auto_hide,
-            hide_window,
             return_to_companion,
             quit_pharos,
             ssh::open_full_window,

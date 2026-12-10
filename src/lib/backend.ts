@@ -472,13 +472,6 @@ export async function getSnapshot(): Promise<FleetSnapshot> {
   return buildMockFleet(readMockConfig());
 }
 
-export async function refreshNow(): Promise<FleetSnapshot> {
-  if (isTauriRuntime()) {
-    return invoke<FleetSnapshot>("refresh_now");
-  }
-  return buildMockFleet(readMockConfig());
-}
-
 export async function getAutostart(): Promise<boolean> {
   if (isTauriRuntime()) {
     return invoke<boolean>("get_autostart");
@@ -509,12 +502,6 @@ export async function setAutoHide(enabled: boolean): Promise<void> {
   }
 }
 
-export async function hideWindow(): Promise<void> {
-  if (isTauriRuntime()) {
-    await invoke<void>("hide_window");
-  }
-}
-
 export async function onSnapshotEvent(
   handler: (snapshot: FleetSnapshot) => void,
 ): Promise<() => void> {
@@ -523,15 +510,6 @@ export async function onSnapshotEvent(
   }
   return listen<FleetSnapshot>("pharos://snapshot", (event) => {
     handler(event.payload);
-  });
-}
-
-export async function onOpenSettingsEvent(handler: () => void): Promise<() => void> {
-  if (!isTauriRuntime()) {
-    return () => {};
-  }
-  return listen<void>("pharos://open-settings", () => {
-    handler();
   });
 }
 
@@ -556,12 +534,6 @@ export async function resetWidgetPosition(): Promise<AppConfig> {
 export async function resizeWidget(width: number, height: number): Promise<void> {
   if (isTauriRuntime()) {
     await invoke<void>("resize_widget", { width, height });
-  }
-}
-
-export async function openFlyout(openSettings = false): Promise<void> {
-  if (isTauriRuntime()) {
-    await invoke<void>("open_flyout", { openSettings });
   }
 }
 

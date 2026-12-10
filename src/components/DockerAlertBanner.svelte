@@ -13,7 +13,7 @@
 </script>
 
 {#if alerts.length > 0}
-  <section class="docker-alerts" role="region" aria-label={t("docker.alertsRegionAria")}>
+  <section class="docker-alerts" aria-label={t("docker.alertsRegionAria")}>
     <div class="docker-alerts-list">
       {#each alerts as alert (alert.key)}
         <div class={`docker-alert ${alert.kind}`} role="alert">

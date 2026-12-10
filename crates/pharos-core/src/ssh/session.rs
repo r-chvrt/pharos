@@ -80,7 +80,7 @@ pub struct ShellPipe {
     pub fs: Option<Arc<dyn RemoteFs>>,
     /// Present only for sessions opened with `allow_upload`.
     pub upload: Option<Arc<dyn UploadTarget>>,
-    /// Fixed read-only commands (docker) over the same SSH connection.
+    /// Fixed docker commands (ps, logs, start/stop/restart) over the same SSH connection.
     pub exec: Option<Arc<dyn RemoteExec>>,
 }
 

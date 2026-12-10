@@ -831,9 +831,9 @@ pub async fn ssh_sudo_exec(
     .map_err(|e| e.code().to_string())
 }
 
-// ---- M2: read-only SFTP --------------------------------------------------
-// Only list, preview and download exist. There is no command that writes, renames,
-// deletes, creates or chmods anything on a server.
+// ---- SFTP ----------------------------------------------------------------
+// List, preview and download, plus `sftp_upload` (opt-in per server, never on root,
+// files captured by Rust from a window drop). Nothing renames, deletes or chmods.
 
 /// Commands of the full window refuse calls from the flyout or the widget.
 /// Console commands: from the console window only, and never while it is locked.
