@@ -26,7 +26,9 @@
   let data = $state<ServerMetrics | null>(null);
   let error = $state<string | null>(null);
   let loading = $state(false);
+  let metricsSeq = 0;
   const preview = isPreview();
+  const MAX_METRICS_AGE_MS = 60 * 60 * 1000;
 
   const RANGE_LABEL: Record<MetricsWindow, MessageKey> = {
     "1h": "serverMetrics.range1h",
@@ -35,7 +37,7 @@
   };
 
   const charts = $derived(
-    data
+    data?.window === range
       ? [
           { key: "cpu", label: t("serverMetrics.cpu"), points: data.cpu, fmt: formatPercent, color: "var(--accent)" },
           { key: "memory", label: t("serverMetrics.memory"), points: data.memory, fmt: formatPercent, color: "var(--warn)" },
@@ -46,24 +48,35 @@
   );
 
   async function load(window: MetricsWindow) {
+    const seq = ++metricsSeq;
     loading = true;
     try {
       const next = await serverMetricsApi.fetch(server.id, window);
-      if (window !== range) return;
+      if (seq !== metricsSeq || window !== range) return;
       data = next;
       error = null;
     } catch (err) {
+      if (seq !== metricsSeq || window !== range) return;
+      if (data && Date.now() - data.fetchedAtUnix * 1000 >= MAX_METRICS_AGE_MS) {
+        data = null;
+      }
       error = t(metricsErrorKey(err));
     } finally {
-      loading = false;
+      if (seq === metricsSeq && window === range) loading = false;
     }
   }
 
   $effect(() => {
     const window = range;
+    error = null;
     void load(window);
-    const id = setInterval(() => void load(window), metricsPollMs(refreshIntervalSec));
-    return () => clearInterval(id);
+    const id = setInterval(() => {
+      if (!loading) void load(window);
+    }, metricsPollMs(refreshIntervalSec));
+    return () => {
+      metricsSeq += 1;
+      clearInterval(id);
+    };
   });
 </script>
 
@@ -89,7 +102,7 @@
     <p class="banner error" role="alert">{error}</p>
   {/if}
 
-  {#if data}
+  {#if data?.window === range}
     <p class="meta" aria-live="polite">
       {t("serverMetrics.sourceLine", { instance: data.instance, source: data.sourceName })} ·
       {t("serverMetrics.refreshedAt", { time: new Date(data.fetchedAtUnix * 1000).toLocaleTimeString(dateLocale()) })}

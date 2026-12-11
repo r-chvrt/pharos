@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { isPreview } from "../lib/docker";
   import { dockerErrorMessage, sshDockerApi } from "../lib/docker-ssh";
   import {
@@ -47,7 +48,10 @@
   let query = $state("");
   let serverFilter = $state("");
   let containerFilter = $state("");
-  let copied = $state(false);
+  let copying = $state(false);
+  let copyNotice = $state<"common.copied" | "common.copyFailed" | null>(null);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(copyTimer));
 
   const visibleEntries = $derived(
     mergeAndFilterMultiLogs(rawEntries, {
@@ -156,10 +160,19 @@
   }
 
   async function copyVisible() {
-    if (visibleEntries.length === 0) return;
-    await navigator.clipboard?.writeText(formatMultiLogsForCopy(visibleEntries)).catch(() => {});
-    copied = true;
-    setTimeout(() => (copied = false), 1500);
+    if (copying || visibleEntries.length === 0) return;
+    copying = true;
+    clearTimeout(copyTimer);
+    copyNotice = null;
+    try {
+      await navigator.clipboard.writeText(formatMultiLogsForCopy(visibleEntries));
+      copyNotice = "common.copied";
+    } catch {
+      copyNotice = "common.copyFailed";
+    } finally {
+      copying = false;
+      copyTimer = setTimeout(() => (copyNotice = null), 1500);
+    }
   }
 </script>
 
@@ -268,8 +281,8 @@
           </select>
         {/if}
         <span class="meta">{t("docker.multiLogsMatches", { shown: visibleEntries.length, total: rawEntries.length })}</span>
-        <button type="button" class="btn-secondary" disabled={visibleEntries.length === 0} onclick={copyVisible}>
-          {copied ? t("common.copied") : t("common.copy")}
+        <button type="button" class="btn-secondary" disabled={copying || visibleEntries.length === 0} onclick={copyVisible}>
+          <span aria-live="polite">{t(copyNotice ?? "common.copy")}</span>
         </button>
       </div>
 

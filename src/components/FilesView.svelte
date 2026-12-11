@@ -62,6 +62,8 @@
   let started = $state<Record<number, string>>({});
   let pending = $state<string[]>([]);
   let loadedFor: number | null = null;
+  let listingSeq = 0;
+  let requestedPath: string | null = null;
   let unlisten: (() => void) | null = null;
 
   let previewEntry = $state<RemoteEntry | null>(null);
@@ -104,7 +106,8 @@
         if (event.direction === "up" && event.state === "done" && event.sessionId === sessionId) {
           if (!seenUploads.has(event.downloadId) && listing) {
             seenUploads.add(event.downloadId);
-            void open(listing.path);
+            // An upload refresh must not supersede navigation to another folder.
+            if (!loading || requestedPath === listing.path) void open(listing.path);
           }
         }
       })
@@ -127,6 +130,7 @@
       .catch(() => null);
   });
   onDestroy(() => {
+    listingSeq += 1;
     unlisten?.();
     unlistenDrop?.();
     if (copyTimer) clearTimeout(copyTimer);
@@ -134,49 +138,58 @@
 
   // Load roots the first time the tab is shown for a connected session.
   $effect(() => {
-    if (active && sessionId !== null && loadedFor !== sessionId) {
+    if (sessionId === loadedFor) return;
+    listingSeq += 1;
+    loadedFor = null;
+    requestedPath = null;
+    roots = [];
+    root = null;
+    listing = null;
+    loading = false;
+    error = null;
+    started = {};
+    pending = [];
+    closePreview();
+    if (active && sessionId !== null) {
       loadedFor = sessionId;
-      // A new session never inherits the busy state of the previous one.
-      started = {};
-      pending = [];
-      closePreview();
       void loadRoots(sessionId);
-    }
-    if (sessionId === null) {
-      loadedFor = null;
-      roots = [];
-      root = null;
-      listing = null;
-      closePreview();
     }
   });
 
   async function loadRoots(id: number) {
+    const seq = ++listingSeq;
     loading = true;
     error = null;
     try {
-      roots = await filesApi.roots(id);
+      const next = await filesApi.roots(id);
+      if (seq !== listingSeq || id !== sessionId) return;
+      roots = next;
       root = roots[0] ?? null;
-      if (root) await open(root.path);
+      if (root) void open(root.path);
     } catch (err) {
-      error = toFsError(err);
+      if (seq === listingSeq && id === sessionId) error = toFsError(err);
     } finally {
-      loading = false;
+      if (seq === listingSeq && id === sessionId) loading = false;
     }
   }
 
   async function open(path: string) {
-    if (sessionId === null) return;
+    const id = sessionId;
+    if (id === null) return;
+    const seq = ++listingSeq;
+    requestedPath = path;
     if (previewEntry && listing && path !== listing.path) closePreview();
     loading = true;
     error = null;
     try {
-      listing = await filesApi.list(sessionId, path);
-      root = roots.find((r) => r.path === listing!.root) ?? root;
+      const next = await filesApi.list(id, path);
+      if (seq !== listingSeq || id !== sessionId) return;
+      listing = next;
+      root = roots.find((r) => r.path === next.root) ?? root;
     } catch (err) {
-      error = toFsError(err);
+      if (seq === listingSeq && id === sessionId) error = toFsError(err);
     } finally {
-      loading = false;
+      if (seq === listingSeq && id === sessionId) loading = false;
     }
   }
 
