@@ -7,6 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-11
+
 ### Changed
 
 - The console event log now uses flat rows with severity bars, matching the server sidebar.
@@ -19,6 +21,9 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Errors that no code handled (a rejected background request, an exception in an event handler) are now logged once with a readable message in the developer console, instead of being lost or reported twice.
 - Settings: the sections of each tab no longer touch each other, they are spaced like the rest of the console.
 - Settings, Terminal & files: the “Blinking cursor” checkbox sits next to its label, aligned with the fields, instead of being centred above it.
+- SFTP: a late response can no longer replace the last selected folder.
+- Server metrics: a failed refresh hides readings that are at least one hour old.
+- Docker logs: copying filtered lines shows an error if the clipboard is unavailable or rejects the copy.
 
 ## [0.6.0] - 2026-12-09
 
@@ -153,7 +158,8 @@ and the project adheres to [Semantic Versioning](https://semver.org).
 - Strict content security policy, no filesystem or dialog capability in the webview: file dialogs and writes happen in Rust.
 - No agent forwarding, no X11 forwarding, no tunnels.
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/r-chvrt/pharos/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/r-chvrt/pharos/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/r-chvrt/pharos/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/r-chvrt/pharos/compare/v0.4.0...v0.5.0
