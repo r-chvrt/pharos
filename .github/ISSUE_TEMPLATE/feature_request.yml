@@ -1,0 +1,45 @@
+name: Feature request
+description: Suggest an improvement to a Pharos workflow.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How would the workflow change?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe any workarounds you have tried.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      multiple: true
+      options:
+        - Tray
+        - Connections
+        - SSH terminal
+        - SFTP
+        - Docker
+        - Metrics
+        - Commands
+        - Settings
+    validations:
+      required: true
+  - type: checkboxes
+    id: relevance
+    attributes:
+      label: Use case
+      options:
+        - label: This would be useful in a homelab or in production.
+          required: false

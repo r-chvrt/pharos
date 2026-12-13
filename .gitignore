@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+target/
+src-tauri/gen/
+.cache/
+.xwin-cache/
+__pycache__/
+*.log
+
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pem
+*.pfx
+
+# Local agent and editor settings
+.claude/
+.codex/
+.cursor/
+AGENTS.local.md
+CLAUDE.local.md
+.idea/
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
