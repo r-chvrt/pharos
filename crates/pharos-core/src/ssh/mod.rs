@@ -7,6 +7,7 @@
 pub mod docker_exec;
 pub mod multi_exec;
 pub mod multi_exec_history;
+pub mod proxy_jump;
 pub mod root;
 pub mod russh_transport;
 pub mod session;
@@ -76,6 +77,10 @@ pub struct SshServerConfig {
     pub skip_root_confirm: bool,
     #[serde(default)]
     pub allow_writes: bool,
+    /// Ordered jump servers (ids of other sheets), as OpenSSH `ProxyJump`.
+    /// Empty (the default) means a direct connection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jump_server_ids: Vec<String>,
 }
 
 pub const DEFAULT_KEEPALIVE_SEC: u16 = 30;
@@ -120,6 +125,9 @@ pub struct SshServerInput {
     /// Off by default. Lets the Files tab send files (upload only) into the roots.
     #[serde(default)]
     pub allow_writes: bool,
+    /// `None` keeps the current chain (none for a new server).
+    #[serde(default)]
+    pub jump_server_ids: Option<Vec<String>>,
 }
 
 impl SshServerConfig {
@@ -301,6 +309,13 @@ pub fn upsert_ssh_server(
         Some(s) => s.id.clone(),
         None => generate_ssh_id(&label, servers),
     };
+    let jump_server_ids = match input.jump_server_ids {
+        Some(ids) => proxy_jump::check_ids(&ids, &id, servers)?,
+        None => existing
+            .as_ref()
+            .map(|s| s.jump_server_ids.clone())
+            .unwrap_or_default(),
+    };
     let secret_key = secret_key_for_ssh(&id);
 
     let same_endpoint = existing
@@ -365,6 +380,7 @@ pub fn upsert_ssh_server(
         allow_root: input.allow_root && is_root,
         skip_root_confirm: input.skip_root_confirm && input.allow_root && is_root,
         allow_writes: input.allow_writes && !is_root,
+        jump_server_ids,
     };
     match existing_idx {
         Some(idx) => servers[idx] = saved.clone(),
@@ -382,6 +398,11 @@ pub fn delete_ssh_server(
     servers.retain(|s| s.id != id);
     let removed = servers.len() < before;
     if removed {
+        // A later sheet may get the same id (same label, or a backup import):
+        // it must never join an existing chain without the user choosing it.
+        for server in servers.iter_mut() {
+            server.jump_server_ids.retain(|hop| hop != id);
+        }
         secrets.delete(&secret_key_for_ssh(id))?;
     }
     Ok(removed)
@@ -535,6 +556,80 @@ mod tests {
         i.port = Some(0);
         assert!(upsert_ssh_server(&mut servers, i, &store).is_err());
         assert!(servers.is_empty());
+    }
+
+    #[test]
+    fn jump_chain_is_saved_kept_and_validated() {
+        let store = MemorySecretStore::new();
+        let mut servers = Vec::new();
+        let hop = upsert_ssh_server(&mut servers, input("Bastion"), &store).unwrap();
+        let mut i = input("Interne");
+        assert!(
+            upsert_ssh_server(&mut servers, i.clone(), &store)
+                .unwrap()
+                .jump_server_ids
+                .is_empty(),
+            "direct by default"
+        );
+        let target_id = servers[1].id.clone();
+        i.id = Some(target_id.clone());
+        i.jump_server_ids = Some(vec![hop.id.clone()]);
+        let saved = upsert_ssh_server(&mut servers, i.clone(), &store).unwrap();
+        assert_eq!(saved.jump_server_ids, std::slice::from_ref(&hop.id));
+        // An edit that does not send the chain keeps it.
+        i.jump_server_ids = None;
+        let kept = upsert_ssh_server(&mut servers, i.clone(), &store).unwrap();
+        assert_eq!(kept.jump_server_ids, std::slice::from_ref(&hop.id));
+        for bad in [
+            vec![target_id.clone()],
+            vec!["inconnu".to_string()],
+            vec![hop.id.clone(), hop.id.clone()],
+            vec!["a b".to_string()],
+            vec![hop.id.clone(); proxy_jump::MAX_JUMPS + 1],
+        ] {
+            i.jump_server_ids = Some(bad);
+            assert!(upsert_ssh_server(&mut servers, i.clone(), &store).is_err());
+        }
+        assert_eq!(servers[1].jump_server_ids, [hop.id]);
+        // An empty list switches back to a direct connection.
+        i.jump_server_ids = Some(Vec::new());
+        assert!(
+            upsert_ssh_server(&mut servers, i, &store)
+                .unwrap()
+                .jump_server_ids
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn deleting_a_jump_server_removes_it_from_every_chain() {
+        let store = MemorySecretStore::new();
+        let mut servers = Vec::new();
+        let first = upsert_ssh_server(&mut servers, input("Bastion"), &store).unwrap();
+        let second = upsert_ssh_server(&mut servers, input("Relais"), &store).unwrap();
+        let mut target = input("Interne");
+        target.jump_server_ids = Some(vec![first.id.clone(), second.id.clone()]);
+        let target = upsert_ssh_server(&mut servers, target, &store).unwrap();
+
+        assert!(delete_ssh_server(&mut servers, &first.id, &store).unwrap());
+        let chain = |servers: &[SshServerConfig]| {
+            servers
+                .iter()
+                .find(|s| s.id == target.id)
+                .unwrap()
+                .jump_server_ids
+                .clone()
+        };
+        assert_eq!(chain(&servers), std::slice::from_ref(&second.id));
+
+        // A new sheet with the same label gets the freed id back, but stays
+        // out of the chain until the user adds it.
+        let again = upsert_ssh_server(&mut servers, input("Bastion"), &store).unwrap();
+        assert_eq!(again.id, first.id);
+        assert_eq!(chain(&servers), std::slice::from_ref(&second.id));
+
+        assert!(delete_ssh_server(&mut servers, &second.id, &store).unwrap());
+        assert!(chain(&servers).is_empty(), "back to a direct connection");
     }
 
     #[test]

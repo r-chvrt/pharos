@@ -30,6 +30,8 @@ const SFTP_TIMEOUT_SECS: u64 = 20;
 struct PinnedHostKey {
     pinned: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
+    /// Jump session carrying this one: kept alive exactly as long as it.
+    _via: Option<Handle<PinnedHostKey>>,
 }
 
 impl client::Handler for PinnedHostKey {
@@ -88,26 +90,58 @@ fn map_connect_error(err: russh::Error) -> SshError {
     }
 }
 
-async fn connect_and_auth(
-    req: &ConnectRequest,
+/// Connects to one SSH server, directly or through `via` (a `direct-tcpip`
+/// channel of the previous hop), checks its pinned host key and authenticates.
+async fn open_endpoint(
+    host: &str,
+    port: u16,
+    username: &str,
+    auth: &ResolvedAuth,
+    pinned: Option<&str>,
+    keepalive_sec: u16,
+    via: Option<Handle<PinnedHostKey>>,
 ) -> Result<(Handle<PinnedHostKey>, String), SshError> {
     let seen = Arc::new(Mutex::new(None));
-    let handler = PinnedHostKey {
-        pinned: req.pinned_fingerprint.clone(),
-        seen: Arc::clone(&seen),
+    let config = client_config(keepalive_sec);
+    let connected = match via {
+        None => {
+            let handler = PinnedHostKey {
+                pinned: pinned.map(str::to_string),
+                seen: Arc::clone(&seen),
+                _via: None,
+            };
+            tokio::time::timeout(
+                CONNECT_TIMEOUT,
+                client::connect(config, (host, port), handler),
+            )
+            .await
+        }
+        Some(jump) => {
+            let channel = tokio::time::timeout(
+                CHANNEL_TIMEOUT,
+                jump.channel_open_direct_tcpip(host, port.into(), "127.0.0.1", 0),
+            )
+            .await
+            .map_err(|_| SshError::Timeout)?
+            .map_err(|e| SshError::Unreachable(e.to_string()))?;
+            let handler = PinnedHostKey {
+                pinned: pinned.map(str::to_string),
+                seen: Arc::clone(&seen),
+                _via: Some(jump),
+            };
+            tokio::time::timeout(
+                CONNECT_TIMEOUT,
+                client::connect_stream(config, channel.into_stream(), handler),
+            )
+            .await
+        }
     };
-    let addr = (req.host.as_str(), req.port);
-    let connected = tokio::time::timeout(
-        CONNECT_TIMEOUT,
-        client::connect(client_config(req.keepalive_sec), addr, handler),
-    )
-    .await;
     let seen_fp = || seen.lock().ok().and_then(|g| g.clone());
     let mut handle = match connected {
         Err(_) => return Err(SshError::Timeout),
         Ok(Err(err)) => {
             // A rejected host key surfaces as a generic error: report it precisely.
-            if let Some(hk) = host_key_error(req.pinned_fingerprint.as_deref(), seen_fp()) {
+            if let Some(hk) = host_key_error(pinned, seen_fp()) {
                 return Err(hk);
             }
             return Err(map_connect_error(err));
@@ -117,9 +151,9 @@ async fn connect_and_auth(
     let fingerprint = seen_fp().ok_or_else(|| SshError::Protocol("no host key".into()))?;
 
     let auth = async {
-        match &req.auth {
+        match auth {
             ResolvedAuth::Password(password) => handle
-                .authenticate_password(req.username.clone(), password.clone())
+                .authenticate_password(username.to_string(), password.clone())
                 .await
                 .map_err(|e| SshError::Protocol(e.to_string())),
             ResolvedAuth::Key { path, passphrase } => {
@@ -142,7 +176,7 @@ async fn connect_and_auth(
                 };
                 handle
                     .authenticate_publickey(
-                        req.username.clone(),
+                        username.to_string(),
                         PrivateKeyWithHashAlg::new(Arc::new(key), hash),
                     )
                     .await
@@ -158,6 +192,47 @@ async fn connect_and_auth(
         return Err(SshError::AuthRejected);
     }
     Ok((handle, fingerprint))
+}
+
+/// Opens the jump chain hop by hop, then the destination. Any hop error aborts
+/// the whole connection: there is no fallback to a direct connection.
+async fn connect_and_auth(
+    req: &ConnectRequest,
+) -> Result<(Handle<PinnedHostKey>, String), SshError> {
+    let mut via = None;
+    for (index, hop) in req.jumps.iter().enumerate() {
+        let (handle, _) = open_endpoint(
+            &hop.host,
+            hop.port,
+            &hop.username,
+            &hop.auth,
+            Some(&hop.pinned_fingerprint),
+            req.keepalive_sec,
+            via.take(),
+        )
+        .await
+        .map_err(|err| SshError::JumpFailed {
+            hop: index + 1,
+            // A hop key is pinned: any key problem is a mismatch, never a prompt.
+            code: match err {
+                SshError::HostKeyMismatch { .. } | SshError::HostKeyUnknown { .. } => {
+                    "jump_host_key".to_string()
+                }
+                other => other.code().to_string(),
+            },
+        })?;
+        via = Some(handle);
+    }
+    open_endpoint(
+        &req.host,
+        req.port,
+        &req.username,
+        &req.auth,
+        req.pinned_fingerprint.as_deref(),
+        req.keepalive_sec,
+        via,
+    )
+    .await
 }
 
 impl SshTransport for RusshTransport {

@@ -9,6 +9,7 @@
   import MultiExecResults from "./MultiExecResults.svelte";
   import MultiExecHistory from "./MultiExecHistory.svelte";
   import { t, tn } from "../lib/locale";
+  import Icon from "./Icon.svelte";
   import {
     commandProblem,
     connectBlocker,
@@ -79,6 +80,12 @@
   let error = $state<string | null>(null);
   let results = $state<{ command: string; outcomes: ServerOutcome[]; loadShellConfig: boolean; sudo: boolean } | null>(null);
   let historyView = $state<MultiExecHistory | null>(null);
+  let view = $state<"run" | "history">("run");
+  let infoOpen = $state(false);
+  function reuseFromHistory(cmd: string) {
+    view = "run";
+    fillCommand(cmd);
+  }
   let trigger: HTMLElement | null = null;
   let confirmation = $state<HTMLDialogElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
@@ -298,32 +305,128 @@
 
 <section class="multi-exec" aria-labelledby="multi-exec-title">
   <header class="toolbar">
-    <h1 id="multi-exec-title">{t("multiExec.title")}</h1>
+    <div class="toolbar-text">
+      <div class="title-row">
+        <h1 id="multi-exec-title">{t("multiExec.title")}</h1>
+        <span class="info" class:open={infoOpen}>
+          <button
+            type="button"
+            class="info-btn"
+            aria-label={t("multiExec.infoLabel")}
+            aria-describedby="multi-exec-intro"
+            aria-expanded={infoOpen}
+            onclick={() => (infoOpen = !infoOpen)}
+            onkeydown={(e) => e.key === "Escape" && (infoOpen = false)}
+          >
+            <Icon name="info" size={15} />
+          </button>
+          <span id="multi-exec-intro" role="tooltip" class="tip">
+            {t("multiExec.intro", {
+              concurrency: CONCURRENCY,
+              rootRule: allowRoot ? t("multiExec.rootAllowedNote") : t("multiExec.rootExcludedNote"),
+            })}
+            {#if preview} <strong>{t("common.browserPreviewDemo")}</strong>{/if}
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="segmented view-tabs" role="tablist">
+      <button type="button" role="tab" id="multi-exec-tab-run" aria-selected={view === "run"} class:active={view === "run"} onclick={() => (view = "run")}>
+        {t("multiExec.commandLabel")}
+      </button>
+      <button type="button" role="tab" id="multi-exec-tab-history" aria-selected={view === "history"} class:active={view === "history"} onclick={() => (view = "history")}>
+        {t("multiExecHistory.title")}
+      </button>
+    </div>
     <button type="button" class="btn-secondary" onclick={onclose}>{t("common.backToClient")}</button>
   </header>
-  <p class="meta">
-    {t("multiExec.intro", {
-      concurrency: CONCURRENCY,
-      rootRule: allowRoot ? t("multiExec.rootAllowedNote") : t("multiExec.rootExcludedNote"),
-    })}
-    {#if preview} <strong>{t("common.browserPreviewDemo")}</strong>{/if}
-  </p>
 
+  <div class="run-pane" hidden={view !== "run"} role="tabpanel" aria-labelledby="multi-exec-tab-run">
   <form class="request" onsubmit={review}>
-    <ServerTargetSelector {servers} {tabStatus} {selected} {allowRoot} disabled={running} onChange={(next) => (selected = next)} />
+    <div class="targets-col"><ServerTargetSelector {servers} {tabStatus} {selected} {allowRoot} disabled={running} onChange={(next) => (selected = next)} /></div>
+
+    <div class="compose-col">
+    <fieldset disabled={running} class="command">
+      <label for="multi-exec-command" class="command-label">{t("multiExec.commandLabel")}</label>
+      <div class="prompt-field">
+        <span class="prompt" aria-hidden="true">$</span>
+        <input
+          id="multi-exec-command"
+          class="mono"
+          bind:this={commandInput}
+          bind:value={command}
+          maxlength={MAX_COMMAND_LEN}
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="uptime"
+          oninput={() => (confirming = false)}
+        />
+      </div>
+      <div class="options">
+        <label class="option-field" for="multi-exec-timeout">
+          <span>{t("multiExec.timeoutLabel")}</span>
+          <select id="multi-exec-timeout" bind:value={timeoutSec}>
+            {#each TIMEOUT_OPTIONS as option (option)}
+              <option value={option}>{t("common.seconds", { count: option })}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="checkbox-inline shell-config" title={t("multiExec.loadShellConfigHint")}>
+          <input
+            type="checkbox"
+            bind:checked={loadShellConfig}
+            disabled={useSudo}
+            onchange={() => writeLoadShellConfig(loadShellConfig)}
+          />
+          {t("multiExec.loadShellConfig")}
+        </label>
+      </div>
+      {#if sudoServer}
+        <div class="sudo">
+          {#if sudoOffered}
+            <label class="checkbox-inline"><input type="checkbox" bind:checked={useSudo} /> {t("multiExec.useSudoOn", { label: sudoServer.label })}</label>
+            {#if useSudo}
+              <label for="multi-exec-password">
+                <span>{t("multiExec.sudoPasswordLabel")}</span>
+                <input id="multi-exec-password" type="password" bind:value={password} autocomplete="off" spellcheck="false" />
+              </label>
+            {/if}
+          {:else if sudoCheck?.available === null}
+            <span class="meta">{t("multiExec.checkingSudo")}</span>
+          {/if}
+        </div>
+      {/if}
+      <div class="command-actions">
+        <button type="submit" class="btn-primary send"><Icon name="send" size={15} />{t("multiExec.reviewAndSend")}</button>
+        {#if existingAlias}
+          <span class="meta">{t("aliases.alreadySaved", { label: existingAlias.label })}</span>
+        {:else}
+          <button
+            type="button"
+            class="btn-ghost"
+            disabled={!command.trim() || aliasesFull || aliasFormOpen}
+            title={aliasesFull ? t("aliases.maxTitle", { max: MAX_ALIASES }) : t("aliases.saveFromGroupTitle")}
+            onclick={openAliasForm}
+          >{t("aliases.saveFromGroup")}</button>
+        {/if}
+      </div>
+    </fieldset>
 
     <section class="library" aria-labelledby="multi-exec-library-title">
       <div class="library-head">
         <h2 id="multi-exec-library-title">{t("aliases.libraryTitle")}</h2>
-        <input
-          type="search"
-          bind:value={libraryQuery}
-          placeholder={t("aliases.filterPlaceholder")}
-          aria-label={t("aliases.filterAria")}
-          spellcheck="false"
-        />
+        <p class="meta library-hint">{t("aliases.examplesHint")}</p>
+        <span class="search">
+          <Icon name="search" size={14} />
+          <input
+            type="search"
+            bind:value={libraryQuery}
+            placeholder={t("aliases.filterPlaceholder")}
+            aria-label={t("aliases.filterAria")}
+            spellcheck="false"
+          />
+        </span>
       </div>
-      <p class="meta">{t("aliases.examplesHint")}</p>
       {#if visibleSaved.length === 0 && visibleExamples.length === 0}
         <p class="meta">{t("aliases.noLibraryMatch", { query: libraryQuery.trim() })}</p>
       {:else}
@@ -350,7 +453,7 @@
                     aria-label={t("aliases.editAria", { label: item.label })}
                     title={t("common.edit")}
                     onclick={() => openEditForm(item)}
-                  >✎</button>
+                  ><Icon name="edit" size={13} /></button>
                   <button
                     type="button"
                     class="library-action danger"
@@ -361,7 +464,7 @@
                       aliasForm = null;
                       deleteTarget = item;
                     }}
-                  >×</button>
+                  ><Icon name="close" size={13} /></button>
                 </span>
               {/each}
             </div>
@@ -395,7 +498,7 @@
                         ? t("aliases.maxTitle", { max: MAX_ALIASES })
                         : t("aliases.addToMyCommands")}
                     onclick={() => addExample(item)}
-                  >+</button>
+                  ><Icon name="plus" size={13} /></button>
                 </span>
               {/each}
             </div>
@@ -403,65 +506,7 @@
         {/if}
       {/if}
     </section>
-
-    <fieldset disabled={running} class="command">
-      <label for="multi-exec-command">{t("multiExec.commandLabel")}</label>
-      <input
-        id="multi-exec-command"
-        class="mono"
-        bind:this={commandInput}
-        bind:value={command}
-        maxlength={MAX_COMMAND_LEN}
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="uptime"
-        oninput={() => (confirming = false)}
-      />
-      <label for="multi-exec-timeout">{t("multiExec.timeoutLabel")}</label>
-      <select id="multi-exec-timeout" bind:value={timeoutSec}>
-        {#each TIMEOUT_OPTIONS as option (option)}
-          <option value={option}>{t("common.seconds", { count: option })}</option>
-        {/each}
-      </select>
-      <span></span>
-      <label class="shell-config" title={t("multiExec.loadShellConfigHint")}>
-        <input
-          type="checkbox"
-          bind:checked={loadShellConfig}
-          disabled={useSudo}
-          onchange={() => writeLoadShellConfig(loadShellConfig)}
-        />
-        {t("multiExec.loadShellConfig")}
-      </label>
-      {#if sudoServer}
-        <span></span>
-        <div class="sudo">
-          {#if sudoOffered}
-            <label><input type="checkbox" bind:checked={useSudo} /> {t("multiExec.useSudoOn", { label: sudoServer.label })}</label>
-            {#if useSudo}
-              <label for="multi-exec-password">{t("multiExec.sudoPasswordLabel")}</label>
-              <input id="multi-exec-password" type="password" bind:value={password} autocomplete="off" spellcheck="false" />
-            {/if}
-          {:else if sudoCheck?.available === null}
-            <span class="meta">{t("multiExec.checkingSudo")}</span>
-          {/if}
-        </div>
-      {/if}
-      <div class="command-actions">
-        <button type="submit" class="btn-primary">{t("multiExec.reviewAndSend")}</button>
-        {#if existingAlias}
-          <span class="meta">{t("aliases.alreadySaved", { label: existingAlias.label })}</span>
-        {:else}
-          <button
-            type="button"
-            class="btn-ghost"
-            disabled={!command.trim() || aliasesFull || aliasFormOpen}
-            title={aliasesFull ? t("aliases.maxTitle", { max: MAX_ALIASES }) : t("aliases.saveFromGroupTitle")}
-            onclick={openAliasForm}
-          >{t("aliases.saveFromGroup")}</button>
-        {/if}
-      </div>
-    </fieldset>
+    </div>
   </form>
 
   {#if deleteTarget}
@@ -523,7 +568,7 @@
       <div class="retry-bar" role="group" aria-label={t("multiExec.retryGroupAria")}>
         {#if retry.retry.length > 0}
           <button type="button" class="btn-secondary" disabled={running} onclick={retryFailed}>
-            {tn("multiExec.retryFailed", retry.retry.length)}
+            <Icon name="undo" size={14} />{tn("multiExec.retryFailed", retry.retry.length)}
           </button>
         {/if}
         {#if retry.skipped.length > 0}
@@ -534,46 +579,89 @@
     <MultiExecResults command={results.command} outcomes={results.outcomes} {servers} loadShellConfig={results.loadShellConfig} />
   {/if}
 
-  <MultiExecHistory bind:this={historyView} onReuse={fillCommand} />
+  </div>
+
+  {#if view === "history"}
+    <div role="tabpanel" aria-labelledby="multi-exec-tab-history">
+      <MultiExecHistory bind:this={historyView} onReuse={reuseFromHistory} />
+    </div>
+  {/if}
 </section>
 
 <style>
-  .multi-exec { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; }
-  .toolbar { display: flex; align-items: center; gap: 10px; }
-  .toolbar h1 { margin: 0 auto 0 0; font-size: var(--font-size-2xl); }
-  .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
-  .request { display: grid; gap: 12px; }
-  fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
-  .command { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-  .command-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .alias-save { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
-  .alias-save h2 { margin: 0; font-size: var(--font-size-lg); }
-  .alias-save label { display: grid; gap: 4px; max-width: 520px; }
+  .multi-exec { container: multiexec / inline-size; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 16px; }
+  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .toolbar-text { margin-right: auto; min-width: 0; }
+  .title-row { display: flex; align-items: center; gap: 6px; }
+  .toolbar h1 { margin: 0; font-size: var(--font-size-xl); font-weight: 700; letter-spacing: -0.02em; }
+  .info { position: relative; display: inline-flex; }
+  .info-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; transition: color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out; }
+  .info-btn:hover, .info.open .info-btn { color: var(--accent); background: var(--surface-hover); }
+  .tip { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(460px, calc(100cqw - 40px)); padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); font-size: var(--font-size-sm); line-height: 1.5; font-weight: 400; visibility: hidden; opacity: 0; transform: translateY(-2px); transition: opacity var(--motion-fast) ease-out, transform var(--motion-fast) ease-out, visibility var(--motion-fast); }
+  .info:hover .tip, .info:focus-within .tip, .info.open .tip { visibility: visible; opacity: 1; transform: none; }
+  .view-tabs button { padding: 4px 12px; font-size: var(--font-size-sm); }
+  .run-pane { display: flex; flex-direction: column; gap: 10px; }
+  .run-pane[hidden] { display: none; }
+  .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); line-height: 1.45; }
+  .request { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .targets-col, .compose-col { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  @container multiexec (min-width: 880px) {
+    .request { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+  }
+  fieldset { border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); padding: 10px 12px; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; background: var(--surface); min-width: 0; }
+  /* The "Command" tab already names this card: keep the label for screen readers only. */
+  .command-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .command .prompt-field, .command .sudo { flex: 1 1 100%; }
+  .prompt-field { display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-lg); background: var(--surface-alt); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); transition: border-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
+  .prompt-field:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent); }
+  .prompt { font-family: var(--font-mono); color: var(--accent); font-weight: 700; user-select: none; }
+  .prompt-field input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding: 7px 0; font-size: var(--font-size-md); outline: none; }
+  .prompt-field input:focus-visible { box-shadow: none; }
+  .options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .option-field { flex-direction: row; align-items: center; gap: 8px; color: var(--muted); font-size: var(--font-size-sm); }
+  .option-field select { width: auto; min-width: 84px; padding-top: 4px; padding-bottom: 4px; }
+  .shell-config { min-height: 0; font-size: var(--font-size-sm); }
+  .sudo { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); max-width: 420px; }
+  .command-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; }
+  .send, .retry-bar button { display: inline-flex; align-items: center; gap: 8px; }
+  .send { padding: 5px 14px; font-size: var(--font-size-md); }
+  .alias-save { border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
+  .alias-save h2 { margin: 0; font-size: var(--font-size-lg); font-weight: 650; }
+  .alias-save label { display: grid; gap: 5px; max-width: 520px; }
   .alias-save .actions { display: flex; gap: 8px; }
   .mono { font-family: var(--font-mono); }
-  .error { margin: 0; color: var(--crit); }
-  .confirm { width: min(520px, 90vw); color: var(--text); overflow-wrap: anywhere; border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
-  .confirm p { margin: 0 0 6px; }
-  .root-warning { margin: 0 0 6px; color: var(--crit); }
-  .confirm ul { margin: 0 0 8px; padding-left: 18px; }
-  .actions { display: flex; gap: 8px; }
-  .sudo { display: grid; gap: 4px; }
-  .library { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
-  .library-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .library-head h2 { margin: 0; font-size: var(--font-size-md); font-weight: 600; }
-  .library-head input[type="search"] { min-width: 180px; }
-  .library-group { display: grid; gap: 6px; }
-  .library-group h3 { margin: 0; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .library-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .library-item { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); color: var(--text); font: inherit; font-size: var(--font-size-sm); cursor: pointer; text-align: left; }
-  .library-item:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-hover); }
-  .library-label { font-weight: 600; white-space: nowrap; }
-  .library-item code { color: var(--muted); font-size: var(--font-size-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
-  .shell-config { display: flex; align-items: center; gap: 6px; }
-  .library-entry { display: inline-flex; align-items: stretch; gap: 2px; max-width: 100%; }
-  .library-action { padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); color: var(--muted); font: inherit; cursor: pointer; }
-  .library-action:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
-  .library-action.danger:hover:not(:disabled) { border-color: var(--crit); color: var(--crit); }
-  .library-action:disabled { opacity: 0.4; cursor: default; }
+  .error { margin: 0; padding: 10px 14px; border-radius: var(--radius-lg); color: var(--crit); background: color-mix(in srgb, var(--crit) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--crit) 30%, transparent); font-size: var(--font-size-sm); }
+  .confirm { width: min(560px, 92vw); color: var(--text); overflow-wrap: anywhere; border: 1px solid var(--border-strong); border-radius: var(--radius-xl); padding: 20px 22px; background: var(--surface); box-shadow: var(--shadow-lg); }
+  .confirm::backdrop { background: color-mix(in srgb, black 45%, transparent); }
+  .confirm p { margin: 0 0 8px; }
+  .confirm code { display: inline-block; padding: 1px 7px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); font-size: var(--font-size-sm); }
+  .root-warning { margin: 0 0 8px; padding: 9px 12px; border-radius: var(--radius-md); color: var(--crit); background: color-mix(in srgb, var(--crit) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--crit) 30%, transparent); }
+  .confirm ul { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--font-size-sm); }
+  .confirm li { padding: 6px 10px; border-radius: var(--radius-md); background: var(--surface-alt); border: 1px solid var(--border); }
+  .actions { display: flex; gap: 8px; padding-top: 6px; }
+  .library { border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); min-width: 0; }
+  .library-head { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+  .library-hint { flex: 1 1 240px; min-width: 0; }
+  .library-head h2 { margin: 0; font-size: var(--font-size-md); font-weight: 650; letter-spacing: -0.01em; }
+  .search { position: relative; display: inline-flex; align-items: center; flex: 0 1 220px; min-width: 160px; color: var(--muted); }
+  .search :global(.icon) { position: absolute; left: 11px; pointer-events: none; }
+  .search input { padding-left: 32px; }
+  .library-group { display: grid; gap: 4px; }
+  .library-group h3 { margin: 0; font-size: var(--font-size-sm); font-weight: 650; color: var(--muted); }
+  .library-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; }
+  .library-entry { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-alt); transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out; }
+  .library-entry:hover { border-color: var(--accent); background: var(--surface-hover); }
+  .library-entry:has(.library-item:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .library-item { flex: 1; min-width: 0; display: grid; gap: 0; padding: 4px 8px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-lg); }
+  .library-item:focus-visible { outline: none; }
+  .library-item:disabled { cursor: default; opacity: 0.6; }
+  .library-label { font-size: var(--font-size-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .library-item code { color: var(--muted); font-size: var(--font-size-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .library-action { display: inline-flex; align-items: center; justify-content: center; width: 26px; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+  .library-action:last-child { border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }
+  .library-action:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
+  .library-action.danger:hover:not(:disabled) { color: var(--crit); }
+  .library-action:disabled { opacity: 0.35; cursor: default; }
   .retry-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .retry-bar :global(.btn-secondary) { gap: 6px; }
 </style>

@@ -43,8 +43,9 @@
     { id: "off", labelKey: "settings.appearance.motionOff" },
   ];
 
-  const FONTS: { id: FontChoice; label?: string; labelKey?: MessageKey; noteKey: MessageKey }[] = [
-    { id: "manrope", label: "Manrope", noteKey: "settings.appearance.fontDefaultNote" },
+  const FONTS: { id: FontChoice; label?: string; labelKey?: MessageKey; noteKey?: MessageKey }[] = [
+    { id: "inter-tight", label: "Inter Tight", noteKey: "settings.appearance.fontDefaultNote" },
+    { id: "manrope", label: "Manrope" },
     { id: "inter", label: "Inter", noteKey: "settings.appearance.fontNeutralNote" },
     { id: "system", labelKey: "settings.appearance.fontSystem", noteKey: "settings.appearance.fontSystemNote" },
   ];
@@ -159,11 +160,13 @@
         <label class="font-option" class:selected={font === option.id}>
           <span
             class="font-sample"
-            style:font-family={option.id === "manrope"
-              ? "var(--font-manrope)"
-              : option.id === "inter"
-                ? "var(--font-inter)"
-                : "var(--font-system)"}
+            style:font-family={option.id === "inter-tight"
+              ? "var(--font-inter-tight)"
+              : option.id === "manrope"
+                ? "var(--font-manrope)"
+                : option.id === "inter"
+                  ? "var(--font-inter)"
+                  : "var(--font-system)"}
             aria-hidden="true">Aa</span
           >
           <span class="font-text">
@@ -175,7 +178,7 @@
               onchange={() => text.setFont(option.id)}
             />
             <strong>{option.labelKey ? t(option.labelKey) : option.label}</strong>
-            <small>{t(option.noteKey)}</small>
+            {#if option.noteKey}<small>{t(option.noteKey)}</small>{/if}
           </span>
         </label>
       {/each}
@@ -228,8 +231,24 @@
     padding: 0;
     border: 0;
   }
+  fieldset + fieldset {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
   legend {
-    margin-bottom: var(--space-1);
+    float: left;
+    width: 100%;
+    margin: 0 0 var(--space-2);
+    padding: 0;
+  }
+  legend + :global(*) { clear: both; }
+  .option, .accents label, .backgrounds label, .font-option, .sizes label {
+    transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .option:hover, .accents label:hover, .backgrounds label:hover, .font-option:hover, .sizes label:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-sm);
   }
   .options {
     display: grid;
@@ -237,22 +256,29 @@
     gap: var(--space-2);
   }
   .option {
-    padding: var(--space-1);
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+    background: var(--surface);
     color: var(--text);
     cursor: pointer;
   }
-  .option.selected {
+  .option.selected,
+  .accents label.selected,
+  .backgrounds label.selected,
+  .font-option.selected {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    box-shadow: 0 0 0 1px var(--accent), var(--shadow-sm);
   }
   .swatches {
     display: flex;
-    height: 34px;
+    height: 40px;
     overflow: hidden;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
   }
   .swatch {
     flex: 1;
@@ -301,16 +327,12 @@
     font: inherit;
     cursor: pointer;
   }
-  .accents label.selected,
-  .backgrounds label.selected {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
   .accent-swatch {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     border-radius: var(--radius-full);
     background: var(--accent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, black), 0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent);
     flex-shrink: 0;
   }
   .backgrounds {
@@ -332,23 +354,20 @@
   }
   .fonts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
   .font-option {
     display: flex;
+    flex-direction: row;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
     cursor: pointer;
-  }
-  .font-option.selected {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
   }
   .font-sample {
     display: inline-flex;
@@ -405,7 +424,8 @@
   .sizes label.selected {
     border-color: var(--accent);
     color: var(--accent);
-    background: var(--surface-hover);
+    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+    box-shadow: 0 0 0 1px var(--accent);
   }
   .size-sample {
     font-weight: 700;
@@ -419,6 +439,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--app-bg);
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent);
   }
   .preview[data-bg="pattern"] {
     background-size: 18px 18px;

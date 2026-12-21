@@ -14,6 +14,7 @@
     toggleGroupSelection,
   } from "../lib/server-groups";
   import { t } from "../lib/locale";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     servers: SshServerConfig[];
@@ -148,7 +149,7 @@
               disabled={savingGroup}
               onclick={() => startRename(group)}
             >
-              ✎
+              <Icon name="edit" size={12} />
             </button>
             <button
               type="button"
@@ -158,7 +159,7 @@
               disabled={savingGroup}
               onclick={() => void handleDeleteGroup(group.id)}
             >
-              ×
+              <Icon name="close" size={12} />
             </button>
           </span>
         {/each}
@@ -193,7 +194,7 @@
       {#each candidates as server (server.id)}
         {@const blocked = blocker(server)}
         <li>
-          <label class:off={!!blocked}>
+          <label class="row" class:off={!!blocked}>
             <input
               type="checkbox"
               checked={selected.includes(server.id)}
@@ -202,8 +203,8 @@
             />
             <span class="name">{server.label}</span>
             <span class="target">{server.username}@{server.host}</span>
-            {#if server.username === "root"}<span class="hint root">root</span>{/if}
-            {#if blocked}<span class="hint">{blocked}</span>{:else if connected(server.id)}<span class="hint">{t("multiExec.terminalOpen")}</span>{/if}
+            {#if server.username === "root"}<span class="tag root">root</span>{/if}
+            {#if blocked}<span class="tag">{blocked}</span>{:else if connected(server.id)}<span class="tag live" title={t("multiExec.terminalOpen")}>{t("multiExec.terminalOpen")}</span>{/if}
           </label>
         </li>
       {/each}
@@ -259,25 +260,37 @@
 </fieldset>
 
 <style>
-  fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
-  legend { padding: 0 4px; font-weight: 600; }
+  fieldset { border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); padding: 10px 12px 12px; margin: 0; display: grid; gap: 8px; background: var(--surface); min-width: 0; align-content: start; }
+  legend { float: left; width: 100%; padding: 0; margin: 0 0 8px; font-size: var(--font-size-md); font-weight: 650; letter-spacing: -0.01em; }
+  legend + :global(*) { clear: both; }
   .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
   .group-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-  .group-chip { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
-  .group-chip.active { border-color: var(--accent); }
-  .group-toggle { border: 0; background: none; color: var(--text); padding: 3px 8px; font-size: var(--font-size-xs); font-weight: 600; cursor: pointer; }
+  .group-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-alt); overflow: hidden; transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out; }
+  .group-chip:hover { border-color: var(--border-control); }
+  .group-chip.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .group-toggle { border: 0; background: none; color: var(--text); padding: 4px 6px 4px 12px; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer; }
   .group-chip.active .group-toggle { color: var(--accent); }
   .group-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
-  .group-icon { border: 0; border-left: 1px solid var(--border); background: none; color: var(--muted); padding: 3px 6px; font-size: var(--font-size-xs); cursor: pointer; }
-  .group-icon:hover { color: var(--text); }
-  .group-editor { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .group-editor input { min-width: 180px; }
+  .group-icon { display: inline-flex; align-items: center; border: 0; background: none; color: var(--muted); padding: 0 6px; cursor: pointer; }
+  .group-icon:last-child { padding-right: 9px; }
+  .group-icon:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); }
+  .group-editor { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); }
+  .group-editor input { flex: 1 1 180px; width: auto; }
   .group-error { margin: 0; font-size: var(--font-size-sm); color: var(--crit); }
   .targets { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  .targets label { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: var(--font-size-md); }
-  .targets label.off { color: var(--muted); }
-  .target { color: var(--muted); font-size: var(--font-size-sm); }
-  .hint.root { color: var(--crit); border-color: currentColor; }
-  .hint { font-size: var(--font-size-xs); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; }
-  .selector-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .targets label.row { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-alt); color: var(--text); font-size: var(--font-size-md); font-weight: 500; cursor: pointer; transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out; }
+  .targets label.row:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+  .targets label.row:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .targets label.row:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .targets label.row input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+  .targets label.off { color: var(--muted); cursor: default; }
+  .targets label.off:hover { background: var(--surface-alt); border-color: var(--border); }
+  .name { font-weight: 600; }
+  .target { color: var(--muted); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; margin-right: auto; overflow-wrap: anywhere; }
+  .tag { font-size: var(--font-size-xs); font-weight: 600; border: 1px solid var(--border-strong); border-radius: var(--radius-full); padding: 1px 8px; color: var(--muted); }
+  .tag.root { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); background: color-mix(in srgb, var(--crit) 10%, transparent); }
+  /* Compact: a green dot, the text stays for screen readers and the tooltip. */
+  .tag.live { width: 8px; height: 8px; padding: 0; font-size: 0; border: 0; background: var(--ok); }
+  input:focus-visible ~ .tag.live { width: auto; height: auto; padding: 1px 8px; font-size: var(--font-size-xs); color: var(--text); background: transparent; border: 1px solid var(--ok); }
+  .selector-actions { display: flex; gap: 4px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border); }
 </style>

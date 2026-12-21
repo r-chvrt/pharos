@@ -138,7 +138,7 @@
   .io-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--space-3);
   }
   @container settings (max-width: 640px) {
     .io-grid {
@@ -148,17 +148,18 @@
   .io-card {
     min-width: 0;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
+    border-radius: var(--radius-lg);
+    background: var(--surface-alt);
+    padding: var(--space-4);
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-3);
   }
   .io-card legend {
-    padding: 0 6px;
+    padding: 0 var(--space-2);
     font-size: var(--font-size-sm);
-    font-weight: 600;
+    font-weight: 650;
     color: var(--text);
   }
   .skipped-title {

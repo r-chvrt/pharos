@@ -1,0 +1,77 @@
+{
+  "sources": [
+    {
+      "id": "src-1",
+      "name": "Lab Prometheus",
+      "url": "https://prometheus.example.com",
+      "enabled": true,
+      "authType": "basic",
+      "username": "reader",
+      "hasSecret": true,
+      "nodes": [
+        {
+          "instance": "node-a:9100",
+          "alias": "Node A",
+          "hidden": true,
+          "hideNetwork": true,
+          "alerts": false
+        }
+      ]
+    }
+  ],
+  "refreshIntervalSec": 30,
+  "timeRange": "6h",
+  "thresholds": {
+    "cpuWarn": 70.5,
+    "cpuCrit": 88.5,
+    "memoryWarn": 75.5,
+    "memoryCrit": 90.5,
+    "diskWarn": 85.5,
+    "diskCrit": 95.5
+  },
+  "widget": {
+    "enabled": true,
+    "mode": "metrics",
+    "showCpu": false,
+    "showMemory": false,
+    "showDisk": false,
+    "alwaysOnTop": false,
+    "locked": true,
+    "selectedNodes": ["node-a:9100"],
+    "x": 120,
+    "y": -40
+  },
+  "sshServers": [
+    {
+      "id": "ssh-1",
+      "label": "Web",
+      "host": "192.0.2.10",
+      "prometheusLabel": "node-a:9100",
+      "port": 2222,
+      "username": "deploy",
+      "authMethod": "password",
+      "keyPath": "id_ed25519",
+      "hostKeyFingerprint": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "lastKnownPort": 2222,
+      "lastKnownFingerprint": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "hasSecret": true,
+      "sftpRoots": ["~", "/srv/www"],
+      "keepaliveSec": 60,
+      "allowRoot": true,
+      "skipRootConfirm": true,
+      "allowWrites": true
+    }
+  ],
+  "transferConcurrency": 3,
+  "dockerAllowRoot": true,
+  "multiExecAllowRoot": true,
+  "commandAliases": [
+    { "id": "alias-1", "label": "Disk", "command": "df -h" }
+  ],
+  "serverGroups": [
+    { "id": "group-1", "name": "Web", "serverIds": ["ssh-1"] }
+  ],
+  "language": "pt-BR",
+  "appLock": true,
+  "multiExecHistoryDays": 7
+}

@@ -120,6 +120,7 @@ jobs:
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v3
         with:
+          draft: true
           body_path: dist/notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |

@@ -556,6 +556,7 @@ mod tests {
                 allow_root,
                 skip_root_confirm: false,
                 allow_writes: false,
+                jump_server_ids: Vec::new(),
             };
         let valid_root = mk("root", true, SshAuthMethod::Key, Some("SHA256:abc"));
         let non_root = mk("deploy", false, SshAuthMethod::Password, None);

@@ -695,6 +695,7 @@
       <SshServerForm
         bind:this={sshForm}
         server={editing === "new" ? null : editing}
+        {servers}
         onsaved={onSaved}
         oncancel={() => navigate(() => (editing = null))}
         probeNodes={snapshot?.sources.flatMap((s) => s.nodes.map((n) => ({ instance: n.instance, hostname: n.hostname, label: n.displayName }))) ?? []}
@@ -856,8 +857,8 @@
   .session-workspace { display: contents; }
   .session-workspace.hidden { display: none; }
   .modal-change-warn {
-    border: 1px solid var(--warn);
-    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+    border-radius: var(--radius-lg);
     padding: 8px 10px;
     margin: 8px 0;
     background: var(--surface-alt);
@@ -921,7 +922,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 4px 12px;
-    padding: 4px 8px;
+    padding: 3px 8px;
     border-bottom: 1px solid var(--border);
     background: var(--surface);
   }
@@ -935,30 +936,37 @@
     min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding: 3px;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-alt);
   }
   .terminal-actions {
     justify-content: flex-end;
     margin-inline-start: auto;
   }
   .tool-tabs button {
-    border: 1px solid var(--border);
-    background: var(--surface-alt);
-    color: var(--text);
+    border: 0;
+    background: transparent;
+    color: var(--muted);
     white-space: nowrap;
-    padding: 5px clamp(8px, 1vw, 12px);
-    border-radius: 6px;
+    padding: 3px clamp(10px, 1vw, 12px);
+    border-radius: var(--radius-md);
     font: inherit;
+    font-size: var(--font-size-md);
+    font-weight: 600;
     cursor: pointer;
+    transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out;
   }
   .tool-tabs button:hover {
+    color: var(--text);
     background: var(--surface-hover);
   }
   .tool-tabs button.active {
-    border-color: var(--accent);
-    color: var(--text);
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-    box-shadow: inset 0 -2px var(--accent);
+    color: var(--accent);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
   }
   .tool-panel {
     display: flex;
@@ -981,7 +989,7 @@
     z-index: 45;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: color-mix(in srgb, black 45%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -990,10 +998,10 @@
     color: var(--text);
     border: 1px solid var(--border);
     background: var(--surface);
-    border-radius: 10px;
+    border-radius: var(--radius-xl);
     padding: 18px 22px;
     max-width: 560px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--shadow-lg);
   }
   .modal h2 {
     margin: 0 0 8px;

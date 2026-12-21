@@ -193,7 +193,7 @@
     margin-top: 10px;
     padding: 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--surface-alt);
     display: flex;
     flex-direction: column;
@@ -223,8 +223,9 @@
     flex-wrap: wrap;
     padding: 8px 10px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface);
+    box-shadow: var(--shadow-sm);
   }
   .ssh-config-check {
     display: flex;
@@ -248,7 +249,7 @@
   .ssh-config-badge {
     font-size: var(--font-size-xs);
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     border: 1px solid var(--border);
     color: var(--muted);
   }
@@ -267,7 +268,7 @@
     width: 120px;
     padding: 4px 8px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface-alt);
     color: var(--text);
     font: inherit;

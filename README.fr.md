@@ -49,19 +49,21 @@ Ouvrez et gérez vos sessions dans la colonne Connexions, puis choisissez un out
 - **Commandes groupées** : une commande, un résultat par serveur, des groupes de serveurs enregistrés, la relance sur les seuls échecs, un historique local.
 - **Journal d'événements** qui liste les alertes Docker, de supervision et SSH récentes en lignes compactes.
 - **Import depuis `~/.ssh/config`** : vous relisez et cochez chaque serveur avant sa création.
+- **Serveurs de rebond (ProxyJump)** : joindre un serveur en passant par quatre autres fiches au plus, dans l'ordre. Désactivé par défaut.
 
 ### Sécurité
 
 - Mots de passe, phrases de passe et jetons sont dans le coffre du système (Gestionnaire d'identification Windows, Secret Service sous Linux), jamais dans le fichier de configuration.
-- La clé d'hôte SSH est confirmée à la première connexion, puis épinglée ; une clé différente est refusée.
+- La clé d'hôte SSH est confirmée à la première connexion, puis épinglée ; une clé différente est refusée. Derrière un rebond, chaque clé doit déjà être épinglée, et un compte root ne peut pas servir de rebond.
 - La connexion `root` est désactivée par défaut et journalisée. Les actions Docker ne sont jamais proposées sur un compte root. `sudo` s'utilise sur un serveur à la fois, avec le mot de passe saisi à chaque fois et jamais conservé.
-- Verrouillage facultatif de la console, export sans secret, ni transfert d'agent, ni X11, ni tunnel.
+- Verrouillage facultatif de la console, export sans secret, ni transfert d'agent, ni X11, ni redirection de port.
+- Mise à jour dans l'app, facultative : le paquet vient de la dernière version GitHub et n'est installé que si son SHA-256 correspond à `SHA256SUMS.txt`, après votre clic.
 
 Interface en français, anglais, espagnol, allemand, portugais du Brésil, italien et néerlandais.
 
 ## Installation
 
-Téléchargez le fichier de votre système depuis la [dernière version](https://github.com/r-chvrt/pharos/releases/latest) et vérifiez-le avec `SHA256SUMS.txt`.
+Téléchargez le fichier de votre système depuis la [dernière version](https://github.com/r-chvrt/pharos/releases/latest) et vérifiez-le avec `SHA256SUMS.txt`. Les versions suivantes peuvent être téléchargées et vérifiées depuis **Paramètres → Général**, une fois le signalement des nouvelles versions activé.
 
 | Système | Fichier | Remarques |
 |---|---|---|

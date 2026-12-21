@@ -262,6 +262,7 @@
     width: 46px;
     height: 100%;
     border: 0;
+    border-radius: 0;
     background: transparent;
     color: var(--muted);
     cursor: pointer;

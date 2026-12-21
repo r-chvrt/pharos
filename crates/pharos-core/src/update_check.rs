@@ -90,7 +90,7 @@ impl Version {
         })
     }
 
-    fn label(&self) -> String {
+    pub fn label(&self) -> String {
         let (major, minor, patch) = self.core;
         match &self.pre_release {
             Some(pre) => format!("{major}.{minor}.{patch}-{pre}"),

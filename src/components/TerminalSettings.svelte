@@ -60,13 +60,25 @@
 </div>
 
 <style>
+  .section-block > button { align-self: flex-start; }
   .terminal-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
   .terminal-settings-grid label { display: grid; gap: var(--space-1); }
   .terminal-settings-grid select, .terminal-settings-grid input[type="number"] { width: 100%; }
   .terminal-settings-grid .terminal-check { display: flex; flex-direction: row; align-items: center; align-self: end; min-height: 32px; }
   .shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin: 0; }
   .shortcut-list dt, .shortcut-list dd { margin: 0; }
-  .shortcut-list kbd { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+  .shortcut-list { align-items: center; }
+  .shortcut-list kbd {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-alt);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    font-variant-ligatures: none;
+  }
   @container settings (max-width: 640px) {
     .terminal-settings-grid, .shortcut-list { grid-template-columns: minmax(0, 1fr); }
   }

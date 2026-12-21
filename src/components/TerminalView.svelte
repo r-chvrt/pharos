@@ -357,7 +357,8 @@
     background: var(--surface-alt);
   }
   .term-alert.warn {
-    border-left: 3px solid var(--warn);
+    background: color-mix(in srgb, var(--warn) 8%, var(--surface-alt));
+    border-bottom-color: color-mix(in srgb, var(--warn) 45%, var(--border));
   }
   .term-alert p {
     margin: 4px 0 0;
@@ -385,6 +386,6 @@
   .terminal-host {
     flex: 1;
     min-height: 0;
-    padding: 6px;
+    padding: 8px 10px;
   }
 </style>

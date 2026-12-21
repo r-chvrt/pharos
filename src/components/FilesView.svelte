@@ -4,6 +4,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { formatBytes } from "../lib/format";
   import { t } from "../lib/locale";
+  import Icon from "./Icon.svelte";
   import {
     formatJsonPreview,
     formatNumberedLines,
@@ -340,7 +341,7 @@
     <div class="files-toolbar">
       <div class="file-access-controls">
         {#if canUpload}
-          <span class="ro-badge" title={t("files.uploadAllowedTitle")}>
+          <span class="ro-badge writable" title={t("files.uploadAllowedTitle")}>
             {t("files.uploadAllowed")}
           </span>
         {:else}
@@ -408,18 +409,18 @@
             <tr>
               <td class="name">
                 {#if canOpen(entry)}
-                  <button type="button" class="link" onclick={() => open(entry.path)}>📁 {entry.name}</button>
+                  <button type="button" class="link entry-label" onclick={() => open(entry.path)}><span class="entry-icon folder"><Icon name="folder" size={14} /></span>{entry.name}</button>
                 {:else if canPreview(entry)}
                   <button
                     type="button"
-                    class="link"
+                    class="link entry-label"
                     title={t("files.previewTitle", { name: entry.name })}
                     onclick={(event) => openPreview(entry, event.currentTarget)}
                   >
-                    📄 {entry.name}
+                    <span class="entry-icon"><Icon name="file" size={14} /></span>{entry.name}
                   </button>
                 {:else}
-                  <span>{entry.kind === "dir" ? "📁" : entry.kind === "symlink" ? "🔗" : "📄"} {entry.name}</span>
+                  <span class="entry-label"><span class="entry-icon" class:folder={entry.kind === "dir"}><Icon name={entry.kind === "dir" ? "folder" : entry.kind === "symlink" ? "link" : "file"} size={14} /></span>{entry.name}</span>
                 {/if}
                 {#if entry.kind === "symlink"}
                   <span class="link-target" class:outside={entry.linkAllowed === false}>
@@ -479,7 +480,7 @@
             title={t("files.closePreviewTitle")}
             onclick={dismissPreview}
           >
-            ×
+            <Icon name="close" size={14} />
           </button>
         </header>
 
@@ -531,7 +532,7 @@
       <ul class="downloads" aria-label={t("files.transfersAria")}>
         {#each myDownloads as d (d.downloadId)}
           <li class={`dl dl-${d.state}`}>
-            <span class="dl-name"><span aria-label={d.direction === "up" ? t("files.uploadDirection") : t("files.downloadDirection")}>{d.direction === "up" ? "↑" : "↓"}</span> {d.name}</span>
+            <span class="dl-name"><Icon name={d.direction === "up" ? "arrow-up" : "arrow-down"} size={13} /><span class="visually-hidden">{d.direction === "up" ? t("files.uploadDirection") : t("files.downloadDirection")}</span> {d.name}</span>
             {#if d.state === "running"}
               <progress max="100" value={progressPercent(d) ?? undefined}></progress>
             {/if}
@@ -561,19 +562,25 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px var(--space-4);
+    padding: 8px var(--space-4);
     border-bottom: 1px solid var(--border);
     background: var(--surface);
     flex-wrap: wrap;
   }
   .ro-badge {
-    border: 1px solid var(--warn);
+    border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
     color: var(--warn);
-    border-radius: 999px;
-    padding: 1px 8px;
+    border-radius: var(--radius-full);
+    padding: 2px 9px;
     font-size: var(--font-size-xs);
     font-weight: 700;
     text-transform: uppercase;
+  }
+  .ro-badge.writable {
+    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+    background: color-mix(in srgb, var(--ok) 10%, transparent);
+    color: var(--ok);
   }
   .file-access-controls {
     display: flex;
@@ -614,12 +621,18 @@
     flex: 1;
     min-height: 0;
     min-width: 0;
+    gap: 12px;
+    padding: 12px 16px 16px;
   }
   .files-table-wrap {
     flex: 1;
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
+    background: var(--surface);
   }
   .preview-panel {
     display: flex;
@@ -627,8 +640,11 @@
     flex: 0 0 auto;
     width: min(520px, 55%);
     min-height: 0;
-    border-left: 1px solid var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
     background: var(--surface);
+    overflow: hidden;
   }
   .preview-panel:focus {
     outline: 2px solid var(--focus);
@@ -639,7 +655,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 10px 14px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-alt);
   }
@@ -657,8 +673,10 @@
   }
   .preview-close {
     flex-shrink: 0;
-    padding: 0 8px;
-    font-size: var(--font-size-xl);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
     line-height: 1;
   }
   .preview-tools {
@@ -666,7 +684,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 6px 10px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border);
   }
   .preview-tools input {
@@ -687,21 +705,8 @@
   }
   .preview-state {
     margin: 0;
-    padding: 10px;
+    padding: 12px 14px;
     color: var(--muted);
-  }
-  .preview-text {
-    flex: 1;
-    min-height: 0;
-    margin: 0;
-    padding: 10px 12px;
-    overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    line-height: 1.45;
-    user-select: text;
   }
   @container files (max-width: 900px) {
     .preview-panel {
@@ -715,7 +720,7 @@
     }
     .preview-panel {
       position: absolute;
-      inset: 0;
+      inset: 12px 16px 16px;
       z-index: 5;
       width: auto;
     }
@@ -727,14 +732,28 @@
   .files-table th,
   .files-table td {
     text-align: left;
-    padding: 4px 10px;
+    padding: 7px 12px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
+  }
+  .files-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+  .files-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .files-table tbody tr:hover {
+    background: var(--surface-hover);
   }
   .files-table th button {
     border: 0;
     background: none;
-    color: var(--text);
+    color: inherit;
     font: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -742,6 +761,21 @@
   }
   .files-table .num {
     text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .entry-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .entry-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .entry-icon.folder {
+    color: var(--accent);
   }
   .name {
     white-space: normal;
@@ -772,14 +806,22 @@
   .files-empty {
     margin: auto;
     max-width: 420px;
+    padding: 20px 24px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
     text-align: center;
     color: var(--muted);
   }
   .downloads {
     list-style: none;
     margin: 0;
-    padding: 6px 10px;
+    padding: 8px 16px;
     border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: grid;
+    gap: 6px;
     max-height: 140px;
     overflow: auto;
   }
@@ -789,6 +831,9 @@
     gap: 8px;
   }
   .dl-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-weight: 600;
   }
   .dl-error .dl-label {
@@ -822,7 +867,8 @@
     min-height: 0;
     margin: 0;
     overflow: auto;
-    padding: 8px 10px;
+    padding: 10px 14px;
+    background: var(--surface-alt);
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     line-height: 1.45;

@@ -3,6 +3,7 @@
   import { countdownRemaining } from "../lib/ssh";
   import { t } from "../lib/locale";
   import type { SshServerConfig } from "../lib/types";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     server: SshServerConfig;
@@ -30,7 +31,7 @@
 
 <div class="backdrop">
   <div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="root-title" aria-describedby="root-text">
-    <h2 id="root-title"><span aria-hidden="true">⚠️</span> {t("rootConfirm.title", { label: server.label })}</h2>
+    <h2 id="root-title"><Icon name="alert" size={18} /> {t("rootConfirm.title", { label: server.label })}</h2>
     <div id="root-text">
       <p><strong>{server.username}@{server.host}:{server.port}</strong></p>
       <p>{t("rootConfirm.warning")}</p>
@@ -49,7 +50,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: color-mix(in srgb, black 60%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -58,12 +59,15 @@
   .panel {
     background: var(--surface);
     border: 3px solid var(--crit);
-    border-radius: 10px;
+    border-radius: var(--radius-xl);
     padding: 18px 22px;
     max-width: 520px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+    box-shadow: var(--shadow-lg);
   }
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0 0 8px;
     font-size: var(--font-size-xl);
     color: var(--crit);
@@ -79,13 +83,18 @@
   }
   .danger-button {
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--crit);
-    color: #fff;
+    color: var(--bg);
+    box-shadow: var(--shadow-sm);
     font: inherit;
     font-weight: 700;
     padding: 6px 12px;
     cursor: pointer;
+    transition: filter var(--motion-fast) ease-out;
+  }
+  .danger-button:hover:not(:disabled) {
+    filter: brightness(1.08);
   }
   .danger-button:disabled {
     opacity: 0.5;

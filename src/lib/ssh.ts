@@ -190,6 +190,8 @@ export interface ServerForm {
   allowRoot: boolean;
   skipRootConfirm: boolean;
   allowWrites: boolean;
+  /** Jump server ids, in connection order. */
+  jumpServerIds: string[];
 }
 
 const DEFAULT_SFTP_ROOTS = ["~", "/opt/stacks"];
@@ -212,6 +214,7 @@ export function emptyForm(): ServerForm {
     allowRoot: false,
     skipRootConfirm: false,
     allowWrites: false,
+    jumpServerIds: [],
   };
 }
 
@@ -233,6 +236,7 @@ export function formFromServer(server: SshServerConfig): ServerForm {
     allowRoot: server.allowRoot ?? false,
     skipRootConfirm: server.skipRootConfirm ?? false,
     allowWrites: server.allowWrites ?? false,
+    jumpServerIds: [...(server.jumpServerIds ?? [])],
   };
 }
 
@@ -332,7 +336,26 @@ export function formToInput(form: ServerForm): SshServerInput {
     skipRootConfirm:
       form.skipRootConfirm && form.allowRoot && form.username.trim() === ROOT_USER,
     allowWrites: form.allowWrites && form.username.trim() !== ROOT_USER,
+    jumpServerIds: [...form.jumpServerIds],
   };
+}
+
+/** Same limit as the backend (`proxy_jump::MAX_JUMPS`). */
+export const MAX_JUMPS = 4;
+
+/** Servers that can be added to the chain: not this one, not already used, never root. */
+export function jumpCandidates(servers: SshServerConfig[], ownId: string | null, chain: string[]): SshServerConfig[] {
+  if (chain.length >= MAX_JUMPS) return [];
+  return servers.filter((s) => s.id !== ownId && !chain.includes(s.id) && s.username !== ROOT_USER);
+}
+
+/** Moves one hop up (-1) or down (+1); out-of-range moves leave the chain unchanged. */
+export function moveJump(chain: string[], index: number, delta: -1 | 1): string[] {
+  const to = index + delta;
+  if (index < 0 || index >= chain.length || to < 0 || to >= chain.length) return chain;
+  const next = [...chain];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
 }
 
 /** A root login still asks for confirmation unless the server opted out. */

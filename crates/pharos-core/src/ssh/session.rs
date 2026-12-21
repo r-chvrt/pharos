@@ -44,6 +44,17 @@ impl fmt::Debug for ResolvedAuth {
     }
 }
 
+/// One intermediate SSH server of a validated jump chain (see `proxy_jump`).
+/// Its host key must be pinned: an unknown key aborts, it is never offered for trust.
+#[derive(Debug)]
+pub struct JumpHop {
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub auth: ResolvedAuth,
+    pub pinned_fingerprint: String,
+}
+
 #[derive(Debug)]
 pub struct ConnectRequest {
     pub host: String,
@@ -57,6 +68,9 @@ pub struct ConnectRequest {
     pub keepalive_sec: u16,
     /// Only then does the session get an [`UploadTarget`].
     pub allow_upload: bool,
+    /// Ordered jump chain, empty for a direct connection. Each hop only opens a
+    /// `direct-tcpip` channel to the next one: no port forwarding is exposed.
+    pub jumps: Vec<JumpHop>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,6 +165,9 @@ pub enum SshError {
     Config(String),
     #[error("protocol: {0}")]
     Protocol(String),
+    /// A jump server failed: `hop` is 1-based, `code` is that hop's error code.
+    #[error("jump_failed: {hop}: {code}")]
+    JumpFailed { hop: usize, code: String },
 }
 
 impl SshError {
@@ -165,6 +182,7 @@ impl SshError {
             Self::MissingSecret(_) => "missing_secret",
             Self::Config(_) => "config",
             Self::Protocol(_) => "protocol",
+            Self::JumpFailed { .. } => "jump_failed",
         }
     }
 
@@ -521,6 +539,7 @@ mod tests {
             rows: 24,
             keepalive_sec: 30,
             allow_upload: false,
+            jumps: Vec::new(),
         }
     }
 

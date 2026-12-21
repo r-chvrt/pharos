@@ -100,18 +100,28 @@
 
 <style>
   .results { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; gap: 6px; }
-  .results-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-md); }
   .results h2, .name { min-width: 0; max-width: 100%; }
-  .results h2 { margin: 0; font-size: var(--font-size-lg); }
+  .results h2 { margin: 0; font-size: var(--font-size-md); font-weight: 650; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .results h2 code { padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); font-size: var(--font-size-sm); font-weight: 500; }
   .export-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
-  .hint { margin: 0; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--surface); font-size: var(--font-size-sm); }
+  .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hint { margin: 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--warn) 9%, var(--surface)); font-size: var(--font-size-sm); color: var(--text); }
   .mono { font-family: var(--font-mono); }
-  details { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
-  summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; cursor: pointer; }
-  .status { font-size: var(--font-size-xs); font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; }
+  details { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
+  summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 12px; cursor: pointer; list-style: none; transition: background-color var(--motion-fast) ease-out; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: ""; width: 7px; height: 7px; flex-shrink: 0; border-right: 1.75px solid var(--muted); border-bottom: 1.75px solid var(--muted); transform: rotate(-45deg); transition: transform var(--motion-base) var(--motion-ease); }
+  details[open] > summary::before { transform: rotate(45deg); }
+  summary:hover { background: var(--surface-alt); }
+  details[open] > summary { border-bottom: 1px solid var(--border); }
+  .name { font-weight: 650; font-size: var(--font-size-md); margin-right: auto; }
+  .status { font-size: var(--font-size-xs); font-weight: 650; border-radius: var(--radius-full); padding: 2px 10px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: color-mix(in srgb, currentColor 12%, transparent); }
   .status.ok { color: var(--ok); }
   .status.error, .status.root_refused, .status.auth_failed { color: var(--crit); }
   .status.timeout, .status.unavailable { color: var(--warn); }
-  pre { margin: 8px 0; max-height: 320px; overflow: auto; padding: 8px; border-radius: 6px; background: var(--surface-alt); font-size: var(--font-size-sm); white-space: pre-wrap; word-break: break-word; }
+  details > :not(summary) { margin-left: 12px; margin-right: 12px; }
+  details > .meta { margin-top: 10px; margin-bottom: 10px; }
+  details > .btn-ghost { margin-bottom: 10px; margin-top: 0; justify-self: start; }
+  pre { margin-top: 12px; margin-bottom: 6px; max-height: 340px; overflow: auto; padding: 12px 14px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface-alt); font-size: var(--font-size-sm); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 </style>

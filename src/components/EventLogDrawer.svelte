@@ -1,6 +1,7 @@
 <script lang="ts">
   import { dateLocale, t } from "../lib/locale";
   import type { EventEntry, EventSource } from "../lib/event-log";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     open: boolean;
@@ -53,7 +54,7 @@
         {#if entries.length > 0}
           <button type="button" class="btn-ghost" onclick={confirmClear}>{t("eventLog.clearAll")}</button>
         {/if}
-        <button type="button" class="btn-ghost" aria-label={t("common.close")} onclick={onClose}>×</button>
+        <button type="button" class="btn-ghost drawer-close" aria-label={t("common.close")} onclick={onClose}><Icon name="close" size={14} /></button>
       </div>
     </header>
 
@@ -123,14 +124,25 @@
     flex-direction: column;
     background: var(--surface-alt);
     border-left: 1px solid var(--border);
-    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--shadow-lg);
   }
   dialog {
     max-width: min(420px, 90vw);
+    padding: 18px 20px;
     background: var(--surface);
     color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+  }
+  dialog::backdrop {
+    background: color-mix(in srgb, black 45%, transparent);
+  }
+  .drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
   }
   .drawer-head {
     display: flex;
@@ -162,13 +174,19 @@
     border: 1px solid var(--border);
     background: var(--surface-alt);
     color: var(--text);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     padding: 2px 10px;
     font-size: var(--font-size-xs);
     cursor: pointer;
+    transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out;
+  }
+  .filter-chip:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
   }
   .filter-chip.active {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
     color: var(--accent);
     font-weight: 600;
   }
@@ -199,6 +217,8 @@
   }
   .drawer-item.unread {
     background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
   }
   .drawer-item:hover,
   .drawer-item:focus-within {

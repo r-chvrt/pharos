@@ -3,7 +3,7 @@
 import { emit, listen } from "@tauri-apps/api/event";
 import { isTauriRuntime } from "./backend";
 
-export const FONT_CHOICES = ["manrope", "inter", "system"] as const;
+export const FONT_CHOICES = ["inter-tight", "manrope", "inter", "system"] as const;
 export type FontChoice = (typeof FONT_CHOICES)[number];
 
 export const SIZE_CHOICES = ["compact", "normal", "large", "xlarge"] as const;
@@ -13,7 +13,7 @@ export const STORAGE_KEY = "pharos.typography";
 const TYPOGRAPHY_EVENT = "pharos://typography";
 
 export function parseFontChoice(value: unknown): FontChoice {
-  return FONT_CHOICES.find((choice) => choice === value) ?? "manrope";
+  return FONT_CHOICES.find((choice) => choice === value) ?? "inter-tight";
 }
 
 export function parseSizeChoice(value: unknown): SizeChoice {
@@ -49,7 +49,7 @@ function readChoice(raw: string | null): TypographyChoice {
     const parsed = JSON.parse(raw ?? "") as Partial<TypographyChoice>;
     return { font: parseFontChoice(parsed.font), size: parseSizeChoice(parsed.size) };
   } catch {
-    return { font: "manrope", size: "normal" };
+    return { font: "inter-tight", size: "normal" };
   }
 }
 

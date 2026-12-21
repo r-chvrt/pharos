@@ -88,9 +88,9 @@
         <span class="badge demo" title={t("common.demoTitle")}>{t("common.demo")}</span>
       {/if}
     </div>
-    <div class="ranges" role="group" aria-label={t("serverMetrics.rangeAria")}>
+    <div class="segmented ranges" role="group" aria-label={t("serverMetrics.rangeAria")}>
       {#each METRICS_WINDOWS as w (w)}
-        <button type="button" class="btn-ghost" class:active={range === w} aria-pressed={range === w} onclick={() => (range = w)}>
+        <button type="button" class:active={range === w} aria-pressed={range === w} onclick={() => (range = w)}>
           {t(RANGE_LABEL[w])}
         </button>
       {/each}
@@ -139,18 +139,17 @@
 </section>
 
 <style>
-  .server-metrics { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: var(--space-3) var(--space-4); }
+  .server-metrics { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 20px; }
   .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .title { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-  .title h1 { margin: 0; font-size: var(--font-size-2xl); }
-  .badge { font-size: var(--font-size-xs); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .title h1 { margin: 0; font-size: var(--font-size-2xl); font-weight: 700; letter-spacing: -0.02em; }
+  .badge { font-size: var(--font-size-xs); padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid var(--border); color: var(--muted); }
   .badge.demo { border-color: var(--warn); color: var(--warn); }
-  .ranges { display: inline-flex; gap: 4px; }
-  .ranges .active { border-color: var(--accent); color: var(--accent); }
   .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
-  .chart { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); display: grid; gap: 6px; }
-  .chart figcaption { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--font-size-md); }
+  .chart { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); background: var(--surface); display: grid; gap: 8px; }
+  .chart figcaption { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--font-size-md); font-weight: 600; }
+  .chart .values { font-weight: 400; }
   .values { color: var(--muted); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
   .chart :global(svg) { width: 100%; height: auto; }
   .error { margin: 0; color: var(--crit); }

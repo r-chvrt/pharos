@@ -168,6 +168,7 @@ mod tests {
             allow_root: allow,
             skip_root_confirm: false,
             allow_writes: false,
+            jump_server_ids: Vec::new(),
         }
     }
 

@@ -16,6 +16,7 @@
   } from "../lib/widget";
   import type { AppConfig, FleetSnapshot, HealthStatus, Thresholds } from "../lib/types";
   import { applyLanguage, t } from "../lib/locale";
+  import Icon from "./Icon.svelte";
 
   let config = $state<AppConfig | null>(null);
   let snapshot = $state<FleetSnapshot | null>(null);
@@ -148,7 +149,7 @@
         aria-label={isLocked ? t("widget.unlockPosition") : t("widget.lockPosition")}
         onclick={toggleLock}
       >
-        {isLocked ? "🔒" : "🔓"}
+        <Icon name={isLocked ? "lock" : "unlock"} size={12} />
       </button>
       <button
         type="button"
@@ -157,7 +158,7 @@
         aria-label={t("widget.openPharos")}
         onclick={() => openFullWindow()}
       >
-        ↗
+        <Icon name="arrow-up-right" size={12} />
       </button>
       <button
         type="button"
@@ -166,7 +167,7 @@
         aria-label={t("widget.openSettings")}
         onclick={() => openFullWindow()}
       >
-        ⚙
+        <Icon name="settings" size={12} />
       </button>
     </div>
   </header>

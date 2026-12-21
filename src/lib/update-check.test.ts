@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CHECK_INTERVAL_MS, checkNow, isCheckDue, pendingUpdate, readLastCheck, readUpdateCheckEnabled, type LastCheck } from "./update-check";
+import { CHECK_INTERVAL_MS, aptCommand, checkNow, isCheckDue, pendingUpdate, readLastCheck, progressPercent, readUpdateCheckEnabled, shellQuote, type LastCheck } from "./update-check";
 
 const store = (values: Record<string, string>) => ({ getItem: (key: string) => values[key] ?? null });
 const check = (patch: Partial<LastCheck["status"]> = {}, checkedAt = 1_000): LastCheck => ({
@@ -90,5 +90,22 @@ describe("checkNow", () => {
     await pending;
     expect(values["pharos.updateCheck.last"]).toBeUndefined();
     expect(notified).toBe(false);
+  });
+});
+
+describe("in-app update helpers", () => {
+  test("apt command quotes the path for the shell", () => {
+    expect(aptCommand("/home/ana/Downloads/Pharos_0.8.0_amd64.deb")).toBe(
+      "sudo apt install '/home/ana/Downloads/Pharos_0.8.0_amd64.deb'",
+    );
+    expect(shellQuote("/tmp/it's here $(id).deb")).toBe("'/tmp/it'\\''s here $(id).deb'");
+  });
+
+  test("progress is a clamped whole percentage", () => {
+    expect(progressPercent(null)).toBe(0);
+    expect(progressPercent({ received: 5, total: 0 })).toBe(0);
+    expect(progressPercent({ received: 512, total: 1024 })).toBe(50);
+    expect(progressPercent({ received: 1023, total: 1024 })).toBe(99);
+    expect(progressPercent({ received: 2048, total: 1024 })).toBe(100);
   });
 });

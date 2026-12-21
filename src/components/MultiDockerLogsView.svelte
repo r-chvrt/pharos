@@ -313,8 +313,8 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 12px 16px;
+    gap: 12px;
+    padding: 14px 20px 20px;
   }
   .toolbar {
     display: flex;
@@ -330,11 +330,13 @@
   .title-group h1 {
     margin: 0;
     font-size: var(--font-size-2xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   .badge {
     font-size: var(--font-size-xs);
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     border: 1px solid var(--border);
     color: var(--muted);
   }
@@ -350,10 +352,11 @@
   }
   .picker {
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
+    padding: 12px 14px;
     display: grid;
-    gap: 8px;
+    gap: 10px;
     background: var(--surface);
   }
   .picker-head {
@@ -382,13 +385,19 @@
     gap: 6px;
     padding: 4px 10px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--surface-alt);
     font-size: var(--font-size-sm);
     cursor: pointer;
+    transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out;
+  }
+  .target-chip:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
   }
   .target-chip.selected {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   }
   .target-server {
     color: var(--muted);
@@ -404,14 +413,18 @@
     min-width: 220px;
     flex: 1;
   }
+  .filter-bar select {
+    width: auto;
+  }
   .log-stream {
     flex: 1;
     min-height: 220px;
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    background: var(--surface-alt);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-sm);
+    padding: 10px 12px;
+    background: var(--surface);
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     line-height: 1.45;

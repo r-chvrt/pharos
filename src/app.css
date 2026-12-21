@@ -7,6 +7,22 @@
 }
 
 @font-face {
+  font-family: "Inter Tight";
+  src: url("/fonts/InterTight-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Inter Tight";
+  src: url("/fonts/InterTight-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
   font-family: "Inter";
   src: url("/fonts/InterVariable.woff2") format("woff2");
   font-weight: 100 900;
@@ -51,10 +67,11 @@
 /* Design tokens shared by the companion and the full window.
    Font sizes are in rem so the text-size setting (html[data-font-size]) scales them. */
 :root {
+  --font-inter-tight: "Inter Tight", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-manrope: "Manrope", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-inter: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-system: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-ui: var(--font-manrope);
+  --font-ui: var(--font-inter-tight);
   --font-mono: "JetBrains Mono", Consolas, monospace;
   --font-size-2xs: 0.625rem;
   --font-size-xs: 0.6875rem;
@@ -70,10 +87,10 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
   --radius-full: 999px;
   --motion-fast: 140ms;
   --motion-base: 180ms;
@@ -81,8 +98,14 @@
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --app-bg: var(--bg);
   font-family: var(--font-ui);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
   font-size: 16px;
   line-height: var(--line-height);
+}
+
+:root[data-font="manrope"] {
+  --font-ui: var(--font-manrope);
 }
 
 :root[data-font="inter"] {
@@ -126,7 +149,8 @@
   --unknown: #475569;
   --offline: var(--crit);
   --focus: var(--accent);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.14);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08), 0 1px 1px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 10px -2px rgba(15, 23, 42, 0.08), 0 12px 24px -12px rgba(15, 23, 42, 0.12);
   --shadow-lg: 0 12px 40px rgba(15, 23, 42, 0.24);
 }
 
@@ -149,7 +173,8 @@
   --unknown: #94a3b8;
   --offline: var(--crit);
   --focus: var(--accent);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 14px -4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
@@ -172,7 +197,8 @@
   --unknown: #93a6cc;
   --offline: var(--crit);
   --focus: var(--accent);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(160, 190, 255, 0.05);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px -4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(160, 190, 255, 0.05);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
 
@@ -370,6 +396,30 @@ textarea {
   font-family: inherit;
 }
 
+/* Rayon de base : tout bouton ou zone de saisie est arrondi, même sans classe dédiée. */
+button {
+  border-radius: var(--radius-md);
+}
+
+textarea {
+  border-radius: var(--radius-md);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+  accent-color: var(--accent);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
 code {
   font-family: var(--font-mono);
   /* Paths and commands must read character by character. */
@@ -417,10 +467,11 @@ code {
 
 .segmented {
   display: inline-flex;
+  gap: 2px;
   background: var(--surface-alt);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 2px;
+  border-radius: var(--radius-lg);
+  padding: 3px;
 }
 
 .segmented button {
@@ -429,9 +480,10 @@ code {
   color: var(--muted);
   font-size: var(--font-size-xs);
   font-weight: 600;
-  padding: 3px 7px;
-  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
+  transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out;
 }
 
 .segmented button.active {
@@ -442,16 +494,17 @@ code {
 
 .icon-btn {
   border: 1px solid var(--border);
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-md);
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   font-size: var(--font-size-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .icon-btn.active {
@@ -542,7 +595,8 @@ code {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  padding: 10px var(--space-3);
+  box-shadow: var(--shadow-sm);
+  padding: 12px var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -709,23 +763,33 @@ code {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  padding: var(--space-3);
+  box-shadow: var(--shadow-md);
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .section-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
+  padding-bottom: 12px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
 }
 
 .section-head h2,
 .source-form h3 {
   margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.source-form h3 {
   font-size: var(--font-size-md);
-  font-weight: 700;
 }
 
 .source-list {
@@ -734,18 +798,23 @@ code {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .source-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-2);
-  padding: 6px var(--space-2);
+  gap: var(--space-3);
+  padding: 10px 12px;
   border-radius: var(--radius-lg);
   background: var(--surface-alt);
   border: 1px solid var(--border);
+  transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out;
+}
+
+.source-item:hover {
+  border-color: var(--border-strong);
 }
 
 .source-toggle {
@@ -777,21 +846,23 @@ code {
 .source-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
+  gap: var(--space-3);
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-alt);
 }
 
 .field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .thresholds-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 @container settings (max-width: 640px) {
@@ -803,8 +874,9 @@ code {
 label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: var(--font-size-xs);
+  gap: 5px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -815,37 +887,148 @@ label.full {
 label.checkbox-inline {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   color: var(--text);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
+  font-weight: 500;
 }
 
 input:not([type]),
 input[type="text"],
+input[type="search"],
 input[type="url"],
 input[type="password"],
 input[type="number"],
 select {
   width: 100%;
-  padding: 6px var(--space-2);
+  min-height: 34px;
+  padding: 7px 11px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-control);
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out;
+}
+
+input:not([type]):hover,
+input[type="text"]:hover,
+input[type="search"]:hover,
+input[type="url"]:hover,
+input[type="password"]:hover,
+input[type="number"]:hover,
+select:hover {
+  border-color: var(--border-strong);
+}
+
+input:not([type]):focus-visible,
+input[type="text"]:focus-visible,
+input[type="search"]:focus-visible,
+input[type="url"]:focus-visible,
+input[type="password"]:focus-visible,
+input[type="number"]:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent);
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+/* Native arrow replaced by a chevron drawn with two gradients (no image, no colour literal). */
+select {
+  appearance: none;
+  padding-right: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 52%,
+    calc(100% - 12px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* Switch: a checkbox drawn as a toggle. Only for options in Settings. */
+.settings-page :is(label.checkbox-inline, .source-toggle) > input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--radius-full);
+  background: var(--border-control);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+.settings-page :is(label.checkbox-inline, .source-toggle) > input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-base) var(--motion-ease), background-color var(--motion-fast) ease-out;
+}
+
+.settings-page :is(label.checkbox-inline, .source-toggle) > input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+
+.settings-page :is(label.checkbox-inline, .source-toggle) > input[type="checkbox"]:checked::before {
+  transform: translateX(14px);
+  background: var(--on-accent);
+}
+
+.settings-page :is(label.checkbox-inline, .source-toggle) > input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A setting: switch on the right, explanation underneath. */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-alt);
+}
+
+.setting > label.checkbox-inline {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.setting > .hint {
+  margin: 0;
+  padding-right: 48px;
 }
 
 .nodes-editor {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: var(--space-1);
+  gap: 8px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
 }
 
 .sub-title {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  color: var(--text);
 }
 
 .node-edit-row {
@@ -859,28 +1042,34 @@ select {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+  padding-top: 2px;
 }
 
 .btn-primary,
 .btn-secondary,
 .btn-ghost {
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent);
   font-size: var(--font-size-sm);
   font-weight: 600;
-  padding: 6px 10px;
+  padding: 5px 10px;
   cursor: pointer;
 }
 
 .btn-primary {
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 78%, black);
   background: var(--accent);
   color: var(--on-accent);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-secondary {
   border: 1px solid var(--border-strong);
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-ghost {
@@ -921,8 +1110,8 @@ select {
 
 .banner {
   margin: 0;
-  padding: 7px 9px;
-  border-radius: 7px;
+  padding: 9px 12px;
+  border-radius: var(--radius-lg);
   font-size: var(--font-size-sm);
   border: 1px solid var(--border);
 }
@@ -955,6 +1144,7 @@ select {
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-sm);
+  line-height: 1.45;
 }
 
 .widget-mode-group,
@@ -982,6 +1172,7 @@ select {
   color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
   padding: var(--space-2) 10px;
   display: flex;
   flex-direction: column;
@@ -1030,7 +1221,7 @@ select {
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   width: 22px;
   height: 22px;
   display: inline-flex;
@@ -1038,6 +1229,7 @@ select {
   justify-content: center;
   font-size: var(--font-size-xs);
   cursor: pointer;
+  transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out;
 }
 
 .widget-icon-btn:hover {
@@ -1065,9 +1257,14 @@ select {
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-1) 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-lg);
   background: var(--surface-alt);
   border: 1px solid var(--border);
+  transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out;
+}
+
+.widget-row:hover {
+  border-color: var(--border-strong);
 }
 
 .widget-host {
@@ -1130,7 +1327,7 @@ select {
   font-size: var(--font-size-2xs);
   font-weight: 600;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -1271,30 +1468,6 @@ select {
 .backdrop > .panel,
 dialog.modal[open] {
   animation: pharos-modal-in var(--motion-base) var(--motion-ease) both;
-}
-
-/* 6. Sliding tab underline */
-.category-tabs button,
-.tool-tabs button {
-  position: relative;
-  transition: color var(--motion-fast) ease-out;
-}
-.category-tabs button::after,
-.tool-tabs button::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  height: 2px;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: center;
-  transition: transform var(--motion-base) var(--motion-ease);
-}
-.category-tabs button.active::after,
-.tool-tabs button.active::after {
-  transform: scaleX(1);
 }
 
 /* Background propagation on full workspace */

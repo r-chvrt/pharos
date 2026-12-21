@@ -10,6 +10,36 @@ Versions 0.2.0 to 0.7.0, before the first GitHub release, are in the
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- SSH jump servers (ProxyJump, #22): a server can go through up to four other saved servers, in order, set in its server form. Each jump server and the destination need a pinned host fingerprint: behind a jump server, no key is offered for approval, and a failing jump server is named in the error. Root accounts cannot be used as jump servers, and every checked or refused chain is written to the audit log. Off by default; a backup import never brings a chain.
+- **In-app update (#24).** When the update indicator finds a newer version, **Settings → General** offers **Download and verify**. Pharos downloads the package for your installation only from the latest stable GitHub release, over HTTPS with redirects limited to GitHub, and keeps it only if its size and SHA-256 match that release's `SHA256SUMS.txt`. A wrong checksum, size, file name or address, or a package or checksum listed twice, refuses the update and deletes the file. Nothing is installed without a second click, and the file is checked again first. Windows: the installer starts, then Pharos closes. AppImage: the new file replaces the running one on the same disk, the previous one is kept as `<name>.old`, then Pharos restarts. `.deb`: the checked package is saved in Downloads with the `sudo apt install` command to copy; installation stays manual. Turning off the update indicator turns all of this off.
+
+### Fixed
+
+- Deleting a jump server removes it from all chains. Recreating or importing a server with the same ID cannot silently restore the route.
+- Downloads and installations now share a lock to prevent overlapping updates.
+
+### Changed
+
+- Switches are now limited to Settings. In the server selector, keyboard focus reveals the open terminal label next to the server.
+- UI polish: restored uniform label size, semi-bold weight and pointer cursor on action buttons, kept title-bar window controls square on hover, and arranged the four font choices in a 2×2 grid in Settings > Appearance.
+- Interface refresh, first step of the UI/UX iterations leading to 0.8: Inter Tight is now the default font (bundled with the app, SIL OFL 1.1 licence included), Manrope stays available in Settings > Appearance. A font you already chose is kept: only new installs and reset settings get Inter Tight.
+- "Run on servers" redesigned: two-column layout (servers, then command and library), command field with a prompt, send button with an icon, commands library as tiles with a filter, cleaner results and history cards. The order of the menus is unchanged.
+- "Run on servers" is more compact: the description moves into an info tooltip next to the title, and the local history now has its own "Local history" tab next to "Command" instead of sitting below the results.
+- The session tabs (Terminal, Files, Commands, Docker, Metrics) follow the new pill style.
+- Settings redesigned: pill-shaped category tabs, cards with softer shadows and borders, switches instead of checkboxes for on/off options, clearer selected states for themes, accents, backgrounds and fonts. The order of the settings is unchanged.
+- Rounded corners, shadows, inputs, buttons and focus rings are harmonised across the app.
+- Docker, Metrics, Commands and Terminal views follow the new design: rounded cards with soft shadows, pill-shaped time ranges for metrics, tinted hover and selected states, search fields no longer stretch over the full row. The terminal host-key warning no longer uses a coloured left bar.
+- Sidebar restyled without changing its layout: the active server is a raised card, rounded entries, same behaviour when collapsed.
+- Dialogs (change warning, root confirmation, event log, lock screen, Docker and Commands dialogs) share the same radii, shadows and backdrop.
+- Checked in the midnight theme, at a narrow width and in long languages. Fixed German and Brazilian Portuguese strings that were machine-translated badly, and the missing "s" unit on timeouts in German and Italian.
+- More compact "Run on servers" and session tabs: the command card fits on fewer rows (timeout, shell option and send button share a row), the library hint sits next to its title, tiles, server rows and result rows are tighter, an open terminal is shown by a green dot, and the Terminal / Files / Commands / Docker / Metrics bar is lower.
+- Uniform rounded corners: every button (primary, secondary, ghost, plain `button`) and text area now takes the shared radius token, so "Verify and send…", "Copy all", "Save (.txt)" and "Back to client" are no longer square. Remaining hard-coded pixel radii (widgets, SSH config import, badges) use the same tokens, and a test keeps new ones out.
+- Visual harmonisation: updated the Files view (icons, rounded table and preview cards), unified remaining sidebar, drawer, Docker, toast and widget icons with the shared vector set, and aligned secondary screens (multi-container logs, SSH server form, lock screen, toasts, widget and command aliases) to the new cards and shadows.
+
 ## [0.7.1] - 2026-12-13
 
 ### First GitHub Release
@@ -51,5 +81,6 @@ The interface is available in English, French, Spanish, German, Brazilian Portug
 
 Earlier versions are described in the [development history](https://github.com/r-chvrt/pharos/blob/main/CHANGELOG-HISTORY.md).
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/r-chvrt/pharos/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/r-chvrt/pharos/releases/tag/v0.7.1

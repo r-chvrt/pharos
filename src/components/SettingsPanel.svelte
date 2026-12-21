@@ -780,10 +780,10 @@
       </label>
     </div>
 
-    <label class="checkbox-inline">
+    <div class="setting"><label class="checkbox-inline">
       <input type="checkbox" checked={autostart} onchange={handleToggleAutostart} />
       <span>{t("settings.general.autostart")}</span>
-    </label>
+    </label></div>
 
     <UpdateCheckSettings />
 
@@ -797,7 +797,7 @@
     <div class="section-head"><h2>{t("settings.security.title")}</h2></div>
     <AppLockSettings />
   <form class="security-form" onsubmit={handleSaveSecurity}>
-    <div class="docker-root-setting">
+    <div class="setting">
       <label class="checkbox-inline">
         <input
           type="checkbox"
@@ -812,7 +812,7 @@
       <p class="hint">{t("settings.general.dockerAllowRootHint")}</p>
     </div>
 
-    <div class="docker-root-setting">
+    <div class="setting">
       <label class="checkbox-inline">
         <input
           type="checkbox"
@@ -844,7 +844,7 @@
       </span>
     </div>
 
-    <label class="checkbox-inline">
+    <div class="setting"><label class="checkbox-inline">
       <input
         type="checkbox"
         checked={config.widget.enabled}
@@ -852,7 +852,7 @@
           updateWidget({ enabled: (e.currentTarget as HTMLInputElement).checked })}
       />
       <span>{t("settings.widget.enable")}</span>
-    </label>
+    </label></div>
 
     <fieldset class="widget-options" disabled={!config.widget.enabled}>
     <div class="widget-mode-group">
@@ -913,7 +913,7 @@
     {/if}
 
     <div class="checkbox-row">
-      <label class="checkbox-inline">
+      <div class="setting"><label class="checkbox-inline">
         <input
           type="checkbox"
           checked={config.widget.alwaysOnTop}
@@ -921,8 +921,8 @@
             updateWidget({ alwaysOnTop: (e.currentTarget as HTMLInputElement).checked })}
         />
         <span>{t("settings.widget.alwaysOnTop")}</span>
-      </label>
-      <label class="checkbox-inline">
+      </label></div>
+      <div class="setting"><label class="checkbox-inline">
         <input
           type="checkbox"
           checked={config.widget.locked}
@@ -930,7 +930,7 @@
             updateWidget({ locked: (e.currentTarget as HTMLInputElement).checked })}
         />
         <span>{t("settings.widget.lockPosition")}</span>
-      </label>
+      </label></div>
     </div>
 
     <div class="form-actions">
@@ -960,25 +960,35 @@
     display: flex;
     gap: 2px;
     flex-wrap: wrap;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 16px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--surface-alt);
+    margin-bottom: 18px;
   }
   .category-tabs button {
     border: 0;
-    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-lg);
     background: transparent;
     color: var(--muted);
-    padding: 8px 12px;
+    padding: 7px 14px;
     font: inherit;
+    font-size: var(--font-size-md);
+    font-weight: 600;
     overflow-wrap: anywhere;
     cursor: pointer;
+    transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out;
   }
   .category-tabs button:hover {
     color: var(--text);
+    background: var(--surface-hover);
   }
   .category-tabs button.active {
     color: var(--accent);
-    border-bottom-color: var(--accent);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
   }
   .node-edit-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -996,7 +1006,12 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+  }
+  .widget-options .checkbox-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
   }
   .widget-options:disabled {
     opacity: 0.5;
@@ -1005,21 +1020,40 @@
     display: grid;
     gap: 12px;
   }
+  .security-form .form-actions {
+    padding-top: 6px;
+  }
   .nodes-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: var(--font-size-sm);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
   }
   .nodes-table th,
   .nodes-table td {
-    padding: 6px 8px;
+    padding: 10px 12px;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: middle;
   }
+  .nodes-table tbody tr:last-child th,
+  .nodes-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .nodes-table tbody tr:hover {
+    background: var(--surface-alt);
+  }
   .nodes-table thead th {
     color: var(--muted);
     font-weight: 600;
+    background: var(--surface-alt);
+  }
+  .nodes-table input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
   }
   .nodes-table th[scope="row"] {
     font-weight: 500;
@@ -1039,28 +1073,34 @@
     min-width: 0;
   }
   .server-icon {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    background: var(--surface-alt);
-    font-weight: 600;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-size: var(--font-size-sm);
+    font-weight: 650;
   }
   .inline-field {
-    display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 12px;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-alt);
+    color: var(--text);
+    font-size: var(--font-size-md);
+    font-weight: 600;
   }
-  .docker-root-setting {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 8px;
-  }
-  .docker-root-setting .hint {
-    margin: 0;
+  .inline-field select {
+    width: auto;
+    min-width: 84px;
   }
 </style>

@@ -1,9 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isTauriRuntime } from "./backend";
 
-// Opt-in update indicator: off by default, at most one check a day, nothing downloaded.
+// Opt-in update indicator: off by default, at most one check a day. A package is
+// downloaded only on request and installed only after a second click.
 
 export const UPDATE_CHECK_EVENT = "pharos:update-check";
+export const UPDATE_PROGRESS_EVENT = "pharos://update-progress";
 const ENABLED_KEY = "pharos.updateCheck.enabled";
 const LAST_KEY = "pharos.updateCheck.last";
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -82,7 +85,63 @@ export const updateApi = {
     }
     await invoke("open_release_page");
   },
+  /** Package of the running installation, or null when in-app update is not available. */
+  async packageKind(): Promise<PackageKind | null> {
+    if (!isTauriRuntime()) return null;
+    try {
+      return await invoke<PackageKind>("update_package_kind");
+    } catch {
+      return null;
+    }
+  },
+  /** Downloads the latest stable package and keeps it only if its SHA-256 matches the release. */
+  async download(): Promise<PreparedUpdate> {
+    return invoke<PreparedUpdate>("download_update");
+  },
+  /** Checks the downloaded file again, then installs it (Windows installer or AppImage). */
+  async install(): Promise<void> {
+    await invoke("install_update");
+  },
+  async openFolder(): Promise<void> {
+    await invoke("open_update_folder");
+  },
+  async onProgress(handler: (progress: UpdateProgress) => void): Promise<UnlistenFn> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<UpdateProgress>(UPDATE_PROGRESS_EVENT, (event) => handler(event.payload));
+  },
 };
+
+export type PackageKind = "windowsInstaller" | "appImage" | "deb";
+
+export interface PreparedUpdate {
+  version: string;
+  kind: PackageKind;
+  fileName: string;
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+export interface UpdateProgress {
+  received: number;
+  total: number;
+}
+
+/** Whole percentage of a download, clamped to 0–100. */
+export function progressPercent(progress: UpdateProgress | null): number {
+  if (!progress || progress.total <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.floor((progress.received / progress.total) * 100)));
+}
+
+/** Shell-quotes a path for a POSIX shell (single quotes, `'` written as `'\''`). */
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/** Command the user copies to install a verified `.deb` (installation stays manual). */
+export function aptCommand(path: string): string {
+  return `sudo apt install ${shellQuote(path)}`;
+}
 
 export interface CheckDeps {
   check: () => Promise<UpdateStatus>;

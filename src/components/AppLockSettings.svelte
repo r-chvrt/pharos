@@ -142,8 +142,14 @@
   }
   .auto-lock {
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .auto-lock select {
+    width: auto;
+    min-width: 220px;
   }
   .hint {
     margin: 0;

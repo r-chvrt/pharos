@@ -369,6 +369,9 @@ fn import_servers(
             allow_root,
             skip_root_confirm: granted(server.skip_root_confirm, |s| s.skip_root_confirm),
             allow_writes: granted(server.allow_writes, |s| s.allow_writes),
+            // Imported ids may change: a jump chain is never imported, the
+            // local one (if any) is kept and checked again at connection.
+            jump_server_ids: None,
         };
         let saved = upsert_ssh_server(&mut cfg.ssh_servers, input, secrets)
             .map_err(|e| invalid(format!("{}: {e}", server.label)))?;
@@ -623,6 +626,38 @@ mod tests {
         )
         .unwrap();
         assert!(!local.ssh_servers[0].allow_writes);
+    }
+
+    #[test]
+    fn an_imported_sheet_never_rejoins_the_chain_of_a_deleted_one() {
+        let secrets = MemorySecrets::default();
+        let mut cfg = sample();
+        let mut target = server("interne", "deploy");
+        target.jump_server_ids = vec!["arcturus".into()];
+        cfg.ssh_servers.push(target);
+        // The backup still holds the old jump sheet.
+        let doc = export_document(&cfg, ExportScope::Servers).unwrap();
+
+        crate::ssh::delete_ssh_server(&mut cfg.ssh_servers, "arcturus", &secrets).unwrap();
+        let chain = |cfg: &AppConfig| {
+            cfg.ssh_servers
+                .iter()
+                .find(|s| s.id == "interne")
+                .unwrap()
+                .jump_server_ids
+                .clone()
+        };
+        assert!(chain(&cfg).is_empty());
+
+        for mode in [ImportMode::Merge, ImportMode::Replace] {
+            let mut restored = cfg.clone();
+            apply_import(&mut restored, &doc, ExportScope::Servers, mode, &secrets).unwrap();
+            assert!(
+                restored.ssh_servers.iter().any(|s| s.id == "arcturus"),
+                "the sheet is back with the same id"
+            );
+            assert!(chain(&restored).is_empty(), "but not in the chain");
+        }
     }
 
     #[test]

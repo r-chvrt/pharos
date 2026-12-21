@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use pharos_core::ssh::russh_transport::RusshTransport;
 use pharos_core::ssh::session::{
-    ConnectRequest, ResolvedAuth, ShellInput, ShellOutput, SshError, SshTransport,
+    ConnectRequest, JumpHop, ResolvedAuth, ShellInput, ShellOutput, SshError, SshTransport,
 };
 use russh::keys::{Algorithm, HashAlg, PrivateKey, PublicKey, ssh_key::LineEnding};
 use russh::server::{self, Auth, Msg, Session};
@@ -23,6 +23,9 @@ struct TestServer {
     channels: Arc<Mutex<HashMap<ChannelId, Channel<Msg>>>>,
     sftp_channels: Arc<Mutex<Vec<ChannelId>>>,
     sftp: Option<jail::Jail>,
+    /// `direct-tcpip` targets requested through this server (jump tests).
+    forwards: Arc<Mutex<Vec<(String, u32)>>>,
+    relay_channels: Arc<Mutex<Vec<ChannelId>>>,
 }
 
 impl server::Handler for TestServer {
@@ -53,6 +56,41 @@ impl server::Handler for TestServer {
     ) -> Result<(), Self::Error> {
         self.channels.lock().unwrap().insert(channel.id(), channel);
         reply.accept().await;
+        Ok(())
+    }
+
+    /// Jump relay for tests: loopback targets only, everything else refused.
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        host_to_connect: &str,
+        port_to_connect: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: server::ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.forwards
+            .lock()
+            .unwrap()
+            .push((host_to_connect.to_string(), port_to_connect));
+        let port = u16::try_from(port_to_connect).ok();
+        let socket = match (host_to_connect, port) {
+            ("127.0.0.1", Some(port)) => tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .ok(),
+            _ => None,
+        };
+        let Some(mut socket) = socket else {
+            reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
+            return Ok(());
+        };
+        self.relay_channels.lock().unwrap().push(channel.id());
+        reply.accept().await;
+        tokio::spawn(async move {
+            let mut stream = channel.into_stream();
+            let _ = tokio::io::copy_bidirectional(&mut stream, &mut socket).await;
+        });
         Ok(())
     }
 
@@ -118,8 +156,10 @@ impl server::Handler for TestServer {
         data: &[u8],
         session: &mut Session,
     ) -> Result<(), Self::Error> {
-        if self.sftp_channels.lock().unwrap().contains(&channel) {
-            return Ok(()); // handled by the SFTP subsystem stream
+        if self.sftp_channels.lock().unwrap().contains(&channel)
+            || self.relay_channels.lock().unwrap().contains(&channel)
+        {
+            return Ok(()); // handled by the SFTP subsystem or the jump relay stream
         }
         if data == b"exit\n" {
             session.exit_status_request(channel, 7)?;
@@ -188,6 +228,8 @@ async fn start_server_with(sftp: Option<jail::Jail>) -> Fixture {
         channels: Arc::new(Mutex::new(HashMap::new())),
         sftp_channels: Arc::new(Mutex::new(Vec::new())),
         sftp: sftp.clone(),
+        forwards: Arc::new(Mutex::new(Vec::new())),
+        relay_channels: Arc::new(Mutex::new(Vec::new())),
     };
     let config = Arc::new(server::Config {
         keys: vec![host_key],
@@ -233,6 +275,7 @@ fn request(fx: &Fixture, auth: ResolvedAuth, pinned: Option<String>) -> ConnectR
         rows: 30,
         keepalive_sec: 30,
         allow_upload: false,
+        jumps: Vec::new(),
     }
 }
 
@@ -317,6 +360,7 @@ async fn unreachable_host_is_reported() {
             rows: 24,
             keepalive_sec: 0,
             allow_upload: false,
+            jumps: Vec::new(),
         })
         .await
         .unwrap_err();
@@ -1134,4 +1178,128 @@ async fn explicit_upload_is_the_only_possible_write() {
     }
     assert_eq!(jail.writes.load(Ordering::SeqCst), 0);
     std::fs::remove_dir_all(local).unwrap();
+}
+
+fn hop(fx: &Fixture, auth: ResolvedAuth, pinned: &str) -> JumpHop {
+    JumpHop {
+        host: "127.0.0.1".into(),
+        port: fx.port,
+        username: "deploy".into(),
+        auth,
+        pinned_fingerprint: pinned.into(),
+    }
+}
+
+#[tokio::test]
+async fn shell_through_two_jump_servers() {
+    let first = start_server().await;
+    let second = start_server().await;
+    let target = start_server().await;
+    let mut req = request(&target, password("good-pass"), Some(target.host_fp.clone()));
+    req.jumps = vec![
+        hop(&first, password("good-pass"), &first.host_fp),
+        hop(
+            &second,
+            ResolvedAuth::Key {
+                path: second.key_dir.join("id_test"),
+                passphrase: None,
+            },
+            &second.host_fp,
+        ),
+    ];
+    let mut pipe = RusshTransport.open_shell(req).await.unwrap();
+    recv_until(
+        &mut pipe.output,
+        |o| matches!(o, ShellOutput::Data(d) if d.windows(7).any(|w| w == b"welcome")),
+    )
+    .await;
+    pipe.input
+        .send(ShellInput::Data(b"via\n".to_vec()))
+        .await
+        .unwrap();
+    recv_until(
+        &mut pipe.output,
+        |o| matches!(o, ShellOutput::Data(d) if d.windows(3).any(|w| w == b"VIA")),
+    )
+    .await;
+    // Each hop only opened a channel to the next one, nothing else.
+    assert_eq!(
+        *first.server.forwards.lock().unwrap(),
+        vec![("127.0.0.1".to_string(), u32::from(second.port))]
+    );
+    assert_eq!(
+        *second.server.forwards.lock().unwrap(),
+        vec![("127.0.0.1".to_string(), u32::from(target.port))]
+    );
+    assert!(target.server.forwards.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn probe_through_jump_returns_destination_fingerprint() {
+    let jump = start_server().await;
+    let target = start_server().await;
+    let mut req = request(&target, password("good-pass"), Some(target.host_fp.clone()));
+    req.jumps = vec![hop(&jump, password("good-pass"), &jump.host_fp)];
+    assert_eq!(RusshTransport.probe(req).await.unwrap(), target.host_fp);
+}
+
+#[tokio::test]
+async fn jump_with_wrong_pin_aborts_before_destination() {
+    let jump = start_server().await;
+    let target = start_server().await;
+    let mut req = request(&target, password("good-pass"), Some(target.host_fp.clone()));
+    req.jumps = vec![hop(&jump, password("good-pass"), &target.host_fp)];
+    let err = RusshTransport.probe(req).await.unwrap_err();
+    assert_eq!(
+        err,
+        SshError::JumpFailed {
+            hop: 1,
+            code: "jump_host_key".into()
+        }
+    );
+    // A hop key problem is never offered for trust like a destination key.
+    assert_eq!(err.view().fingerprint, None);
+    assert!(jump.server.forwards.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn jump_with_wrong_password_aborts() {
+    let jump = start_server().await;
+    let target = start_server().await;
+    let mut req = request(&target, password("good-pass"), Some(target.host_fp.clone()));
+    req.jumps = vec![hop(&jump, password("bad"), &jump.host_fp)];
+    let err = RusshTransport.probe(req).await.unwrap_err();
+    assert_eq!(
+        err,
+        SshError::JumpFailed {
+            hop: 1,
+            code: "auth_rejected".into()
+        }
+    );
+    assert!(jump.server.forwards.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn destination_key_is_still_checked_behind_a_jump() {
+    let jump = start_server().await;
+    let target = start_server().await;
+    let mut req = request(&target, password("good-pass"), None);
+    req.jumps = vec![hop(&jump, password("good-pass"), &jump.host_fp)];
+    let err = RusshTransport.probe(req).await.unwrap_err();
+    assert_eq!(
+        err,
+        SshError::HostKeyUnknown {
+            fingerprint: target.host_fp.clone()
+        }
+    );
+}
+
+#[tokio::test]
+async fn refused_relay_is_a_jump_error() {
+    let jump = start_server().await;
+    let mut req = request(&jump, password("good-pass"), Some(jump.host_fp.clone()));
+    req.host = "192.0.2.1".into();
+    req.jumps = vec![hop(&jump, password("good-pass"), &jump.host_fp)];
+    let err = RusshTransport.probe(req).await.unwrap_err();
+    assert!(matches!(err, SshError::Unreachable(_)), "{err:?}");
 }

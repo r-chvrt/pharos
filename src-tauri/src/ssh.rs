@@ -13,11 +13,12 @@ use pharos_core::ssh::docker_exec::{
     self, ContainerAction, DockerLogs, DockerSshError, RemoteExec, SshContainer,
 };
 use pharos_core::ssh::multi_exec::{self, ExecSource, MultiExecError, ServerOutcome, Target};
+use pharos_core::ssh::proxy_jump::JumpRoute;
 use pharos_core::ssh::root::{
     ROOT_CONFIRM_DELAY, RootGate, append_audit, authorize_connection, check_root_policy, is_root,
 };
 use pharos_core::ssh::session::{
-    ConnectRequest, ResolvedAuth, SessionEvent, SshError, SshErrorView, decode_input,
+    ConnectRequest, JumpHop, ResolvedAuth, SessionEvent, SshError, SshErrorView, decode_input,
 };
 use pharos_core::ssh::session::{SessionEventKind, SessionLookup, SessionState, SessionTarget};
 use pharos_core::ssh::sftp::{
@@ -163,13 +164,8 @@ fn find_server(state: &AppState, server_id: &str) -> Result<SshServerConfig, Ssh
         .ok_or_else(|| SshError::Config("server_not_found".into()))
 }
 
-fn build_request(
-    state: &AppState,
-    server: SshServerConfig,
-    cols: u16,
-    rows: u16,
-) -> Result<ConnectRequest, SshError> {
-    let allow_upload = server.may_upload();
+/// Password or key of a sheet, with its stored secret (keyring).
+fn resolve_auth(state: &AppState, server: &SshServerConfig) -> Result<ResolvedAuth, SshError> {
     let secret = if server.has_secret {
         state
             .secrets
@@ -178,7 +174,7 @@ fn build_request(
     } else {
         None
     };
-    let auth = match server.auth_method {
+    Ok(match server.auth_method {
         SshAuthMethod::Password => ResolvedAuth::Password(
             secret.ok_or_else(|| SshError::MissingSecret("password_missing".into()))?,
         ),
@@ -193,7 +189,58 @@ fn build_request(
                 passphrase: secret,
             }
         }
-    };
+    })
+}
+
+/// Jump chain of a sheet, checked against the current sheets at every
+/// connection and audited (outcome only). An invalid chain aborts: never a
+/// silent direct connection.
+fn resolve_jumps(state: &AppState, server: &SshServerConfig) -> Result<Vec<JumpHop>, SshError> {
+    let route = JumpRoute::of(server);
+    if route.jump_server_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let servers = state
+        .config
+        .lock()
+        .map_err(|_| SshError::Config("config_lock".into()))?
+        .ssh_servers
+        .clone();
+    let audit_log = state.config_path.with_file_name("audit.log");
+    let hops = route
+        .prepare(server, &servers, &audit_log)
+        .map_err(|e| SshError::Config(e.to_string()))?;
+    hops.into_iter()
+        .enumerate()
+        .map(|(index, hop)| {
+            let jump_err = |err: SshError| SshError::JumpFailed {
+                hop: index + 1,
+                code: err.code().to_string(),
+            };
+            Ok(JumpHop {
+                host: hop.host.clone(),
+                port: hop.port,
+                username: hop.username.clone(),
+                auth: resolve_auth(state, hop).map_err(jump_err)?,
+                // `prepare` refuses a hop without a valid pin.
+                pinned_fingerprint: hop
+                    .host_key_fingerprint
+                    .clone()
+                    .ok_or_else(|| SshError::Config("ssh_jump_pin".into()))?,
+            })
+        })
+        .collect()
+}
+
+fn build_request(
+    state: &AppState,
+    server: SshServerConfig,
+    cols: u16,
+    rows: u16,
+) -> Result<ConnectRequest, SshError> {
+    let allow_upload = server.may_upload();
+    let jumps = resolve_jumps(state, &server)?;
+    let auth = resolve_auth(state, &server)?;
     Ok(ConnectRequest {
         host: server.host,
         port: server.port,
@@ -204,6 +251,7 @@ fn build_request(
         rows: rows.clamp(2, 500),
         keepalive_sec: server.keepalive_sec,
         allow_upload,
+        jumps,
     })
 }
 

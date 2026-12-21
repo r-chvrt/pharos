@@ -8,6 +8,7 @@
   import type { UpdateStatus } from "../lib/update-check";
   import { serverInitials, type ServerIcons } from "../lib/server-icons";
   import { t } from "../lib/locale";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     servers: SshServerConfig[];
@@ -94,7 +95,7 @@
       title={collapsed ? t("full.expand") : t("full.collapse")}
       onclick={toggleSidebar}
     >
-      {collapsed ? "»" : "«"}
+      <Icon name={collapsed ? "chevrons-right" : "chevrons-left"} size={14} />
     </button>
   </header>
   {#if !isTauriRuntime() && !collapsed}
@@ -146,7 +147,7 @@
             onclick={() => onEditServer(server)}
             title={t("full.sshSettingsTitle")}
             aria-label={t("full.sshSettingsAria", { label: server.label })}
-          >⚙</button>
+          ><Icon name="settings" size={14} /></button>
         {/if}
         {#if open}
           <div class="server-actions">
@@ -156,8 +157,8 @@
               aria-label={`${t(live ? "full.disconnect" : "full.reconnect")} · ${server.label}`}
               title={t(live ? "full.disconnect" : "full.reconnect")}
               onclick={() => live ? onDisconnect(server.id) : onReconnect(server.id)}
-            >{collapsed ? (live ? "⏻" : "↻") : t(live ? "full.disconnect" : "full.reconnect")}</button>
-            <button type="button" class="btn-ghost" aria-label={t("full.closeSessionAria", { label: server.label })} title={t("full.closeSessionTitle")} onclick={(event) => closeSession(server.id, event)}>×</button>
+            >{#if collapsed}<Icon name={live ? "power" : "refresh"} size={13} />{:else}{t(live ? "full.disconnect" : "full.reconnect")}{/if}</button>
+            <button type="button" class="btn-ghost" aria-label={t("full.closeSessionAria", { label: server.label })} title={t("full.closeSessionTitle")} onclick={(event) => closeSession(server.id, event)}><Icon name="close" size={13} /></button>
           </div>
         {/if}
       </li>
@@ -172,7 +173,7 @@
     title={t("full.addServerAria")}
     onclick={() => onEditServer(null)}
   >
-    {collapsed ? "+" : t("full.addServer")}
+    {#if collapsed}<Icon name="plus" size={14} />{:else}{t("full.addServer")}{/if}
   </button>
 
   <button
@@ -183,7 +184,7 @@
     title={t("full.multiExecAria")}
     onclick={onOpenMultiExec}
   >
-    {collapsed ? "⇶" : t("full.multiExec")}
+    {#if collapsed}<Icon name="send" size={14} />{:else}{t("full.multiExec")}{/if}
   </button>
 
   <button
@@ -194,7 +195,7 @@
     title={t("docker.multiLogsTitle")}
     onclick={onOpenMultiLogs}
   >
-    {collapsed ? "▤" : t("docker.multiLogsNav")}
+    {#if collapsed}<Icon name="logs" size={14} />{:else}{t("docker.multiLogsNav")}{/if}
   </button>
 
   <footer class="sidebar-footer">
@@ -206,7 +207,7 @@
         title={t("update.badgeTitle", { latest: availableUpdate.latest, current: availableUpdate.current })}
         onclick={onOpenRelease}
       >
-        <span class="update-dot" aria-hidden="true">↑</span>
+        <span class="update-dot" aria-hidden="true"><Icon name="arrow-up" size={14} /></span>
         {#if !collapsed}<span>{t("update.badge", { latest: availableUpdate.latest })}</span>{/if}
       </button>
     {/if}
@@ -218,7 +219,7 @@
       title={t("eventLog.title")}
       onclick={onToggleEventLog}
     >
-      <span aria-hidden="true">🔔</span>
+      <Icon name="bell" size={15} />
       {#if !collapsed}<span>{t("eventLog.button")}</span>{/if}
       {#if eventUnread > 0}
         <span class="event-badge">{eventUnread}</span>
@@ -232,7 +233,7 @@
       title={t("full.settings")}
       onclick={onOpenSettings}
     >
-      <span aria-hidden="true">⚙</span>
+      <Icon name="settings" size={15} />
       {#if !collapsed}<span>{t("full.settings")}</span>{/if}
     </button>
   </footer>
@@ -245,7 +246,7 @@
     justify-content: center;
     width: 16px;
     height: 16px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--warn);
     color: var(--bg);
     font-size: var(--font-size-xs);
@@ -288,6 +289,10 @@
   }
   .icon-button {
     min-width: 32px;
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .server-list {
     flex: 1 1 auto;
@@ -305,10 +310,10 @@
   li {
     position: relative;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     padding: 8px 10px 8px 12px;
     background: transparent;
-    transition: background 0.12s ease;
+    transition: background var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out;
   }
   .sidebar:not(.collapsed) li[data-link] {
     --server-edit-size: 24px;
@@ -321,6 +326,9 @@
   .server-edit {
     position: relative;
     place-self: start end;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: var(--server-edit-size);
     height: var(--server-edit-size);
     padding: 0;
@@ -329,7 +337,8 @@
     background: var(--surface);
   }
   li.active {
-    background: var(--surface-hover);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border);
   }
   /* Connection bar: green when connected, amber while connecting, red otherwise. */
   li[data-link]::before,
@@ -383,7 +392,7 @@
     min-width: 0;
     padding: 2px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -398,7 +407,14 @@
     background: var(--surface);
   }
   li.active .server-open {
-    background: var(--surface-hover);
+    background: transparent;
+  }
+  .sidebar.collapsed li.active {
+    box-shadow: none;
+  }
+  .sidebar.collapsed li.active:not(.root) .server-open {
+    background: var(--surface);
+    box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border);
   }
   .sidebar.collapsed li[data-link] .server-open::before {
     left: -5px;
@@ -419,8 +435,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
     color: var(--text);
     font-size: var(--font-size-xl);
     font-weight: 600;
@@ -431,6 +448,11 @@
   }
   .add-server {
     margin: 0 8px 8px;
+  }
+  .sidebar.collapsed .add-server {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .settings-link {
     position: relative;
@@ -456,6 +478,8 @@
     justify-content: center;
   }
   .update-dot {
+    display: inline-flex;
+    align-items: center;
     font-weight: 700;
   }
   .settings-link[aria-current="page"],
@@ -502,6 +526,11 @@
     gap: 0;
     margin-top: 2px;
   }
+  .server-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
   .sidebar.collapsed .server-actions button {
     min-width: 24px;
     min-height: 24px;
@@ -515,7 +544,7 @@
     margin-left: auto;
     min-width: 18px;
     padding: 0 5px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--accent);
     color: var(--bg);
     font-size: var(--font-size-xs);

@@ -7,4 +7,5 @@ pub mod models;
 pub mod prometheus;
 pub mod ssh;
 pub mod update_check;
+pub mod update_package;
 pub mod window_geometry;

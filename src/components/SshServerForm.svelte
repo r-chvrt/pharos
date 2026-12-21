@@ -6,6 +6,8 @@
     emptyForm,
     fingerprintAfterEdit,
     formFromServer,
+    jumpCandidates,
+    moveJump,
     formToInput,
     secretLabel,
     sshApi,
@@ -23,14 +25,15 @@
 
   interface Props {
     server: SshServerConfig | null;
+    /** All saved servers, to build the jump chain. */
+    servers?: SshServerConfig[];
     onsaved: (config: AppConfig, serverId: string | null) => void;
     oncancel: () => void;
     /** Nodes of the current snapshot, offered as probe values. */
     probeNodes?: { instance: string; hostname?: string; label: string }[];
   }
 
-  let { server, onsaved, oncancel, probeNodes = [] }: Props = $props();
-
+  let { server, servers = [], onsaved, oncancel, probeNodes = [] }: Props = $props();
 
   let form = $state<ServerForm>(emptyForm());
 
@@ -43,6 +46,15 @@
   let editor: HTMLFormElement;
   let dirty = $state(false);
   let problem = $state<ReturnType<typeof validateForm>>(null);
+
+  const jumpOptions = $derived(jumpCandidates(servers, form.id, form.jumpServerIds));
+  const jumpLabel = (id: string) => servers.find((s) => s.id === id)?.label ?? id;
+  const jumpUnpinned = (id: string) => !servers.find((s) => s.id === id)?.hostKeyFingerprint;
+
+  function setJumps(chain: string[]) {
+    form.jumpServerIds = chain;
+    dirty = true;
+  }
 
   export function hasChanges() {
     return dirty;
@@ -322,6 +334,44 @@
     </div>
   {/if}
 
+  <fieldset>
+    <legend>{t("servers.jumpLegend")}</legend>
+    {#if form.jumpServerIds.length === 0}
+      <p class="hint">{t("servers.jumpNone")}</p>
+    {:else}
+      <ol class="jump-chain">
+        {#each form.jumpServerIds as id, index (id)}
+          <li>
+            <span class="jump-name">{jumpLabel(id)}</span>
+            {#if jumpUnpinned(id)}<span class="hint warn">{t("servers.jumpNoPin")}</span>{/if}
+            <button type="button" class="btn-ghost" disabled={index === 0} aria-label={t("servers.jumpUp", { label: jumpLabel(id) })} title={t("servers.jumpUp", { label: jumpLabel(id) })} onclick={() => setJumps(moveJump(form.jumpServerIds, index, -1))}>↑</button>
+            <button type="button" class="btn-ghost" disabled={index === form.jumpServerIds.length - 1} aria-label={t("servers.jumpDown", { label: jumpLabel(id) })} title={t("servers.jumpDown", { label: jumpLabel(id) })} onclick={() => setJumps(moveJump(form.jumpServerIds, index, 1))}>↓</button>
+            <button type="button" class="btn-ghost danger" aria-label={t("servers.jumpRemove", { label: jumpLabel(id) })} title={t("servers.jumpRemove", { label: jumpLabel(id) })} onclick={() => setJumps(form.jumpServerIds.filter((j) => j !== id))}>✕</button>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+    {#if jumpOptions.length > 0}
+      <label>
+        {t("servers.jumpAdd")}
+        <select
+          value=""
+          onchange={(event) => {
+            const id = event.currentTarget.value;
+            event.currentTarget.value = "";
+            if (id) setJumps([...form.jumpServerIds, id]);
+          }}
+        >
+          <option value="" disabled>{t("servers.jumpChoose")}</option>
+          {#each jumpOptions as option (option.id)}
+            <option value={option.id}>{option.label} ({option.username}@{option.host})</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    <p class="hint">{t("servers.jumpHint")}</p>
+  </fieldset>
+
   <label>
     {t("servers.prometheusLabel")}
     <input bind:value={form.prometheusLabel} {...validation("prometheusLabel")} list="ssh-probe-options" maxlength="128" autocomplete="off" spellcheck="false" />
@@ -402,32 +452,44 @@
     width: 36px;
     height: 36px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     background: var(--surface-alt);
     color: var(--text);
     font: inherit;
     font-size: var(--font-size-xl);
     font-weight: 600;
     cursor: pointer;
+    transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out;
+  }
+  .icon-picker button:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
   }
   .icon-picker button.selected {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
     box-shadow: 0 0 0 1px var(--accent);
   }
   .ssh-form {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
     max-width: 100%;
     min-height: 0;
-    padding: var(--space-4);
+    padding: 16px 20px 24px;
     overflow: auto;
+  }
+  .ssh-form > * {
+    width: 100%;
+    max-width: 820px;
   }
   h2 {
     margin: 0 0 4px;
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-2xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   .grid {
     display: grid;
@@ -455,7 +517,7 @@
     font: inherit;
     padding: 6px 8px;
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--text);
   }
@@ -464,8 +526,21 @@
     flex-direction: column;
     gap: 8px;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
+    background: var(--surface);
+    padding: 14px 16px;
+  }
+  legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 6px;
+    font-weight: 650;
+    color: var(--text);
+  }
+  legend + :global(*) {
+    clear: both;
   }
   .hint {
     margin: 0;
@@ -474,8 +549,9 @@
   }
   .root-warning {
     border: 2px solid var(--crit);
-    border-radius: 8px;
-    padding: 8px 12px;
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--crit) 8%, var(--surface));
+    padding: 10px 14px;
   }
   .root-warning p {
     margin: 6px 0 0;
@@ -490,8 +566,9 @@
   }
   .form-error-box {
     border: 1px solid var(--crit);
-    border-radius: 8px;
-    padding: 8px 12px;
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--crit) 8%, var(--surface));
+    padding: 10px 14px;
     display: grid;
     gap: 4px;
   }
@@ -512,8 +589,9 @@
   }
   .form-warn {
     border: 1px solid var(--warn);
-    border-radius: 8px;
-    padding: 8px 12px;
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+    padding: 10px 14px;
   }
   .form-warn p {
     margin: 0 0 6px;
@@ -526,5 +604,20 @@
   }
   .spacer {
     flex: 1 1 auto;
+  }
+  .jump-chain {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 20px;
+  }
+  .jump-chain li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .jump-name {
+    font-weight: 600;
   }
 </style>

@@ -566,6 +566,7 @@ pub fn run() {
             app.manage(ssh::Console::default());
             app.manage(pharos_core::app_lock::AppLock::new(config.app_lock));
             app.manage(multi_exec_history::MultiExecHistory::new(&config_dir));
+            app.manage(update_check::UpdateState::default());
             app.manage(AppState {
                 config_path,
                 config: Mutex::new(config),
@@ -817,6 +818,10 @@ pub fn run() {
             multi_exec_export::export_multi_exec_results,
             update_check::check_for_update,
             update_check::open_release_page,
+            update_check::update_package_kind,
+            update_check::download_update,
+            update_check::install_update,
+            update_check::open_update_folder,
             upsert_source,
             delete_source,
             save_widget_settings,

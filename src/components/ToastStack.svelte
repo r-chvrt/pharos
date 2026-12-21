@@ -2,6 +2,7 @@
   import { alertBody, alertTitle, type ContainerAlert } from "../lib/docker-alerts";
   import { toasts, dismiss } from "../lib/toasts";
   import { t } from "../lib/locale";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     alerts: ContainerAlert[];
@@ -46,9 +47,9 @@
 <section class="toast-stack" aria-label={t("common.notifications")}>
   {#each $toasts as toast (toast.id)}
     <div class={["toast", { error: toast.kind === "error" }]} {@attach toast.kind === "success" ? expire(toast.id) : undefined}>
-      <strong aria-hidden="true">{toast.kind === "error" ? "!" : "✓"}</strong>
+      <span class="toast-icon" aria-hidden="true"><Icon name={toast.kind === "error" ? "alert" : "check"} size={15} /></span>
       <span role={toast.kind === "error" ? "alert" : "status"}>{toast.text}</span>
-      <button type="button" class="btn-ghost" onclick={() => dismiss(toast.id)} aria-label={t("common.close")}>×</button>
+      <button type="button" class="btn-ghost toast-close" onclick={() => dismiss(toast.id)} aria-label={t("common.close")}><Icon name="close" size={13} /></button>
     </div>
   {/each}
   {#if alerts.length > 0}
@@ -100,8 +101,8 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-left: 4px solid var(--ok);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 12%, transparent);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-md);
   }
   .toast {
     display: grid;
@@ -110,10 +111,10 @@
     gap: 10px;
     padding: 8px 6px 8px 12px;
   }
-  .toast strong { color: var(--ok); }
+  .toast-icon { display: inline-flex; align-items: center; color: var(--ok); }
   .toast.error { border-left-color: var(--crit); }
-  .toast.error strong { color: var(--crit); }
-  .toast button { font-size: var(--font-size-lg); }
+  .toast.error .toast-icon { color: var(--crit); }
+  .toast-close { display: inline-flex; align-items: center; justify-content: center; padding: 4px; }
   .docker-alerts,
   .docker-alerts-list {
     display: grid;
@@ -146,7 +147,7 @@
     gap: 6px;
   }
   .docker-alerts-foot {
-    background: var(--surface);
+    background: transparent;
     display: flex;
     justify-content: flex-end;
   }

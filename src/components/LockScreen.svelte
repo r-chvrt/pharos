@@ -77,7 +77,7 @@
     z-index: 50;
     display: grid;
     place-items: center;
-    background: var(--bg);
+    background: var(--app-bg);
   }
   .lock-card {
     width: min(340px, calc(100% - 32px));
@@ -85,12 +85,20 @@
     gap: 10px;
     padding: 24px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
     background: var(--surface);
   }
   .lock-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     color: var(--accent);
-    font-size: 22px;
+    font-size: var(--font-size-2xl);
   }
   h1 {
     margin: 0;

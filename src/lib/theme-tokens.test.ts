@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "../..");
@@ -153,13 +153,14 @@ describe("design tokens", () => {
 describe("bundled fonts", () => {
   test("woff2 files and their OFL licences are shipped, nothing is fetched", () => {
     const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]!);
-    expect(urls).toHaveLength(7);
+    expect(urls).toHaveLength(9);
     for (const url of urls) {
       expect(url.startsWith("/fonts/")).toBe(true);
       const bytes = readFileSync(resolve(root, `public${url}`));
       expect(bytes.subarray(0, 4).toString("latin1")).toBe("wOF2");
     }
     for (const licence of [
+      "OFL-InterTight.txt",
       "OFL-Manrope.txt",
       "OFL-Inter.txt",
       "OFL-JetBrainsMono.txt",
@@ -172,16 +173,93 @@ describe("bundled fonts", () => {
   });
 
   test("system fonts remain as fallbacks", () => {
+    expect(css).toMatch(/--font-inter-tight: "Inter Tight", "Segoe UI Variable", "Segoe UI"/);
     expect(css).toMatch(/--font-manrope: "Manrope", "Segoe UI Variable", "Segoe UI"/);
     expect(css).toMatch(/--font-inter: "Inter", "Segoe UI Variable", "Segoe UI"/);
     expect(css).toMatch(/--font-mono: "JetBrains Mono", Consolas/);
   });
 
-  test("Manrope is the default and the text size setting scales rem tokens", () => {
-    expect(css).toMatch(/--font-ui: var\(--font-manrope\)/);
+  test("Inter Tight is the default and the text size setting scales rem tokens", () => {
+    expect(css).toMatch(/--font-ui: var\(--font-inter-tight\)/);
+    expect(css).toMatch(/:root\[data-font="manrope"\]/);
     expect(css).toMatch(/:root\[data-font="inter"\]/);
     expect(css).toMatch(/:root\[data-font-size="compact"\]/);
     expect(css).toMatch(/:root\[data-font-size="xlarge"\]/);
     expect(css).toMatch(/--font-size-md: 0\.8125rem/);
   });
+});
+
+describe("rounded corners", () => {
+  test("every button and button class gets a radius token", () => {
+    expect(css).toMatch(/\nbutton \{\s*border-radius: var\(--radius-md\);/);
+    expect(css).toMatch(/\.btn-primary,\s*\.btn-secondary,\s*\.btn-ghost \{[^}]*border-radius: var\(--radius-md\)/);
+  });
+
+  test("no stylesheet hard-codes a pixel radius", () => {
+    const dir = resolve(root, "src/components");
+    const sources = [css, ...readdirSync(dir).filter((f) => f.endsWith(".svelte")).map((f) => readFileSync(resolve(dir, f), "utf8"))];
+    for (const source of sources) {
+      expect(source.match(/border-radius:\s*\d+px/g) ?? []).toEqual([]);
+      expect(source).not.toMatch(/border-radius:\s*999px/);
+    }
+  });
+});
+
+describe("visual harmonisation", () => {
+  test("component styles avoid hard-coded hex colours", () => {
+    const dir = resolve(root, "src/components");
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".svelte"))) {
+      const style = readFileSync(resolve(dir, file), "utf8").match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? "";
+      expect(style.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
+    }
+  });
+
+  test("harmonised views share the Icon component", () => {
+    const dir = resolve(root, "src/components");
+    for (const name of [
+      "FilesView",
+      "ConsoleSidebar",
+      "EventLogDrawer",
+      "ServerDockerView",
+      "RootConfirm",
+      "ToastStack",
+      "WidgetApp",
+      "CommandView",
+    ]) {
+      const source = readFileSync(resolve(dir, `${name}.svelte`), "utf8");
+      expect(source).toContain('import Icon from "./Icon.svelte"');
+    }
+  });
+});
+
+test("switches are scoped to Settings", () => {
+  expect(css).toContain('.settings-page :is(label.checkbox-inline, .source-toggle) > input[type="checkbox"]');
+  expect(css).not.toMatch(/^label\.checkbox-inline > input\[type="checkbox"\]/m);
+});
+
+test("keyboard focus reveals the open terminal label", () => {
+  const selector = readFileSync(resolve(root, "src/components/ServerTargetSelector.svelte"), "utf8");
+  expect(selector).toMatch(/input:focus-visible ~ \.tag\.live\s*\{[^}]*font-size: var\(--font-size-xs\)/);
+});
+
+test("action buttons restore label size, weight and pointer cursor", () => {
+  const rule = css.match(/\.btn-primary,\s*\.btn-secondary,\s*\.btn-ghost\s*\{([^}]*)\}/)?.[1] ?? "";
+  expect(rule).toContain("font-size: var(--font-size-sm);");
+  expect(rule).toContain("font-weight: 600;");
+  expect(rule).toContain("cursor: pointer;");
+});
+
+test("title-bar window controls stay square on hover", () => {
+  const titlebar = readFileSync(resolve(root, "src/components/WindowTitleBar.svelte"), "utf8");
+  expect(titlebar).toMatch(/\.titlebar-controls button\s*\{[^}]*border-radius:\s*0;/);
+});
+
+test("appearance fonts use a 2x2 grid", () => {
+  const appearance = readFileSync(resolve(root, "src/components/AppearanceSettings.svelte"), "utf8");
+  expect(appearance).toMatch(/\.fonts\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/);
+});
+
+test("settings panel drops the unused docker-root-setting class", () => {
+  const panel = readFileSync(resolve(root, "src/components/SettingsPanel.svelte"), "utf8");
+  expect(panel).not.toContain("docker-root-setting");
 });

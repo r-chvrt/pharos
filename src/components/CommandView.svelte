@@ -4,6 +4,7 @@
   import type { TabState } from "../lib/ssh";
   import { isPreview } from "../lib/docker";
   import { saveCommandAliases } from "../lib/backend";
+  import Icon from "./Icon.svelte";
   import {
     aliasErrorMessage,
     aliasProblem,
@@ -408,16 +409,18 @@
                 <div class="alias-row-actions">
                   <button
                     type="button"
-                    class="btn-ghost"
+                    class="btn-ghost icon-action"
+                    title={t("common.edit")}
                     aria-label={t("aliases.editAria", { label: alias.label })}
                     onclick={(e) => openEdit(alias, e.currentTarget)}
-                  >{t("common.edit")}</button>
+                  ><Icon name="edit" size={13} /></button>
                   <button
                     type="button"
-                    class="btn-ghost danger"
+                    class="btn-ghost danger icon-action"
+                    title={t("common.delete")}
                     aria-label={t("aliases.deleteAria", { label: alias.label })}
                     onclick={(e) => openDelete(alias, e.currentTarget)}
-                  >{t("common.delete")}</button>
+                  ><Icon name="close" size={13} /></button>
                 </div>
               </li>
             {/each}
@@ -451,12 +454,12 @@
                 <div class="alias-row-actions">
                   <button
                     type="button"
-                    class="btn-ghost"
+                    class="btn-ghost icon-action"
                     disabled={atLimit || addingExampleId === example.id}
                     title={atLimit ? t("aliases.maxTitle", { max: MAX_ALIASES }) : t("aliases.addToMyCommands")}
                     aria-label={t("aliases.addToMyCommandsAria", { label: example.label })}
                     onclick={() => addExampleToMyCommands(example)}
-                  >{t("aliases.addToMyCommands")}</button>
+                  ><Icon name="plus" size={13} /></button>
                 </div>
               </li>
             {/each}
@@ -500,7 +503,7 @@
                 />
                 {t("multiExec.loadShellConfig")}
               </label>
-              <button type="submit" class="btn-primary" disabled={running}>{t("multiExec.reviewAndSend")}</button>
+              <button type="submit" class="btn-primary with-icon" disabled={running}><Icon name="send" size={14} />{t("multiExec.reviewAndSend")}</button>
             </div>
           </form>
 
@@ -633,42 +636,47 @@
 {/if}
 
 <style>
-  .command-view { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; }
+  .command-view { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 20px; }
   .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-  .toolbar h1 { margin: 0 auto 0 0; font-size: var(--font-size-2xl); }
-  .toolbar input[type="search"] { min-width: 200px; }
+  .toolbar h1 { margin: 0 auto 0 0; font-size: var(--font-size-2xl); font-weight: 700; letter-spacing: -0.02em; }
+  .toolbar input[type="search"] { width: auto; flex: 0 1 260px; min-width: min(180px, 100%); }
   .meta { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
-  .empty-state { border: 1px solid var(--border); border-radius: 8px; padding: 20px; background: var(--surface); display: grid; gap: 10px; justify-items: start; text-align: left; max-width: 560px; }
+  .empty-state { border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); padding: 20px; background: var(--surface); display: grid; gap: 10px; justify-items: start; text-align: left; max-width: 560px; }
   .empty-state h2 { margin: 0; font-size: var(--font-size-lg); }
   .layout { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.2fr); gap: 14px; align-items: start; }
   @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
   .alias-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .alias-list li { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); min-width: 0; }
-  .alias-list li.selected { border-color: var(--accent); background: var(--surface-hover); }
+  .alias-list li { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 8px; background: var(--surface-alt); min-width: 0; transition: border-color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out; }
+  .alias-list li:hover { border-color: var(--accent); background: var(--surface-hover); }
+  .alias-list li.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
   .alias-pick { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 2px 4px; cursor: pointer; }
   .alias-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .alias-cmd { font-family: var(--font-mono); font-size: var(--font-size-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .alias-row-actions { display: flex; gap: 4px; flex-shrink: 0; }
   .alias-row-actions .danger { color: var(--crit); }
-  .alias-list-panel { display: grid; gap: 12px; }
+  .with-icon { display: inline-flex; align-items: center; gap: 6px; }
+  .icon-action { display: inline-flex; align-items: center; justify-content: center; padding: 5px; }
+  .alias-list-panel { display: grid; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); background: var(--surface); padding: 12px 14px; }
   .group-title { margin: 0; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .examples-section { display: grid; gap: 6px; }
   .runner-panel { display: grid; gap: 12px; min-width: 0; }
+  .selected-preview { border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); background: var(--surface); padding: 12px 14px; }
   .selected-preview h2 { margin: 0 0 6px; font-size: var(--font-size-lg); }
-  .preview-cmd { margin: 0; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); font-size: var(--font-size-sm); white-space: pre-wrap; word-break: break-word; }
+  .preview-cmd { margin: 0; padding: 8px 10px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface-alt); font-size: var(--font-size-sm); white-space: pre-wrap; word-break: break-word; }
   .send-form { display: grid; gap: 10px; }
-  .send-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .shell-config { display: flex; align-items: center; gap: 6px; }
+  .send-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); background: var(--surface); padding: 10px 14px; }
+  .send-controls select { width: auto; }
+  .shell-config { display: flex; flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: var(--font-size-sm); }
   .mono { font-family: var(--font-mono); }
   .error { margin: 0; color: var(--crit); font-size: var(--font-size-sm); }
-  .confirm { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
+  .confirm { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-xl); padding: 12px 14px; background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
   .confirm p { margin: 0 0 6px; }
   .root-warning { margin: 0 0 6px; color: var(--crit); }
   .confirm ul { margin: 0 0 8px; padding-left: 18px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  dialog.modal { width: min(480px, calc(100% - 32px)); margin: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 16px; gap: 10px; box-shadow: var(--shadow-lg); }
+  dialog.modal { width: min(480px, calc(100% - 32px)); margin: auto; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xl); padding: 18px 20px; gap: 10px; box-shadow: var(--shadow-lg); }
   dialog.modal[open] { display: grid; }
-  dialog.modal::backdrop { background: rgba(0, 0, 0, 0.45); }
+  dialog.modal::backdrop { background: color-mix(in srgb, black 45%, transparent); }
   dialog.modal h2 { margin: 0; font-size: var(--font-size-lg); }
   .modal-form { display: grid; gap: 8px; }
   .modal-form label { font-size: var(--font-size-sm); font-weight: 600; }

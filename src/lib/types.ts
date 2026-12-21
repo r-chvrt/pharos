@@ -106,6 +106,8 @@ export interface SshServerConfig {
   skipRootConfirm: boolean;
   /** Upload only; off by default, never for root. */
   allowWrites: boolean;
+  /** Jump servers, in connection order (ProxyJump); absent or empty = direct. */
+  jumpServerIds?: string[];
 }
 
 export interface SshServerInput {
@@ -125,6 +127,8 @@ export interface SshServerInput {
   allowRoot: boolean;
   skipRootConfirm: boolean;
   allowWrites: boolean;
+  /** Null keeps the saved chain. */
+  jumpServerIds?: string[] | null;
 }
 
 export interface SourceSaveInput {

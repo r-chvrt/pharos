@@ -42,9 +42,10 @@ function desktop() {
 }
 
 describe("typography choices", () => {
-  test("unknown or missing values mean Manrope and the normal size", () => {
-    expect(parseFontChoice(null)).toBe("manrope");
-    expect(parseFontChoice("comic")).toBe("manrope");
+  test("unknown or missing values mean Inter Tight and the normal size", () => {
+    expect(parseFontChoice(null)).toBe("inter-tight");
+    expect(parseFontChoice("comic")).toBe("inter-tight")
+    expect(parseFontChoice("manrope")).toBe("manrope");
     expect(parseFontChoice("inter")).toBe("inter");
     expect(parseSizeChoice(null)).toBe("normal");
     expect(parseSizeChoice("huge")).toBe("normal");
@@ -77,7 +78,7 @@ describe("typography", () => {
 
     expect(flyout.root.dataset.fontSize).toBe("compact");
     expect(full.root.dataset.fontSize).toBe("compact");
-    expect(seen).toEqual([{ font: "manrope", size: "compact" }]);
+    expect(seen).toEqual([{ font: "inter-tight", size: "compact" }]);
   });
 
   test("a local choice is broadcast, a received one is applied without echo", () => {

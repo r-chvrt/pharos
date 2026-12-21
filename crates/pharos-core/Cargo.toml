@@ -1,15 +1,15 @@
 [package]
 name = "pharos-core"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Core Prometheus client, configuration, and health evaluation for Pharos"
 
 [dependencies]
 argon2 = "0.6.0"
-base64 = "0.23"
-reqwest = { version = "0.13", default-features = false, features = ["json", "query", "native-tls"] }
-russh = { version = "0.66.1", default-features = false, features = [
+base64 = "0.23.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "native-tls"] }
+russh = { version = "0.66.2", default-features = false, features = [
     "ring",
     "flate2",
     "cipher-aes-cbc",
@@ -29,9 +29,10 @@ russh-sftp = "4.0.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 serde_norway = "0.9.42"
+sha2 = "0.11.3"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "sync", "fs"] }
-url = "2.5"
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "sync", "fs"] }
+url = "2.5.9"
 
 [dev-dependencies]
-rand = { version = "0.10", features = ["thread_rng"] }
+rand = { version = "0.10.5", features = ["thread_rng"] }

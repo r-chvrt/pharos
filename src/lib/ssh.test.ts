@@ -11,6 +11,9 @@ import {
   encodeInput,
   formFromServer,
   formToInput,
+  jumpCandidates,
+  moveJump,
+  MAX_JUMPS,
   needsRootConfirmation,
   reduceTab,
   sshChangeAlert,
@@ -22,6 +25,7 @@ import {
   type TabState,
 } from "./ssh";
 import type { SshServerConfig } from "./types";
+import { errorText } from "./errors";
 
 beforeEach(() => applyLanguage("fr"));
 
@@ -300,5 +304,41 @@ describe("SSH key and port change alerts", () => {
       keyMismatch: { expected: FP_OLD, received: FP_NEW },
     });
     expect(sshChangeSummary(mismatch!)).toContain("connexion refusée");
+  });
+});
+
+describe("jump chain", () => {
+  const srv = (id: string, username = "deploy"): SshServerConfig => ({
+    ...formToInput({ ...emptyForm(), id, label: id, host: `${id}.lan`, username }),
+    id,
+    hasSecret: false,
+    sftpRoots: [],
+  } as SshServerConfig);
+
+  test("round-trips through the form and stays off by default", () => {
+    expect(formToInput(emptyForm()).jumpServerIds).toEqual([]);
+    const server = { ...srv("db"), jumpServerIds: ["bastion"] };
+    expect(formToInput(formFromServer(server)).jumpServerIds).toEqual(["bastion"]);
+    expect(formFromServer(srv("db")).jumpServerIds).toEqual([]);
+  });
+
+  test("candidates exclude this server, used hops and root accounts", () => {
+    const all = [srv("db"), srv("bastion"), srv("edge"), srv("admin", "root")];
+    expect(jumpCandidates(all, "db", ["edge"]).map((s) => s.id)).toEqual(["bastion"]);
+    expect(jumpCandidates(all, null, ["a", "b", "c", "d"].slice(0, MAX_JUMPS))).toEqual([]);
+  });
+
+  test("moves keep the chain inside its bounds", () => {
+    expect(moveJump(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
+    expect(moveJump(["a", "b"], 0, -1)).toEqual(["a", "b"]);
+    expect(moveJump(["a", "b"], 1, 1)).toEqual(["a", "b"]);
+  });
+
+  test("a failing hop names its position and reason", () => {
+    expect(errorText("jump_failed: 2: jump_host_key")).toBe("Rebond 2 : l'empreinte ne correspond pas à celle épinglée.");
+    expect(errorText({ code: "jump_failed", detail: "1: auth_rejected" })).toBe(
+      "Rebond 1 : Authentification refusée par le serveur.",
+    );
+    expect(errorText("ssh_jump_pin")).toBe("Chaque rebond et ce serveur doivent avoir une empreinte épinglée.");
   });
 });

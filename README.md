@@ -49,19 +49,21 @@ Open and manage your sessions in the Connections sidebar, then choose a tool in 
 - **Commands across servers**: one command, one result per server, saved server groups, retry on the failed servers, local history.
 - **Event log** that lists recent Docker, monitoring and SSH alerts in compact rows.
 - **Import from `~/.ssh/config`**: you review and tick each server before it is created.
+- **Jump servers (ProxyJump)**: reach a server through up to four other saved servers, in order. Off by default.
 
 ### Security
 
 - Passwords, passphrases and tokens live in the system vault (Windows Credential Manager, Secret Service on Linux), never in the config file.
-- The SSH host key is confirmed on first connection, then pinned; a different key is refused.
+- The SSH host key is confirmed on first connection, then pinned; a different key is refused. Behind a jump server, every key must already be pinned, and root accounts cannot be jump servers.
 - `root` login is off by default and audited. Docker actions are never offered on a root account. `sudo` runs on one server at a time, with the password typed each time and never stored.
-- Optional console lock, export without secrets, no agent forwarding, X11 or tunnels.
+- Optional console lock, export without secrets, no agent forwarding, X11 or port forwarding.
+- Optional in-app update: the package comes from the latest GitHub release and is installed only if its SHA-256 matches `SHA256SUMS.txt`, after your click.
 
 Interface in English, French, Spanish, German, Brazilian Portuguese, Italian and Dutch.
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/r-chvrt/pharos/releases/latest), and check it against `SHA256SUMS.txt`.
+Download the file for your system from the [latest release](https://github.com/r-chvrt/pharos/releases/latest), and check it against `SHA256SUMS.txt`. Later versions can be downloaded and checked from **Settings → General** once update notices are on.
 
 | System | File | Notes |
 |---|---|---|
