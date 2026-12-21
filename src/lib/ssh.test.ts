@@ -11,6 +11,7 @@ import {
   encodeInput,
   formFromServer,
   formToInput,
+  inputWriter,
   jumpCandidates,
   moveJump,
   MAX_JUMPS,
@@ -341,4 +342,17 @@ describe("jump chain", () => {
     );
     expect(errorText("ssh_jump_pin")).toBe("Chaque rebond et ce serveur doivent avoir une empreinte épinglée.");
   });
+});
+
+test("terminal input keeps its order when a write is slow, and a failed write does not block the next", async () => {
+  const sent: string[] = [];
+  const write = inputWriter(async (_id, data) => {
+    if (data === encodeInput("a")) await new Promise((r) => setTimeout(r, 20));
+    if (data === encodeInput("b")) throw new Error("write_failed");
+    sent.push(data);
+  });
+  void write(1, "a");
+  void write(1, "b");
+  await write(1, "c");
+  expect(sent).toEqual([encodeInput("a"), encodeInput("c")]);
 });

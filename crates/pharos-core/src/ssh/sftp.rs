@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use futures_util::stream::{self, StreamExt};
 use serde::Serialize;
 use thiserror::Error;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
@@ -19,6 +20,8 @@ use super::session::BoxFuture;
 pub const HOME_ROOT: &str = "~";
 pub const MAX_ROOTS: usize = 10;
 const MAX_LINKS_RESOLVED: usize = 200;
+/// Links resolved at once: each one costs two round trips.
+const LINKS_IN_PARALLEL: usize = 16;
 /// Entries sent to the UI per directory; larger directories are truncated.
 pub const MAX_ENTRIES: usize = 2000;
 pub(crate) const CHUNK: usize = 64 * 1024;
@@ -396,37 +399,19 @@ impl<'a> ReadOnlyBrowser<'a> {
             raw_entries.sort_by(|a, b| a.name.cmp(&b.name));
             raw_entries.truncate(MAX_ENTRIES);
         }
-        let mut entries = Vec::with_capacity(raw_entries.len());
-        let mut links_resolved = 0;
-        for e in raw_entries {
-            let entry_path = join_remote(&path, &e.name);
-            let (mut link_target, mut link_allowed, mut target_kind) = (None, None, None);
-            if e.attrs.kind == EntryKind::Symlink && links_resolved < MAX_LINKS_RESOLVED {
-                links_resolved += 1;
-                if let Ok(target) = self.fs.realpath(entry_path.clone()).await
-                    && let Ok(target) = normalize_remote_path(&target)
-                {
-                    let allowed = self.root_of(&target).is_some();
-                    link_allowed = Some(allowed);
-                    // Never touch a target outside the roots, not even with stat.
-                    if allowed {
-                        target_kind = self.fs.stat(target.clone()).await.ok().map(|a| a.kind);
-                    }
-                    link_target = Some(target);
-                }
+        let mut links_left = MAX_LINKS_RESOLVED;
+        let pending = raw_entries.into_iter().map(|e| {
+            let follow = e.attrs.kind == EntryKind::Symlink && links_left > 0;
+            if follow {
+                links_left -= 1;
             }
-            entries.push(RemoteEntry {
-                name: e.name,
-                path: entry_path,
-                kind: e.attrs.kind,
-                size: e.attrs.size,
-                modified: e.attrs.mtime,
-                permissions: e.attrs.mode.map(format_mode),
-                link_target,
-                link_allowed,
-                target_kind,
-            });
-        }
+            self.entry(join_remote(&path, &e.name), e, follow)
+        });
+        // `buffered` keeps the order of the directory.
+        let entries = stream::iter(pending)
+            .buffered(LINKS_IN_PARALLEL)
+            .collect()
+            .await;
         Ok(Listing {
             path,
             root,
@@ -434,6 +419,33 @@ impl<'a> ReadOnlyBrowser<'a> {
             total,
             truncated,
         })
+    }
+
+    async fn entry(&self, path: String, raw: RawEntry, follow: bool) -> RemoteEntry {
+        let (mut link_target, mut link_allowed, mut target_kind) = (None, None, None);
+        if follow
+            && let Ok(target) = self.fs.realpath(path.clone()).await
+            && let Ok(target) = normalize_remote_path(&target)
+        {
+            let allowed = self.root_of(&target).is_some();
+            link_allowed = Some(allowed);
+            // Never touch a target outside the roots, not even with stat.
+            if allowed {
+                target_kind = self.fs.stat(target.clone()).await.ok().map(|a| a.kind);
+            }
+            link_target = Some(target);
+        }
+        RemoteEntry {
+            name: raw.name,
+            path,
+            kind: raw.attrs.kind,
+            size: raw.attrs.size,
+            modified: raw.attrs.mtime,
+            permissions: raw.attrs.mode.map(format_mode),
+            link_target,
+            link_allowed,
+            target_kind,
+        }
     }
 
     /// Reads the beginning of a text file for display. Binary files are refused.
@@ -634,6 +646,8 @@ pub(crate) mod fake {
         pub nodes: BTreeMap<String, Node>,
         pub calls: Mutex<Vec<String>>,
         pub fail_read_after: Option<usize>,
+        /// Network delay of one `realpath`.
+        pub latency: std::time::Duration,
     }
 
     impl FakeFs {
@@ -646,6 +660,7 @@ pub(crate) mod fake {
                     .collect(),
                 calls: Mutex::new(Vec::new()),
                 fail_read_after: None,
+                latency: std::time::Duration::ZERO,
             }
         }
 
@@ -708,7 +723,12 @@ pub(crate) mod fake {
             self.calls.lock().unwrap().push(format!("realpath {path}"));
             let p = if path == "." { self.home.clone() } else { path };
             let r = self.resolve(&p);
-            Box::pin(async move { r })
+            Box::pin(async move {
+                if !self.latency.is_zero() {
+                    tokio::time::sleep(self.latency).await;
+                }
+                r
+            })
         }
 
         fn read_dir(&self, path: String) -> BoxFuture<'_, Result<Vec<RawEntry>, FsError>> {
@@ -771,6 +791,30 @@ mod tests {
     use super::fake::{FakeFs, Node};
     use super::*;
     use std::sync::Mutex;
+
+    #[tokio::test]
+    async fn links_are_resolved_together_and_keep_their_order() {
+        let mut fs = tree();
+        fs.nodes.insert("/home/deploy/links".into(), Node::Dir);
+        for i in 0..64 {
+            fs.nodes.insert(
+                format!("/home/deploy/links/l{i:02}"),
+                Node::Link("/home/deploy/notes.txt".into()),
+            );
+        }
+        let roots = vec!["/home/deploy".to_string()];
+        fs.latency = std::time::Duration::from_millis(20);
+        let browser = ReadOnlyBrowser::from_resolved(&fs, roots).unwrap();
+        let started = std::time::Instant::now();
+        let listing = browser.list("/home/deploy/links").await.unwrap();
+        // One by one: 64 x 20 ms = 1.3 s.
+        assert!(started.elapsed() < std::time::Duration::from_millis(650));
+        assert_eq!(listing.entries.len(), 64);
+        for (i, entry) in listing.entries.iter().enumerate() {
+            assert_eq!(entry.name, format!("l{i:02}"));
+            assert_eq!(entry.target_kind, Some(EntryKind::File));
+        }
+    }
 
     fn tree() -> FakeFs {
         FakeFs::new(

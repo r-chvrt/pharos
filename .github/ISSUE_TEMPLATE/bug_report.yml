@@ -12,6 +12,7 @@ body:
       label: Pharos version
       description: For a source build, include the commit hash in the steps below.
       options:
+        - "0.8.1"
         - "0.8.0"
         - "0.7.1"
         - "built from source"

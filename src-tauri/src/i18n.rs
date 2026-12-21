@@ -10,7 +10,7 @@ pub fn resolve(language: Language) -> Locale {
 
 struct TrayLabels {
     open: &'static str,
-    full: &'static str,
+    companion: &'static str,
     widget: &'static str,
     settings: &'static str,
     refresh: &'static str,
@@ -21,7 +21,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
     match locale {
         Locale::Fr => TrayLabels {
             open: "Ouvrir Pharos",
-            full: "Ouvrir le compagnon",
+            companion: "Ouvrir le compagnon",
             widget: "Afficher / masquer le widget",
             settings: "Paramètres",
             refresh: "Rafraîchir maintenant",
@@ -29,7 +29,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
         },
         Locale::En => TrayLabels {
             open: "Open Pharos",
-            full: "Open the companion",
+            companion: "Open the companion",
             widget: "Show / hide the widget",
             settings: "Settings",
             refresh: "Refresh now",
@@ -37,7 +37,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
         },
         Locale::Es => TrayLabels {
             open: "Abrir Pharos",
-            full: "Abrir el panel rápido",
+            companion: "Abrir el panel rápido",
             widget: "Mostrar / ocultar el widget",
             settings: "Ajustes",
             refresh: "Actualizar ahora",
@@ -45,7 +45,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
         },
         Locale::De => TrayLabels {
             open: "Pharos öffnen",
-            full: "Schnellübersicht öffnen",
+            companion: "Schnellübersicht öffnen",
             widget: "Widget ein- oder ausblenden",
             settings: "Einstellungen",
             refresh: "Jetzt aktualisieren",
@@ -53,7 +53,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
         },
         Locale::PtBr => TrayLabels {
             open: "Abrir o Pharos",
-            full: "Abrir o painel rápido",
+            companion: "Abrir o painel rápido",
             widget: "Mostrar ou ocultar o widget",
             settings: "Configurações",
             refresh: "Atualizar agora",
@@ -61,7 +61,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
         },
         Locale::Nl => TrayLabels {
             open: "Pharos openen",
-            full: "Sneloverzicht openen",
+            companion: "Sneloverzicht openen",
             widget: "Widget tonen of verbergen",
             settings: "Instellingen",
             refresh: "Nu vernieuwen",
@@ -69,7 +69,7 @@ fn tray_labels(locale: Locale) -> TrayLabels {
         },
         Locale::It => TrayLabels {
             open: "Apri Pharos",
-            full: "Apri il pannello rapido",
+            companion: "Apri il pannello rapido",
             widget: "Mostra o nascondi il widget",
             settings: "Impostazioni",
             refresh: "Aggiorna ora",
@@ -82,7 +82,7 @@ pub fn tray_menu<R: Runtime, M: Manager<R>>(app: &M, language: Language) -> taur
     let labels = tray_labels(resolve(language));
     let items = [
         MenuItem::with_id(app, "open", labels.open, true, None::<&str>)?,
-        MenuItem::with_id(app, "full", labels.full, true, None::<&str>)?,
+        MenuItem::with_id(app, "companion", labels.companion, true, None::<&str>)?,
         MenuItem::with_id(app, "widget", labels.widget, true, None::<&str>)?,
         MenuItem::with_id(app, "settings", labels.settings, true, None::<&str>)?,
         MenuItem::with_id(app, "refresh", labels.refresh, true, None::<&str>)?,

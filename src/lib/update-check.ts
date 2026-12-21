@@ -6,7 +6,7 @@ import { isTauriRuntime } from "./backend";
 // downloaded only on request and installed only after a second click.
 
 export const UPDATE_CHECK_EVENT = "pharos:update-check";
-export const UPDATE_PROGRESS_EVENT = "pharos://update-progress";
+const UPDATE_PROGRESS_EVENT = "pharos://update-progress";
 const ENABLED_KEY = "pharos.updateCheck.enabled";
 const LAST_KEY = "pharos.updateCheck.last";
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;

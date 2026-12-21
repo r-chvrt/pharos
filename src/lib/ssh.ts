@@ -289,6 +289,23 @@ export function chunkText(text: string, maxChars = 16 * 1024): string[] {
   return chunks;
 }
 
+/**
+ * Sends terminal input one write at a time: the backend runs commands
+ * concurrently, so parallel writes could reach the shell out of order.
+ */
+export function inputWriter(
+  write: (sessionId: number, data: string) => Promise<unknown>,
+): (sessionId: number, text: string) => Promise<void> {
+  let last = Promise.resolve();
+  return (sessionId, text) => {
+    // Large pastes are split so none exceeds the backend's 64 KiB limit.
+    for (const chunk of chunkText(text)) {
+      last = last.then(() => write(sessionId, encodeInput(chunk))).then(() => {}, () => {});
+    }
+    return last;
+  };
+}
+
 /** Client-side checks mirroring the backend; the backend stays authoritative. */
 export function validateForm(form: ServerForm): { field: keyof ServerForm; message: string } | null {
   if (!form.label.trim()) return { field: "label", message: t("servers.validation.labelRequired") };

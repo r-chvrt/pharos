@@ -15,11 +15,11 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use pharos_core::config::{
-    SecretStore, can_reuse_stored_secret, delete_source_in_config, load_config_or_recover,
-    save_config, secret_key_for_source, update_command_aliases, update_general_settings,
+    self, ConfigError, SecretStore, can_reuse_stored_secret, delete_source_in_config,
+    load_config_or_recover, secret_key_for_source, update_command_aliases, update_general_settings,
     update_server_groups, upsert_source_in_config, validate_source_url,
 };
 use pharos_core::health::evaluate_fleet_health;
@@ -28,6 +28,7 @@ use pharos_core::models::{
     SourceConfig, SourceSaveInput, SourceSnapshot, SourceTestResult, Thresholds, TimeRange,
     WidgetConfig,
 };
+use pharos_core::now_unix;
 use pharos_core::prometheus::PrometheusClient;
 use secrets::PlatformSecretStore;
 use tauri::image::Image;
@@ -67,20 +68,13 @@ pub(crate) struct AppState {
     ssh: pharos_core::ssh::session::SessionManager,
 }
 
-fn current_unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
 fn empty_fleet(range: TimeRange, language: Language) -> FleetSnapshot {
     let (status, summary) = evaluate_fleet_health(&[], i18n::resolve(language));
     FleetSnapshot {
         status,
         summary,
         time_range: range,
-        fetched_at_unix: current_unix(),
+        fetched_at_unix: now_unix(),
         sources: Vec::new(),
     }
 }
@@ -147,7 +141,7 @@ fn ensure_widget_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     match WebviewWindowBuilder::from_config(app, win_cfg).and_then(|b| b.build()) {
         Ok(window) => Some(window),
         Err(error) => {
-            eprintln!("Pharos: impossible de créer la fenêtre widget : {error}");
+            eprintln!("Pharos: cannot create the widget window: {error}");
             None
         }
     }
@@ -223,7 +217,7 @@ async fn run_refresh_cycle(app: &AppHandle) -> Result<FleetSnapshot, String> {
         status,
         summary,
         time_range: cfg.time_range,
-        fetched_at_unix: current_unix(),
+        fetched_at_unix: now_unix(),
         sources: source_snapshots,
     };
 
@@ -234,6 +228,24 @@ async fn run_refresh_cycle(app: &AppHandle) -> Result<FleetSnapshot, String> {
     let _ = app.emit("pharos://snapshot", &fleet);
 
     Ok(fleet)
+}
+
+/// Applies a change to the config and announces it to every window. Memory
+/// changes only once the file is written; an error from `change` aborts.
+pub(crate) fn update_config<T>(
+    app: &AppHandle,
+    state: &AppState,
+    change: impl FnOnce(&mut AppConfig) -> Result<T, String>,
+) -> Result<AppConfig, String> {
+    let saved = {
+        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
+        config::update_config(&state.config_path, &mut lock, |cfg| {
+            change(cfg).map_err(ConfigError::Invalid)
+        })
+        .map_err(|e| e.to_string())?
+    };
+    let _ = app.emit("pharos://config", &saved);
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -248,16 +260,11 @@ fn save_language(
     state: State<'_, AppState>,
     language: Language,
 ) -> Result<AppConfig, String> {
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        let mut next = lock.clone();
-        next.language = language;
-        let saved = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
-        *lock = saved.clone();
-        saved
-    };
+    let saved = update_config(&app, &state, |cfg| {
+        cfg.language = language;
+        Ok(())
+    })?;
     i18n::refresh_tray(&app, TRAY_ID, saved.language);
-    let _ = app.emit("pharos://config", &saved);
     // The tray tooltip and the summary follow the new language.
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -344,14 +351,9 @@ async fn upsert_source(
     input: SourceSaveInput,
 ) -> Result<AppConfig, String> {
     app_lock::ensure_unlocked(&app)?;
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        upsert_source_in_config(&mut lock, input, &state.secrets).map_err(|e| e.to_string())?;
-        let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
-        *lock = normalized.clone();
-        normalized
-    };
-    let _ = app.emit("pharos://config", &saved);
+    let saved = update_config(&app, &state, |cfg| {
+        upsert_source_in_config(cfg, input, &state.secrets).map_err(|e| e.to_string())
+    })?;
     let _ = run_refresh_cycle(&app).await;
     state.refresh_wake.notify_one();
     Ok(saved)
@@ -364,15 +366,9 @@ async fn delete_source(
     source_id: String,
 ) -> Result<AppConfig, String> {
     app_lock::ensure_unlocked(&app)?;
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        delete_source_in_config(&mut lock, &source_id, &state.secrets)
-            .map_err(|e| e.to_string())?;
-        let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
-        *lock = normalized.clone();
-        normalized
-    };
-    let _ = app.emit("pharos://config", &saved);
+    let saved = update_config(&app, &state, |cfg| {
+        delete_source_in_config(cfg, &source_id, &state.secrets).map_err(|e| e.to_string())
+    })?;
     let _ = run_refresh_cycle(&app).await;
     state.refresh_wake.notify_one();
     Ok(saved)
@@ -384,21 +380,13 @@ async fn save_widget_settings(
     state: State<'_, AppState>,
     mut widget: WidgetConfig,
 ) -> Result<AppConfig, String> {
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        if widget.x.is_none() {
-            widget.x = lock.widget.x;
-        }
-        if widget.y.is_none() {
-            widget.y = lock.widget.y;
-        }
-        lock.widget = widget;
-        let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
-        *lock = normalized.clone();
-        normalized
-    };
+    let saved = update_config(&app, &state, |cfg| {
+        widget.x = widget.x.or(cfg.widget.x);
+        widget.y = widget.y.or(cfg.widget.y);
+        cfg.widget = widget;
+        Ok(())
+    })?;
     apply_widget_window_state(&app, &saved.widget);
-    let _ = app.emit("pharos://config", &saved);
     Ok(saved)
 }
 
@@ -407,16 +395,12 @@ async fn reset_widget_position(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<AppConfig, String> {
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        lock.widget.x = None;
-        lock.widget.y = None;
-        let normalized = save_config(&state.config_path, &lock).map_err(|e| e.to_string())?;
-        *lock = normalized.clone();
-        normalized
-    };
+    let saved = update_config(&app, &state, |cfg| {
+        cfg.widget.x = None;
+        cfg.widget.y = None;
+        Ok(())
+    })?;
     apply_widget_window_state(&app, &saved.widget);
-    let _ = app.emit("pharos://config", &saved);
     Ok(saved)
 }
 
@@ -431,6 +415,7 @@ fn resize_widget(app: AppHandle, width: f64, height: f64) {
 
 #[tauri::command]
 async fn test_source(
+    app: AppHandle,
     state: State<'_, AppState>,
     source_id: Option<String>,
     url: String,
@@ -438,6 +423,7 @@ async fn test_source(
     username: Option<String>,
     secret: Option<String>,
 ) -> Result<SourceTestResult, String> {
+    app_lock::ensure_unlocked(&app)?;
     let provided_secret = secret
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
@@ -608,7 +594,7 @@ pub fn run() {
                     "open" => {
                         ssh::show_full_window(app);
                     }
-                    "full" => {
+                    "companion" => {
                         show_flyout(app, Position::TrayCenter);
                     }
                     "widget" => {
@@ -616,20 +602,14 @@ pub fn run() {
                         let next_enabled = next_widget_enabled_from_tray(
                             app.get_webview_window(WIDGET_WINDOW_LABEL).is_some(),
                         );
-                        let next_cfg = state.config.lock().ok().and_then(|mut lock| {
-                            lock.widget.enabled = next_enabled;
-                            save_config(&state.config_path, &lock)
-                                .ok()
-                                .inspect(|saved| {
-                                    *lock = saved.clone();
-                                })
+                        let next_cfg = update_config(app, &state, |cfg| {
+                            cfg.widget.enabled = next_enabled;
+                            Ok(())
                         });
-                        if let Some(saved) = next_cfg {
-                            let _ = app.emit("pharos://config", &saved);
+                        if let Ok(saved) = next_cfg {
                             let handle = app.clone();
-                            let widget = saved.widget.clone();
                             tauri::async_runtime::spawn(async move {
-                                apply_widget_window_state(&handle, &widget);
+                                apply_widget_window_state(&handle, &saved.widget);
                             });
                         }
                     }
@@ -759,19 +739,14 @@ pub fn run() {
                         let Some(st) = app.try_state::<AppState>() else {
                             return;
                         };
-                        let updated = st.config.lock().ok().and_then(|mut lock| {
-                            if !lock.widget.enabled || lock.widget.locked {
-                                return None;
+                        let _ = update_config(&app, &st, |cfg| {
+                            if !cfg.widget.enabled || cfg.widget.locked {
+                                return Err("widget_not_movable".to_string());
                             }
-                            lock.widget.x = Some(x);
-                            lock.widget.y = Some(y);
-                            save_config(&st.config_path, &lock).ok().inspect(|saved| {
-                                *lock = saved.clone();
-                            })
+                            cfg.widget.x = Some(x);
+                            cfg.widget.y = Some(y);
+                            Ok(())
                         });
-                        if let Some(saved) = updated {
-                            let _ = app.emit("pharos://config", &saved);
-                        }
                     });
                 }
                 WindowEvent::CloseRequested { .. } => {
@@ -780,17 +755,10 @@ pub fn run() {
                         return;
                     };
                     state.widget_move_seq.fetch_add(1, Ordering::Relaxed);
-                    let updated = state.config.lock().ok().and_then(|mut lock| {
-                        lock.widget.enabled = false;
-                        save_config(&state.config_path, &lock)
-                            .ok()
-                            .inspect(|saved| {
-                                *lock = saved.clone();
-                            })
+                    let _ = update_config(app, &state, |cfg| {
+                        cfg.widget.enabled = false;
+                        Ok(())
                     });
-                    if let Some(saved) = updated {
-                        let _ = app.emit("pharos://config", &saved);
-                    }
                 }
                 _ => {}
             },

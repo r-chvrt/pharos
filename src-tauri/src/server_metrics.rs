@@ -2,7 +2,7 @@
 //! to through its Prometheus label. An unlinked sheet makes no request.
 
 use pharos_core::config::{SecretStore, secret_key_for_source};
-use pharos_core::docker::current_unix_secs;
+use pharos_core::now_unix;
 use pharos_core::prometheus::{MetricsWindow, ProbeLookupError, ServerMetrics, find_probe};
 use tauri::State;
 
@@ -60,13 +60,7 @@ pub async fn server_metrics(
     };
     state
         .prom
-        .fetch_server_metrics(
-            &source,
-            secret.as_deref(),
-            &instance,
-            range,
-            current_unix_secs(),
-        )
+        .fetch_server_metrics(&source, secret.as_deref(), &instance, range, now_unix())
         .await
         .map_err(|_| "prom_unavailable".to_string())
 }

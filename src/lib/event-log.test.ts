@@ -14,7 +14,7 @@ import {
   type EventEntry,
 } from "./event-log";
 import { applyLanguage } from "./locale";
-import type { FleetSnapshot, NodeMetrics, SshServerConfig } from "./types";
+import type { FleetSnapshot, HealthStatus, NodeMetrics, SshServerConfig } from "./types";
 
 function makeNode(overrides: Partial<NodeMetrics> = {}): NodeMetrics {
   return {
@@ -126,26 +126,37 @@ describe("event log storage and read state", () => {
 });
 
 describe("Prometheus and SSH event collectors", () => {
+  const node = (status: NodeMetrics["status"], alertsMuted = false) =>
+    makeNode({ instance: "n1", displayName: "web-01", status, alertsMuted });
+
   test("collects Prometheus transitions only after baseline and respects node.alerts=false", () => {
     applyLanguage("fr");
-    const base = makeSnapshot([
-      makeNode({ instance: "n1", displayName: "web-01", status: "ok", alertsMuted: false }),
-      makeNode({ instance: "n2", displayName: "lab-01", status: "ok", alertsMuted: true }),
-    ]);
-    expect(collectPrometheusThresholdEvents(null, base, 1000)).toEqual([]);
+    const known = new Map<string, HealthStatus>();
+    const muted = (status: NodeMetrics["status"]) =>
+      makeNode({ instance: "n2", displayName: "lab-01", status, alertsMuted: true });
+    expect(collectPrometheusThresholdEvents(known, makeSnapshot([node("ok"), muted("ok")]), 1000)).toEqual([]);
 
-    const degraded = makeSnapshot([
-      makeNode({ instance: "n1", displayName: "web-01", status: "critical", alertsMuted: false }),
-      makeNode({ instance: "n2", displayName: "lab-01", status: "critical", alertsMuted: true }),
-    ]);
-    const events = collectPrometheusThresholdEvents(base, degraded, 2000);
+    const degraded = makeSnapshot([node("critical"), muted("critical")]);
+    const events = collectPrometheusThresholdEvents(known, degraded, 2000);
     expect(events).toHaveLength(1);
     expect(events[0]!.source).toBe("prometheus");
     expect(events[0]!.severity).toBe("critical");
     expect(events[0]!.title).toContain("web-01");
 
     // Same status on next poll: no duplicate.
-    expect(collectPrometheusThresholdEvents(degraded, degraded, 3000)).toEqual([]);
+    expect(collectPrometheusThresholdEvents(known, degraded, 3000)).toEqual([]);
+  });
+
+  test("a Prometheus outage does not log ongoing incidents again", () => {
+    const known = new Map<string, HealthStatus>();
+    collectPrometheusThresholdEvents(known, makeSnapshot([node("ok")]));
+    expect(collectPrometheusThresholdEvents(known, makeSnapshot([node("warning")]))).toHaveLength(1);
+    // The source fails once: it reports no node at all.
+    expect(collectPrometheusThresholdEvents(known, makeSnapshot([]))).toEqual([]);
+    expect(collectPrometheusThresholdEvents(known, makeSnapshot([node("warning")]))).toEqual([]);
+    // A change that happened during an outage is still reported.
+    collectPrometheusThresholdEvents(known, makeSnapshot([]));
+    expect(collectPrometheusThresholdEvents(known, makeSnapshot([node("critical")]))).toHaveLength(1);
   });
 
   test("collects SSH port/key change events once per signature without leaking fingerprints", () => {

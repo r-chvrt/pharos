@@ -199,7 +199,7 @@ async fn run_one(
         };
         exec.exec(command, OUTPUT_MAX_BYTES, true)
             .await
-            .map_err(|_| "connexion SSH interrompue".to_string())
+            .map_err(|_| "connection_lost".to_string())
     })
     .await;
     let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -594,6 +594,7 @@ mod tests {
         )
         .await;
         assert_eq!(outcomes[0].status, OutcomeStatus::Unavailable);
+        assert_eq!(outcomes[0].output, "connection_lost");
         assert_eq!(outcomes[1].status, OutcomeStatus::Ok);
     }
 }

@@ -7,7 +7,6 @@
 //! source without cAdvisor is reported as such rather than as an empty host.
 
 use std::collections::BTreeMap;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -244,7 +243,7 @@ pub(crate) fn assemble(
     metrics: RawDockerMetrics<'_>,
 ) -> DockerSourceSnapshot {
     let now = if now_unix == 0 {
-        current_unix_secs()
+        crate::now_unix()
     } else {
         now_unix
     };
@@ -426,7 +425,7 @@ pub async fn fetch_snapshot(
     now_unix: u64,
 ) -> DockerSourceSnapshot {
     let now = if now_unix == 0 {
-        current_unix_secs()
+        crate::now_unix()
     } else {
         now_unix
     };
@@ -492,13 +491,6 @@ pub async fn fetch_snapshot(
         snapshot.error = first_error;
     }
     snapshot
-}
-
-pub fn current_unix_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 #[cfg(test)]

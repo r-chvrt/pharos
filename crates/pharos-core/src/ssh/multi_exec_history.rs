@@ -7,7 +7,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -53,13 +52,6 @@ pub enum RecordStatus {
 
 pub fn clamp_retention_days(days: u16) -> u16 {
     days.min(MAX_RETENTION_DAYS)
-}
-
-pub fn now_unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 /// Loads history entries from disk. Missing or corrupt files yield an empty

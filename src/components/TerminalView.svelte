@@ -7,8 +7,7 @@
   import {
     INITIAL_TAB,
     base64ToBytes,
-    chunkText,
-    encodeInput,
+    inputWriter,
     needsChangeReview,
     needsRootConfirmation,
     reduceTab,
@@ -38,6 +37,7 @@
 
   let { server, active, onhostkey, onstatus, onsession, confirmRoot, onedit }: Props = $props();
   let confirming = false;
+  const writeInput = inputWriter(sshApi.write);
 
   let container: HTMLDivElement;
   let term: Terminal | null = null;
@@ -227,13 +227,7 @@
     });
     term.onData((data) => {
       if (sessionId !== null && tab.status === "connected") {
-        const id = sessionId;
-        // Large pastes are split so none exceeds the backend's 64 KiB limit.
-        void (async () => {
-          for (const chunk of chunkText(data)) {
-            await sshApi.write(id, encodeInput(chunk)).catch(() => {});
-          }
-        })();
+        void writeInput(sessionId, data);
       }
     });
     term.onResize(({ cols, rows }) => {

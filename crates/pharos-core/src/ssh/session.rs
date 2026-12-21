@@ -387,7 +387,7 @@ impl SessionManager {
 
     pub async fn write(&self, session_id: u64, data: Vec<u8>) -> Result<(), String> {
         if data.len() > MAX_INPUT_CHUNK {
-            return Err("Saisie trop volumineuse".to_string());
+            return Err("terminal_input_invalid".to_string());
         }
         self.sender(session_id)?
             .send(ShellInput::Data(data))
@@ -781,7 +781,10 @@ mod tests {
             fail: None,
             seen: Arc::new(Mutex::new(Vec::new())),
         }));
-        assert!(mgr.write(99, vec![0; MAX_INPUT_CHUNK + 1]).await.is_err());
+        assert_eq!(
+            mgr.write(99, vec![0; MAX_INPUT_CHUNK + 1]).await,
+            Err("terminal_input_invalid".to_string())
+        );
         assert!(decode_input("@@@").is_err());
         assert_eq!(decode_input(&b64(&[0xff, 0x00])).unwrap(), vec![0xff, 0x00]);
     }

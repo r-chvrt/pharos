@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use pharos_core::config::{SecretStore, save_config};
+use pharos_core::config::SecretStore;
 use pharos_core::models::AppConfig;
 use pharos_core::ssh::docker_exec::{
     self, ContainerAction, DockerLogs, DockerSshError, RemoteExec, SshContainer,
@@ -15,7 +15,8 @@ use pharos_core::ssh::docker_exec::{
 use pharos_core::ssh::multi_exec::{self, ExecSource, MultiExecError, ServerOutcome, Target};
 use pharos_core::ssh::proxy_jump::JumpRoute;
 use pharos_core::ssh::root::{
-    ROOT_CONFIRM_DELAY, RootGate, append_audit, authorize_connection, check_root_policy, is_root,
+    AuditOnce, ROOT_CONFIRM_DELAY, RootGate, append_audit, authorize_connection, check_root_policy,
+    is_root,
 };
 use pharos_core::ssh::session::{
     ConnectRequest, JumpHop, ResolvedAuth, SessionEvent, SshError, SshErrorView, decode_input,
@@ -41,7 +42,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use crate::i18n::{Text, tr};
 use tokio::sync::oneshot;
 
-use crate::AppState;
+use crate::{AppState, update_config};
 
 pub const FULL_WINDOW: &str = "full";
 pub const SSH_EVENT: &str = "pharos://ssh";
@@ -70,13 +71,21 @@ pub struct SshKeyListing {
 }
 
 #[tauri::command]
-pub fn list_ssh_keys() -> SshKeyListing {
+pub fn list_ssh_keys(window: tauri::WebviewWindow) -> Result<SshKeyListing, String> {
+    require_full(&window)?;
     let dir = default_ssh_dir();
-    SshKeyListing {
+    Ok(SshKeyListing {
         keys: dir.as_deref().map(list_private_keys).unwrap_or_default(),
         // Shown as a label only: the full user path is not sent to the frontend.
-        dir: dir.map(|_| "%USERPROFILE%\\.ssh".to_string()),
-    }
+        dir: dir.map(|_| {
+            let label = if cfg!(windows) {
+                "%USERPROFILE%\\.ssh"
+            } else {
+                "~/.ssh"
+            };
+            label.to_string()
+        }),
+    })
 }
 
 /// Reads candidate server sheets from the user's local `~/.ssh/config`.
@@ -94,29 +103,14 @@ pub fn read_ssh_config_candidates(window: tauri::WebviewWindow) -> Result<SshCon
     read_ssh_config_from_dir(&dir)
 }
 
-fn update_config<T>(
-    app: &AppHandle,
-    state: &State<'_, AppState>,
-    change: impl FnOnce(&mut AppConfig) -> Result<T, String>,
-) -> Result<AppConfig, String> {
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        let mut next = lock.clone();
-        change(&mut next)?;
-        let normalized = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
-        *lock = normalized.clone();
-        normalized
-    };
-    let _ = app.emit("pharos://config", &saved);
-    Ok(saved)
-}
-
 #[tauri::command]
 pub fn upsert_ssh_server(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, AppState>,
     input: SshServerInput,
 ) -> Result<AppConfig, String> {
+    require_full(&window)?;
     update_config(&app, &state, |cfg| {
         upsert_server_in(&mut cfg.ssh_servers, input, &state.secrets).map_err(|e| e.to_string())
     })
@@ -125,9 +119,11 @@ pub fn upsert_ssh_server(
 #[tauri::command]
 pub fn delete_ssh_server(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, AppState>,
     server_id: String,
 ) -> Result<AppConfig, String> {
+    require_full(&window)?;
     update_config(&app, &state, |cfg| {
         delete_server_in(&mut cfg.ssh_servers, &server_id, &state.secrets)
             .map_err(|e| e.to_string())
@@ -138,10 +134,12 @@ pub fn delete_ssh_server(
 #[tauri::command]
 pub fn trust_ssh_host_key(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, AppState>,
     server_id: String,
     fingerprint: String,
 ) -> Result<AppConfig, String> {
+    require_full(&window)?;
     update_config(&app, &state, |cfg| {
         let server = cfg
             .ssh_servers
@@ -267,18 +265,15 @@ fn record_known_ssh(app: &AppHandle, server_id: &str, port: u16, fingerprint: Op
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let updated = state.config.lock().ok().and_then(|mut lock| {
-        let server = lock.ssh_servers.iter_mut().find(|s| s.id == server_id)?;
-        if !record_known_connection(server, port, fingerprint) {
-            return None;
-        }
-        save_config(&state.config_path, &lock)
-            .ok()
-            .inspect(|saved| *lock = saved.clone())
+    // Best effort: a failed write is retried at the next connection.
+    let _ = update_config(app, &state, |cfg| {
+        cfg.ssh_servers
+            .iter_mut()
+            .find(|s| s.id == server_id)
+            .map(|server| record_known_connection(server, port, fingerprint))
+            .filter(|changed| *changed)
+            .ok_or_else(|| "unchanged".to_string())
     });
-    if let Some(saved) = updated {
-        let _ = app.emit("pharos://config", &saved);
-    }
 }
 
 #[tauri::command]
@@ -338,6 +333,7 @@ enum SftpDragPayload {
 #[derive(Default)]
 pub struct Console {
     root_gate: RootGate,
+    root_docker_audit: AuditOnce,
     roots: Arc<RootsCache>,
     gate: Arc<TransferGate>,
     next_transfer: AtomicU64,
@@ -596,9 +592,12 @@ fn docker_exec_for(
         SessionLookup::Match(exec) => exec,
         _ => return Err(code(DockerSshError::SshUnavailable)),
     };
-    // A root Docker access that cannot be audited does not happen.
+    // A root Docker access that cannot be audited does not happen. One line per
+    // connection: containers are polled in the background.
     if is_root(&server) {
-        audit(app, "root_docker", &server)?;
+        app.state::<Console>()
+            .root_docker_audit
+            .check(server_id, &exec, || audit(app, "root_docker", &server))?;
     }
     Ok(exec)
 }
@@ -881,8 +880,8 @@ pub async fn ssh_sudo_exec(
 // List, preview and download, plus `sftp_upload` (opt-in per server, never on root,
 // files captured by Rust from a window drop). Nothing renames, deletes or chmods.
 
-/// Commands of the full window refuse calls from the flyout or the widget.
-/// Console commands: from the console window only, and never while it is locked.
+/// Console commands run from the console window only (not the flyout or the
+/// widget), and never while it is locked.
 pub(crate) fn require_full(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != FULL_WINDOW {
         return Err("console_only".to_string());
@@ -915,12 +914,12 @@ fn server_roots(state: &AppState, server_id: &str) -> Result<Vec<String>, FsErro
     state
         .config
         .lock()
-        .map_err(|_| fs_view("config lock".into()))?
+        .map_err(|_| fs_view("config_lock".into()))?
         .ssh_servers
         .iter()
         .find(|s| s.id == server_id)
         .map(|s| s.sftp_roots.clone())
-        .ok_or_else(|| fs_view("server not found".into()))
+        .ok_or_else(|| fs_view("server_not_found".into()))
 }
 
 fn session_files(
@@ -1083,7 +1082,7 @@ pub async fn sftp_download(
             .map_err(|e| e.view())?;
         browser.resolve(&path).await.map_err(|e| e.view())?.0
     };
-    let name = remote.rsplit('/').next().unwrap_or("fichier").to_string();
+    let name = remote.rsplit('/').next().unwrap_or("file").to_string();
     let Some(dest) = ask_save_path(&app, &name).await else {
         return Ok(None);
     };

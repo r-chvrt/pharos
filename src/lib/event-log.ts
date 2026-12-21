@@ -119,28 +119,22 @@ function alertSeverity(status: HealthStatus): EventSeverity | null {
 
 /**
  * Emits events when a monitored Prometheus node transitions into warning, critical
- * or offline compared to `previous`. The first snapshot establishes the baseline.
+ * or offline. `known` keeps the last status seen per node and is updated here: the
+ * first sight of a node is its baseline, and a source outage (no node reported)
+ * neither clears it nor logs the ongoing incidents again.
  */
 export function collectPrometheusThresholdEvents(
-  previous: FleetSnapshot | null,
+  known: Map<string, HealthStatus>,
   next: FleetSnapshot,
   now: number = Date.now(),
 ): Array<Omit<EventEntry, "id" | "read">> {
-  if (!previous) return [];
-  const prevStatus = new Map<string, HealthStatus>();
-  for (const source of previous.sources) {
-    for (const node of source.nodes) {
-      prevStatus.set(`${source.sourceId}:${node.instance}`, node.status);
-    }
-  }
-
   const events: Array<Omit<EventEntry, "id" | "read">> = [];
   for (const source of next.sources) {
     for (const node of source.nodes) {
-      if (node.alertsMuted) continue;
       const key = `${source.sourceId}:${node.instance}`;
-      const prev = prevStatus.get(key);
-      if (prev === node.status) continue;
+      const prev = known.get(key);
+      known.set(key, node.status);
+      if (node.alertsMuted || prev === undefined || prev === node.status) continue;
       const severity = alertSeverity(node.status);
       if (!severity) continue;
       const statusLabel =

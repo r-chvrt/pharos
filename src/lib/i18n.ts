@@ -100,4 +100,4 @@ export function dictionaryKeys(dict: unknown, prefix = ""): string[] {
   );
 }
 
-export { fr, en, es };
+export { fr };

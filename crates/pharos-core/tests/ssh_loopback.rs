@@ -26,6 +26,8 @@ struct TestServer {
     /// `direct-tcpip` targets requested through this server (jump tests).
     forwards: Arc<Mutex<Vec<(String, u32)>>>,
     relay_channels: Arc<Mutex<Vec<ChannelId>>>,
+    /// Channels the client asked to close.
+    closed: Arc<AtomicUsize>,
 }
 
 impl server::Handler for TestServer {
@@ -91,6 +93,15 @@ impl server::Handler for TestServer {
             let mut stream = channel.into_stream();
             let _ = tokio::io::copy_bidirectional(&mut stream, &mut socket).await;
         });
+        Ok(())
+    }
+
+    async fn channel_close(
+        &mut self,
+        _channel: ChannelId,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.closed.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
 
@@ -230,6 +241,7 @@ async fn start_server_with(sftp: Option<jail::Jail>) -> Fixture {
         sftp: sftp.clone(),
         forwards: Arc::new(Mutex::new(Vec::new())),
         relay_channels: Arc::new(Mutex::new(Vec::new())),
+        closed: Arc::new(AtomicUsize::new(0)),
     };
     let config = Arc::new(server::Config {
         keys: vec![host_key],
@@ -427,6 +439,39 @@ async fn key_auth_shell_pty_resize_and_exit() {
         .unwrap();
     let tail = recv_until(&mut pipe.output, |m| *m == ShellOutput::Closed).await;
     assert!(tail.contains(&ShellOutput::Exit(7)), "{tail:?}");
+}
+
+/// The test server never answers a command: like a hung Docker daemon.
+#[tokio::test]
+async fn a_command_that_times_out_closes_its_channel() {
+    let fx = start_server().await;
+    let pipe = RusshTransport
+        .open_shell(request(
+            &fx,
+            password("good-pass"),
+            Some(fx.host_fp.clone()),
+        ))
+        .await
+        .unwrap();
+    let exec = pipe.exec.clone().unwrap();
+    for _ in 0..3 {
+        let run = exec.exec("docker ps".into(), 1024, false);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), run)
+                .await
+                .is_err()
+        );
+    }
+    for _ in 0..50 {
+        if fx.server.closed.load(Ordering::SeqCst) == 3 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!(
+        "channels left open: {} closed of 3",
+        fx.server.closed.load(Ordering::SeqCst)
+    );
 }
 
 #[tokio::test]

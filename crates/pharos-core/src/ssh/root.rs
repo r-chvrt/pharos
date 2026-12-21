@@ -6,10 +6,11 @@ use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::docker_exec::RemoteExec;
 use super::{SshAuthMethod, SshServerConfig};
 
 pub const ROOT_USER: &str = "root";
@@ -125,10 +126,7 @@ pub fn append_audit(path: &Path, event: &str, server: &SshServerConfig) -> std::
     if std::fs::metadata(path).is_ok_and(|m| m.len() > AUDIT_MAX_BYTES) {
         let _ = std::fs::rename(path, path.with_extension("log.1"));
     }
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let ts = crate::now_unix();
     let clean = |s: &str| s.replace(['\n', '\r', ' '], "_");
     let line = format!(
         "ts={ts} event={} server={} user={} host={}:{}\n",
@@ -145,9 +143,41 @@ pub fn append_audit(path: &Path, event: &str, server: &SshServerConfig) -> std::
         .write_all(line.as_bytes())
 }
 
+/// Audits root Docker access once per SSH connection. Containers are polled in
+/// the background: one line per poll would push useful lines out of the log.
+#[derive(Default)]
+pub struct AuditOnce {
+    seen: Mutex<HashMap<String, Weak<dyn RemoteExec>>>,
+}
+
+impl AuditOnce {
+    /// Runs `write` on the first access through this connection. A failed write
+    /// is returned and not remembered, so the next access must be audited too.
+    pub fn check(
+        &self,
+        server_id: &str,
+        exec: &Arc<dyn RemoteExec>,
+        write: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut seen = self.seen.lock().unwrap_or_else(|p| p.into_inner());
+        let connection = Arc::downgrade(exec);
+        if seen
+            .get(server_id)
+            .is_some_and(|known| known.ptr_eq(&connection))
+        {
+            return Ok(());
+        }
+        write()?;
+        seen.insert(server_id.to_string(), connection);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::super::docker_exec::ExecOutput;
     use super::*;
+    use futures_util::future::BoxFuture;
 
     fn server(user: &str, allow: bool, method: SshAuthMethod, fp: Option<&str>) -> SshServerConfig {
         SshServerConfig {
@@ -281,5 +311,45 @@ mod tests {
             "event=root_docker server=zephyr_event=forged user=root host=203.0.113.10:22"
         ));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn docker_audit_is_written_once_per_connection() {
+        struct Idle;
+        impl RemoteExec for Idle {
+            fn exec(
+                &self,
+                _: String,
+                _: usize,
+                _: bool,
+            ) -> BoxFuture<'_, Result<ExecOutput, String>> {
+                unreachable!("nothing is run")
+            }
+        }
+        let once = AuditOnce::default();
+        let first: Arc<dyn RemoteExec> = Arc::new(Idle);
+        let mut lines = 0;
+
+        // Log not writable: refused, and refused again on the next access.
+        for _ in 0..2 {
+            assert!(once.check("a", &first, || Err("full".into())).is_err());
+        }
+        for _ in 0..3 {
+            let mut write = || {
+                lines += 1;
+                Ok(())
+            };
+            once.check("a", &first, &mut write).unwrap();
+        }
+        // A new connection, or another server, is written again.
+        let second: Arc<dyn RemoteExec> = Arc::new(Idle);
+        for (id, exec) in [("a", &second), ("b", &first), ("b", &first)] {
+            once.check(id, exec, || {
+                lines += 1;
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert_eq!(lines, 3);
     }
 }

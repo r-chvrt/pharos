@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -171,10 +172,7 @@ fn backup_corrupt_config(path: &Path) -> Result<String, std::io::Error> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("config.json");
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let ts = crate::now_unix();
     for attempt in 0u32..100 {
         let backup_name = if attempt == 0 {
             format!("{file_name}.corrupt-{ts}")
@@ -228,13 +226,30 @@ pub fn save_config(path: &Path, cfg: &AppConfig) -> Result<AppConfig, ConfigErro
         .and_then(|n| n.to_str())
         .unwrap_or("config.json");
     let tmp_path = path.with_file_name(format!("{file_name}.tmp"));
-    fs::write(&tmp_path, payload)?;
+    let mut tmp = fs::File::create(&tmp_path)?;
+    tmp.write_all(payload.as_bytes())?;
+    // Without this, a power cut after the rename can leave an empty file.
+    tmp.sync_all()?;
+    drop(tmp);
     fs::rename(&tmp_path, path)?;
     Ok(normalized)
 }
 
-/// Applies general settings to a copy, writes the config file, and updates
-/// `current` in memory only once persistence succeeds.
+/// Applies `change` to a copy, writes the config file, and updates `current` in
+/// memory only once the file is written. An error from `change` writes nothing.
+pub fn update_config<T>(
+    path: &Path,
+    current: &mut AppConfig,
+    change: impl FnOnce(&mut AppConfig) -> Result<T, ConfigError>,
+) -> Result<AppConfig, ConfigError> {
+    let mut candidate = current.clone();
+    change(&mut candidate)?;
+    let saved = save_config(path, &candidate)?;
+    *current = saved.clone();
+    Ok(saved)
+}
+
+/// General settings of the Monitoring and Security tabs (`None` keeps a switch).
 pub fn update_general_settings(
     path: &Path,
     current: &mut AppConfig,
@@ -244,19 +259,18 @@ pub fn update_general_settings(
     docker_allow_root: Option<bool>,
     multi_exec_allow_root: Option<bool>,
 ) -> Result<AppConfig, ConfigError> {
-    let mut candidate = current.clone();
-    candidate.refresh_interval_sec = refresh_interval_sec;
-    candidate.time_range = time_range;
-    candidate.thresholds = thresholds;
-    if let Some(allow) = docker_allow_root {
-        candidate.docker_allow_root = allow;
-    }
-    if let Some(allow) = multi_exec_allow_root {
-        candidate.multi_exec_allow_root = allow;
-    }
-    let normalized = save_config(path, &candidate)?;
-    *current = normalized.clone();
-    Ok(normalized)
+    update_config(path, current, |cfg| {
+        cfg.refresh_interval_sec = refresh_interval_sec;
+        cfg.time_range = time_range;
+        cfg.thresholds = thresholds;
+        if let Some(allow) = docker_allow_root {
+            cfg.docker_allow_root = allow;
+        }
+        if let Some(allow) = multi_exec_allow_root {
+            cfg.multi_exec_allow_root = allow;
+        }
+        Ok(())
+    })
 }
 
 pub(crate) fn validate_command_aliases(aliases: &[CommandAlias]) -> Result<(), &'static str> {
@@ -304,11 +318,10 @@ pub fn update_command_aliases(
         alias.command = alias.command.trim().to_owned();
     }
 
-    let mut candidate = current.clone();
-    candidate.command_aliases = aliases;
-    let saved = save_config(path, &candidate)?;
-    *current = saved.clone();
-    Ok(saved)
+    update_config(path, current, |cfg| {
+        cfg.command_aliases = aliases;
+        Ok(())
+    })
 }
 
 pub(crate) fn validate_server_groups(groups: &[ServerGroup]) -> Result<(), &'static str> {
@@ -347,11 +360,10 @@ pub fn update_server_groups(
         group.server_ids.retain(|id| seen.insert(id.clone()));
     }
 
-    let mut candidate = current.clone();
-    candidate.server_groups = groups;
-    let saved = save_config(path, &candidate)?;
-    *current = saved.clone();
-    Ok(saved)
+    update_config(path, current, |cfg| {
+        cfg.server_groups = groups;
+        Ok(())
+    })
 }
 
 fn generate_source_id(name: &str, existing: &[SourceConfig]) -> String {
@@ -1071,6 +1083,48 @@ mod tests {
         assert!(matches!(err, ConfigError::Io(_)));
         assert_eq!(cfg, saved);
         assert_eq!(fs::read_to_string(&path).unwrap(), original_file);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn update_config_leaves_memory_and_disk_unchanged_on_error() {
+        let dir = std::env::temp_dir().join(format!(
+            "pharos-update-{}",
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let mut cfg = AppConfig::default();
+        let before = cfg.clone();
+
+        // A directory as destination makes the write fail.
+        let err = update_config(&dir, &mut cfg, |c| {
+            c.widget.x = Some(42);
+            Ok(())
+        });
+        assert!(matches!(err, Err(ConfigError::Io(_))));
+        assert_eq!(cfg, before);
+
+        // A refused change is dropped, even when it already edited the copy.
+        let file = dir.join("config.json");
+        let err = update_config(&file, &mut cfg, |c| {
+            c.widget.x = Some(42);
+            Err::<(), _>(ConfigError::Invalid("server_not_found".into()))
+        });
+        assert_eq!(err.unwrap_err().to_string(), "server_not_found");
+        assert_eq!(cfg, before);
+        assert!(!file.exists());
+
+        let saved = update_config(&file, &mut cfg, |c| {
+            c.widget.x = Some(42);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(saved.widget.x, Some(42));
+        assert_eq!(cfg, saved);
+        assert_eq!(load_config(&file).unwrap(), saved);
         fs::remove_dir_all(&dir).unwrap();
     }
 

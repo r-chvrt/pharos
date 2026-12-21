@@ -103,6 +103,7 @@ export const fr = {
     exec_unsupported: "Connexion sans terminal indisponible.",
     server_not_found: "Serveur introuvable.",
     session_closed: "Session fermée : reconnecte le terminal.",
+    connection_lost: "Connexion SSH interrompue.",
     session_not_ready: "Session pas encore connectée.",
     sessions_unreadable: "État des sessions illisible.",
     terminal_input_invalid: "Données du terminal invalides.",

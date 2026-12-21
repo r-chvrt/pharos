@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use crate::config::validate_source_url;
@@ -83,7 +84,7 @@ impl PrometheusClient {
     pub fn new() -> Self {
         let http = Client::builder()
             .timeout(Duration::from_secs(5))
-            .user_agent("pharos/0.1")
+            .user_agent(concat!("Pharos/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("HTTP client initialization");
         Self { http }
@@ -96,20 +97,8 @@ impl PrometheusClient {
         auth: AuthRef<'_>,
     ) -> Result<Vec<PromVectorSample>, PromError> {
         let endpoint = format!("{}/api/v1/query", base_url.trim_end_matches('/'));
-        let mut req = self.http.get(&endpoint).query(&[("query", promql)]);
-        req = apply_auth(req, auth);
-
-        let res = req.send().await?;
-        if !res.status().is_success() {
-            return Err(PromError::HttpStatus(res.status().as_u16()));
-        }
-        let body: PromApiResponse<PromVectorSample> = res.json().await?;
-        if body.status != "success" {
-            return Err(PromError::Api(
-                body.error.unwrap_or_else(|| "bad status".to_string()),
-            ));
-        }
-        Ok(body.data.map(|d| d.result).unwrap_or_default())
+        let req = self.http.get(&endpoint).query(&[("query", promql)]);
+        fetch_samples(req, auth).await
     }
 
     async fn query_range(
@@ -125,25 +114,13 @@ impl PrometheusClient {
         let start_s = start_unix.to_string();
         let end_s = end_unix.to_string();
         let step_s = format!("{step_secs}s");
-        let mut req = self.http.get(&endpoint).query(&[
+        let req = self.http.get(&endpoint).query(&[
             ("query", promql),
             ("start", &start_s),
             ("end", &end_s),
             ("step", &step_s),
         ]);
-        req = apply_auth(req, auth);
-
-        let res = req.send().await?;
-        if !res.status().is_success() {
-            return Err(PromError::HttpStatus(res.status().as_u16()));
-        }
-        let body: PromApiResponse<PromMatrixSample> = res.json().await?;
-        if body.status != "success" {
-            return Err(PromError::Api(
-                body.error.unwrap_or_else(|| "bad status".to_string()),
-            ));
-        }
-        Ok(body.data.map(|d| d.result).unwrap_or_default())
+        fetch_samples(req, auth).await
     }
 
     pub async fn discover_source(
@@ -253,7 +230,7 @@ impl PrometheusClient {
         thresholds: &Thresholds,
         now_unix: Option<u64>,
     ) -> SourceSnapshot {
-        let now = now_unix.unwrap_or_else(current_unix_secs);
+        let now = now_unix.unwrap_or_else(crate::now_unix);
         let auth = AuthRef {
             kind: source.auth_type,
             username: source.username.as_deref(),
@@ -484,11 +461,22 @@ fn apply_auth(req: reqwest::RequestBuilder, auth: AuthRef<'_>) -> reqwest::Reque
     }
 }
 
-fn current_unix_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+/// Sends a query and returns its samples, whatever their shape.
+async fn fetch_samples<T: DeserializeOwned>(
+    req: reqwest::RequestBuilder,
+    auth: AuthRef<'_>,
+) -> Result<Vec<T>, PromError> {
+    let res = apply_auth(req, auth).send().await?;
+    if !res.status().is_success() {
+        return Err(PromError::HttpStatus(res.status().as_u16()));
+    }
+    let body: PromApiResponse<T> = res.json().await?;
+    if body.status != "success" {
+        return Err(PromError::Api(
+            body.error.unwrap_or_else(|| "bad status".to_string()),
+        ));
+    }
+    Ok(body.data.map(|d| d.result).unwrap_or_default())
 }
 
 fn parse_sample_value(raw: &str) -> Option<f64> {

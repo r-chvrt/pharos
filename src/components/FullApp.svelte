@@ -6,7 +6,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { getConfig, getSnapshot, isTauriRuntime, onConfigEvent, onSnapshotEvent, quitPharos, returnToCompanion, saveGeneralSettings } from "../lib/backend";
   import { INITIAL_TAB, mayUpload, sshApi, sshChangeAlert, sshChangeSummary, type SshErrorView, type TabState } from "../lib/ssh";
-  import type { AppConfig, FleetSnapshot, SshServerConfig } from "../lib/types";
+  import type { AppConfig, FleetSnapshot, HealthStatus, SshServerConfig } from "../lib/types";
   import { applyLanguage, t } from "../lib/locale";
   import SettingsPanel from "./SettingsPanel.svelte";
   import WindowTitleBar from "./WindowTitleBar.svelte";
@@ -78,7 +78,9 @@
     Object.entries(terminalStates).map(([id, tab]) => [id, tab.status]),
   ));
   let editing = $state<SshServerConfig | null | "new">(null);
-  let hostKeyPrompt = $state<{ serverId: string; fingerprint: string } | null>(null);
+  // Host keys waiting for a decision, shown one at a time: a second server must
+  // not replace the fingerprint being read.
+  let hostKeyPrompts = $state<Array<{ serverId: string; fingerprint: string }>>([]);
   let promptError = $state<string | null>(null);
   let terminals: Record<string, TerminalView> = $state({});
   let sessions = $state<Record<string, number | null>>({});
@@ -92,6 +94,7 @@
   let dockerAlerts = $state<ContainerAlert[]>([]);
   let eventLog = $state<EventEntry[]>(readEventLog());
   let showEventLog = $state(false);
+  const promStatuses = new Map<string, HealthStatus>();
   const seenSshEventKeys = new Set<string>();
   const eventUnread = $derived(unreadCount(eventLog));
 
@@ -141,6 +144,7 @@
   };
 
   const servers = $derived(config?.sshServers ?? []);
+  const hostKeyPrompt = $derived(hostKeyPrompts.find((p) => servers.some((s) => s.id === p.serverId)) ?? null);
   const promptServer = $derived(servers.find((s) => s.id === hostKeyPrompt?.serverId) ?? null);
   const activeServer = $derived(servers.find((server) => server.id === activeServerId));
   const sidebarSessions = $derived(orderedSessions(servers.map((s) => s.id), openServerIds));
@@ -168,7 +172,7 @@
     unlistenLock = await appLockApi.onChange((next) => (lock = next));
     await loadConsole();
     unlistenSnapshot = await onSnapshotEvent((next) => {
-      const promEvents = collectPrometheusThresholdEvents(snapshot, next);
+      const promEvents = collectPrometheusThresholdEvents(promStatuses, next);
       for (const ev of promEvents) recordEvent(ev);
       snapshot = next;
     });
@@ -189,6 +193,7 @@
     }
     // A missing first sample must not block SSH. The next snapshot event replaces it.
     snapshot = await getSnapshot().catch(() => null);
+    if (snapshot) collectPrometheusThresholdEvents(promStatuses, snapshot);
   }
 
   onDestroy(() => {
@@ -320,17 +325,22 @@
     void refreshDockerStatus(server.id);
   }
 
-  /** Closes one SSH session: its terminal unmounts, which disconnects it. */
-  function closeSession(serverId: string) {
-    const next = afterClose(sidebarSessions, activeServerId, serverId);
-    openServerIds = openServerIds.filter((id) => id !== serverId);
-    activeServerId = next.active;
+  /** Drops everything the window keeps about a session. */
+  function forgetSession(serverId: string) {
     delete terminalStates[serverId];
     delete sessions[serverId];
     delete views[serverId];
     delete terminals[serverId];
     dockerAlertTracker.resetServer(serverId);
     dockerUnavailableServers.delete(serverId);
+  }
+
+  /** Closes one SSH session: its terminal unmounts, which disconnects it. */
+  function closeSession(serverId: string) {
+    const next = afterClose(sidebarSessions, activeServerId, serverId);
+    openServerIds = openServerIds.filter((id) => id !== serverId);
+    activeServerId = next.active;
+    forgetSession(serverId);
     if (next.active) void refreshDockerStatus(next.active);
   }
 
@@ -339,10 +349,7 @@
     if (!next.dockerAllowRoot) dockerRootConfirmed = false;
     const remaining = new Set(next.sshServers.map((server) => server.id));
     for (const id of openServerIds) {
-      if (remaining.has(id)) continue;
-      delete terminalStates[id];
-      delete sessions[id];
-      delete views[id];
+      if (!remaining.has(id)) forgetSession(id);
     }
     openServerIds = openServerIds.filter((id) => remaining.has(id));
     if (activeServerId && !remaining.has(activeServerId)) {
@@ -497,19 +504,24 @@
     if (eligible.length === 0) return;
 
     let cancelled = false;
-    const poll = async () => {
-      for (const server of eligible) {
-        if (cancelled) return;
-        try {
-          const list = await sshDockerApi.ps(server.id);
-          if (!cancelled) handleObservedContainers(server, list);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          if (msg.includes("docker_unavailable") || msg.includes("root_refused")) {
-            dockerUnavailableServers.add(server.id);
-          }
+    let polling = false;
+    const pollServer = async (server: SshServerConfig) => {
+      try {
+        const list = await sshDockerApi.ps(server.id);
+        if (!cancelled) handleObservedContainers(server, list);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("docker_unavailable") || msg.includes("root_refused")) {
+          dockerUnavailableServers.add(server.id);
         }
       }
+    };
+    const poll = async () => {
+      // A slow server must not pile up commands, nor delay the others.
+      if (polling) return;
+      polling = true;
+      await Promise.all(eligible.map(pollServer));
+      polling = false;
     };
 
     void poll();
@@ -553,10 +565,15 @@
   }
 
   function onHostKey(serverId: string, error: SshErrorView) {
-    if (error.fingerprint) {
-      promptError = null;
-      hostKeyPrompt = { serverId, fingerprint: error.fingerprint };
-    }
+    const { fingerprint } = error;
+    if (!fingerprint || hostKeyPrompts.some((p) => p.serverId === serverId && p.fingerprint === fingerprint)) return;
+    closeHostKeyPrompt(serverId);
+    hostKeyPrompts = [...hostKeyPrompts, { serverId, fingerprint }];
+  }
+
+  function closeHostKeyPrompt(serverId: string) {
+    promptError = null;
+    hostKeyPrompts = hostKeyPrompts.filter((p) => p.serverId !== serverId);
   }
 
   async function trustAndReconnect() {
@@ -564,7 +581,7 @@
     const { serverId, fingerprint } = hostKeyPrompt;
     try {
       config = await sshApi.trust(serverId, fingerprint);
-      hostKeyPrompt = null;
+      closeHostKeyPrompt(serverId);
       await terminals[serverId]?.connect();
     } catch (err) {
       promptError = errorText(err);
@@ -830,7 +847,7 @@
         <p class="error" role="alert">{promptError}</p>
       {/if}
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick={() => (hostKeyPrompt = null)}>
+        <button type="button" class="btn-secondary" onclick={() => closeHostKeyPrompt(promptServer.id)}>
           {t("full.hostKeyCancel")}
         </button>
         <button type="button" class="btn-primary" onclick={trustAndReconnect}>{t("full.hostKeyTrust")}</button>

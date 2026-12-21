@@ -103,6 +103,7 @@ export const en: Dictionary = {
     exec_unsupported: "Connections without a terminal are not available.",
     server_not_found: "Server not found.",
     session_closed: "Session closed: reconnect the terminal.",
+    connection_lost: "SSH connection lost.",
     session_not_ready: "The session is not connected yet.",
     sessions_unreadable: "Session state cannot be read.",
     terminal_input_invalid: "Invalid terminal data.",

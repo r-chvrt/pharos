@@ -3,6 +3,7 @@
 //! Produces candidate server sheets for an explicit user-confirmed import:
 //! - Wildcard/negated `Host` patterns and `Match` blocks are ignored.
 //! - `Host *` values only act as fallback defaults for concrete `Host` entries.
+//! - `User` and `Port` set before the first `Host` win over every entry, as in OpenSSH.
 //! - `IdentityFile` is accepted only when it points to a direct file inside `~/.ssh`;
 //!   arbitrary filesystem paths are ignored.
 //! - No secret is ever read or stored here.
@@ -50,7 +51,8 @@ struct BlockValues {
 }
 
 enum Section {
-    None,
+    /// Before the first `Host` or `Match`.
+    Global,
     Ignored,
     WildcardDefaults,
     Hosts(Vec<String>),
@@ -86,16 +88,18 @@ pub fn read_ssh_config_from_dir(ssh_dir: &Path) -> Result<SshConfigScan, String>
 /// Parses OpenSSH config text into concrete candidate server sheets.
 pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
     let mut blocks: Vec<(Vec<String>, BlockValues)> = Vec::new();
+    let mut globals = BlockValues::default();
     let mut defaults = BlockValues::default();
     let mut skipped_wildcards = 0usize;
-    let mut current = Section::None;
+    let mut current = Section::Global;
     let mut current_values = BlockValues::default();
 
     let flush = |section: &mut Section,
                  values: &mut BlockValues,
                  blocks: &mut Vec<(Vec<String>, BlockValues)>,
+                 globals: &mut BlockValues,
                  defaults: &mut BlockValues| {
-        let taken_section = std::mem::replace(section, Section::None);
+        let taken_section = std::mem::replace(section, Section::Ignored);
         let taken_values = std::mem::take(values);
         match taken_section {
             Section::Hosts(aliases) => blocks.push((aliases, taken_values)),
@@ -110,7 +114,8 @@ pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
                     defaults.identity_file = taken_values.identity_file;
                 }
             }
-            Section::None | Section::Ignored => {}
+            Section::Global => *globals = taken_values,
+            Section::Ignored => {}
         }
     };
 
@@ -129,6 +134,7 @@ pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
                     &mut current,
                     &mut current_values,
                     &mut blocks,
+                    &mut globals,
                     &mut defaults,
                 );
                 let patterns = split_tokens(value);
@@ -157,6 +163,7 @@ pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
                     &mut current,
                     &mut current_values,
                     &mut blocks,
+                    &mut globals,
                     &mut defaults,
                 );
                 current = Section::Ignored;
@@ -197,6 +204,7 @@ pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
         &mut current,
         &mut current_values,
         &mut blocks,
+        &mut globals,
         &mut defaults,
     );
 
@@ -212,11 +220,21 @@ pub fn parse_ssh_config(text: &str, ssh_dir: Option<&Path>) -> SshConfigScan {
                 continue;
             }
             let host = values.hostname.clone().unwrap_or_else(|| alias.clone());
-            let port = values.port.or(defaults.port).unwrap_or(DEFAULT_SSH_PORT);
-            let username = values.user.clone().or_else(|| defaults.user.clone());
+            let port = globals
+                .port
+                .or(values.port)
+                .or(defaults.port)
+                .unwrap_or(DEFAULT_SSH_PORT);
+            let username = globals
+                .user
+                .clone()
+                .or_else(|| values.user.clone())
+                .or_else(|| defaults.user.clone());
+            // OpenSSH tries every key; the sheet holds one, so the closest wins.
             let key_path = values
                 .identity_file
                 .clone()
+                .or_else(|| globals.identity_file.clone())
                 .or_else(|| defaults.identity_file.clone());
             let is_root = username.as_deref() == Some("root");
             candidates.push(SshConfigCandidate {
@@ -393,6 +411,18 @@ Host root-box
         assert!(scan.candidates[3].is_root);
         // Key outside ~/.ssh is ignored; falls back to global ~/.ssh/id_ed25519.
         assert_eq!(scan.candidates[3].key_path.as_deref(), Some("id_ed25519"));
+    }
+
+    #[test]
+    fn values_before_the_first_host_apply_to_every_entry() {
+        let cfg = "User deploy\nIdentityFile ~/.ssh/id_global\n\nHost web\n  HostName 203.0.113.10\n  User alice\n\nHost db\n  IdentityFile ~/.ssh/id_db\n\nHost *\n  User fallback\n  Port 2222\n";
+        let found = parse_ssh_config(cfg, None).candidates;
+        let user = |i: usize| found[i].username.as_deref();
+        let key = |i: usize| found[i].key_path.as_deref();
+        // OpenSSH keeps the first value it reads: the global one.
+        assert_eq!((user(0), key(0)), (Some("deploy"), Some("id_global")));
+        assert_eq!((user(1), key(1)), (Some("deploy"), Some("id_db")));
+        assert_eq!((found[0].port, found[1].port), (2222, 2222));
     }
 
     #[test]

@@ -2,9 +2,7 @@
 //! Prometheus sources. No Docker socket, no SSH command, no container action.
 
 use pharos_core::config::{SecretStore, secret_key_for_source};
-use pharos_core::docker::{
-    DockerSnapshot, DockerSourceSnapshot, current_unix_secs, fetch_snapshot,
-};
+use pharos_core::docker::{DockerSnapshot, DockerSourceSnapshot, fetch_snapshot};
 use pharos_core::models::SourceConfig;
 use tauri::State;
 
@@ -20,7 +18,7 @@ struct Spawned {
 /// one unreachable host does not hide the others.
 #[tauri::command]
 pub async fn docker_snapshot(state: State<'_, AppState>) -> Result<DockerSnapshot, String> {
-    let now = current_unix_secs();
+    let now = pharos_core::now_unix();
     let sources: Vec<SourceConfig> = {
         let config = state.config.lock().map_err(|_| "config_lock".to_string())?;
         config

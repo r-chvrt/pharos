@@ -7,12 +7,12 @@
 use std::time::Instant;
 
 use pharos_core::app_lock::{self, AppLock, LockError};
-use pharos_core::config::{SecretStore, save_config};
+use pharos_core::config::SecretStore;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::AppState;
 use crate::ssh::require_full;
+use crate::{AppState, update_config};
 
 pub const LOCK_EVENT: &str = "pharos://lock";
 
@@ -45,12 +45,12 @@ fn status(lock: &AppLock, state: &AppState) -> Result<LockStatus, String> {
     })
 }
 
-fn save_flag(state: &AppState, enabled: bool) -> Result<(), String> {
-    let mut cfg = state.config.lock().map_err(|_| "config_lock".to_string())?;
-    let mut next = cfg.clone();
-    next.app_lock = enabled;
-    *cfg = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
-    Ok(())
+fn save_flag(app: &AppHandle, state: &AppState, enabled: bool) -> Result<(), String> {
+    update_config(app, state, |cfg| {
+        cfg.app_lock = enabled;
+        Ok(())
+    })
+    .map(|_| ())
 }
 
 fn publish(app: &AppHandle, status: LockStatus) -> LockStatus {
@@ -127,14 +127,15 @@ pub async fn app_lock_set(
                 .secrets
                 .set(app_lock::SECRET_KEY, &hash)
                 .map_err(|e| e.to_string())?;
-            save_flag(&state, true)?;
+            save_flag(&app, &state, true)?;
         }
         None => {
+            // Flag first: a set flag without a stored hash could never be unlocked.
+            save_flag(&app, &state, false)?;
             state
                 .secrets
                 .delete(app_lock::SECRET_KEY)
                 .map_err(|e| e.to_string())?;
-            save_flag(&state, false)?;
             lock.release();
         }
     }

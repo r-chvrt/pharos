@@ -73,30 +73,38 @@
     return [...map.entries()];
   });
 
+  let discoverSeq = 0;
+
   async function discoverContainers() {
+    const seq = ++discoverSeq;
     discovering = true;
     discoverErrors = [];
     const found: MultiLogTarget[] = [];
     const errs: Array<{ serverId: string; serverLabel: string; message: string }> = [];
 
-    for (const server of eligible) {
-      try {
-        const list = await sshDockerApi.ps(server.id);
-        for (const c of list) {
-          found.push({
-            key: `${server.id}:${c.id}`,
-            serverId: server.id,
-            serverLabel: server.label,
-            containerId: c.id,
-            containerName: c.name,
-            state: c.state,
-            health: c.health,
-          });
-        }
-      } catch (err) {
-        errs.push({ serverId: server.id, serverLabel: server.label, message: dockerErrorMessage(err) });
+    // One slow server must not delay the others; results keep the server order.
+    const scanned = eligible;
+    const lists = await Promise.allSettled(scanned.map((server) => sshDockerApi.ps(server.id)));
+    // The servers changed meanwhile: a newer scan is running.
+    if (seq !== discoverSeq) return;
+    lists.forEach((list, index) => {
+      const server = scanned[index]!;
+      if (list.status === "rejected") {
+        errs.push({ serverId: server.id, serverLabel: server.label, message: dockerErrorMessage(list.reason) });
+        return;
       }
-    }
+      for (const c of list.value) {
+        found.push({
+          key: `${server.id}:${c.id}`,
+          serverId: server.id,
+          serverLabel: server.label,
+          containerId: c.id,
+          containerName: c.name,
+          state: c.state,
+          health: c.health,
+        });
+      }
+    });
 
     targets = found;
     discoverErrors = errs;
@@ -109,6 +117,8 @@
     if (eligible.length > 0) {
       void discoverContainers();
     } else {
+      discoverSeq++;
+      discovering = false;
       targets = [];
       selectedKeys = [];
     }
@@ -140,18 +150,22 @@
     const collected: MultiLogEntry[] = [];
     const errs: Array<{ key: string; label: string; message: string }> = [];
 
-    for (const target of chosen) {
-      try {
-        const res = await sshDockerApi.logs(target.serverId, target.containerId, tail);
-        collected.push(...parseDockerLogLines(target, res.text));
-      } catch (err) {
-        errs.push({
-          key: target.key,
-          label: `${target.serverLabel} / ${target.containerName}`,
-          message: dockerErrorMessage(err),
-        });
+    // Servers in parallel, one command at a time on each connection.
+    const serverIds = [...new Set(chosen.map((item) => item.serverId))];
+    await Promise.all(serverIds.map(async (serverId) => {
+      for (const target of chosen.filter((item) => item.serverId === serverId)) {
+        try {
+          const res = await sshDockerApi.logs(serverId, target.containerId, tail);
+          collected.push(...parseDockerLogLines(target, res.text));
+        } catch (err) {
+          errs.push({
+            key: target.key,
+            label: `${target.serverLabel} / ${target.containerName}`,
+            message: dockerErrorMessage(err),
+          });
+        }
       }
-    }
+    }));
 
     rawEntries = collected;
     logErrors = errs;

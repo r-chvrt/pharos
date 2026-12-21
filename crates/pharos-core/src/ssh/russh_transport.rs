@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use russh::client::{self, Handle};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::{ChannelMsg, Disconnect};
+use russh::{ChannelMsg, ChannelWriteHalf, Disconnect};
 use russh_sftp::client::SftpSession;
 use russh_sftp::client::error::Error as SftpClientError;
 use russh_sftp::protocol::{FileAttributes, FileType, OpenFlags, StatusCode};
@@ -384,6 +384,22 @@ struct RusshExec {
     handle: Arc<Handle<PinnedHostKey>>,
 }
 
+/// Closes the channel however the command ends. Callers drop `run` on timeout,
+/// and russh does not close a dropped channel: it would keep one of the
+/// server's `MaxSessions` until the terminal disconnects.
+struct CloseOnDrop(Option<ChannelWriteHalf<client::Msg>>);
+
+impl Drop for CloseOnDrop {
+    fn drop(&mut self) {
+        if let (Some(channel), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current())
+        {
+            runtime.spawn(async move {
+                let _ = channel.close().await;
+            });
+        }
+    }
+}
+
 impl RusshExec {
     async fn run(
         &self,
@@ -392,11 +408,14 @@ impl RusshExec {
         max_bytes: usize,
         keep_tail: bool,
     ) -> Result<ExecOutput, String> {
-        let mut channel = self
+        let (mut output, channel) = self
             .handle
             .channel_open_session()
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+            .split();
+        let guard = CloseOnDrop(Some(channel));
+        let channel = guard.0.as_ref().expect("set above, taken on drop only");
         channel
             .exec(true, command)
             .await
@@ -412,7 +431,7 @@ impl RusshExec {
         let mut buf = OutputBuffer::new(max_bytes, keep_tail);
         let mut exit_status = None;
         loop {
-            match channel.wait().await {
+            match output.wait().await {
                 Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
                     if buf.push(&data) {
                         break;
@@ -423,7 +442,6 @@ impl RusshExec {
                 Some(_) => {}
             }
         }
-        let _ = channel.close().await;
         Ok(buf.finish(exit_status))
     }
 }

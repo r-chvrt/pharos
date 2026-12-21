@@ -8,16 +8,16 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use pharos_core::config::save_config;
+use pharos_core::now_unix;
 use pharos_core::ssh::multi_exec::ServerOutcome;
 use pharos_core::ssh::multi_exec_history::{
-    self, HISTORY_FILE, HistoryEntry, RecordStatus, clamp_retention_days, now_unix,
+    self, HISTORY_FILE, HistoryEntry, RecordStatus, clamp_retention_days,
 };
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
-use crate::AppState;
 use crate::ssh::require_full;
+use crate::{AppState, update_config};
 
 pub struct MultiExecHistory {
     path: PathBuf,
@@ -129,15 +129,10 @@ pub fn multi_exec_history_set_retention(
 ) -> Result<HistorySnapshot, String> {
     require_full(&window)?;
     let clamped = clamp_retention_days(days);
-    let saved = {
-        let mut lock = state.config.lock().map_err(|_| "config_lock".to_string())?;
-        let mut next = lock.clone();
-        next.multi_exec_history_days = clamped;
-        let normalized = save_config(&state.config_path, &next).map_err(|e| e.to_string())?;
-        *lock = normalized.clone();
-        normalized
-    };
-    let _ = app.emit("pharos://config", &saved);
+    update_config(&app, &state, |cfg| {
+        cfg.multi_exec_history_days = clamped;
+        Ok(())
+    })?;
 
     let _guard = history
         .io_lock

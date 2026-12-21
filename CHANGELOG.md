@@ -10,6 +10,30 @@ Versions 0.2.0 to 0.7.0, before the first GitHub release, are in the
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-21
+
+### Fixed
+
+- A setting, server or source that cannot be written to disk (full disk, denied access) is no longer kept in memory and written later by an unrelated save: every save now changes memory only once the file is written.
+- The configuration file is flushed to disk before it replaces the previous one, so a power cut can no longer leave an empty file and reset the settings.
+- Removing the console password when the configuration cannot be saved no longer leaves the console locked without a usable password.
+- While the console is locked, adding, editing or deleting an SSH server, pinning a host key, listing SSH keys and testing a source are refused, like the other console commands.
+- Three errors shown as raw or French text (lost SSH connection, oversized terminal input, unknown server in Files) are now translated, and four badly translated messages are corrected in German, Italian, Dutch and Brazilian Portuguese.
+- A command that times out (for example a hung Docker daemon) now closes its SSH channel. Unclosed channels could reach the server's session limit and make Docker and Files unavailable until the terminal was reconnected.
+- Fast typing or typing right after a large paste can no longer reach the remote shell out of order.
+- When two servers ask to approve a host key at the same time, the second request waits for the first one instead of replacing the fingerprint on screen.
+- A short Prometheus outage no longer logs again, in the event log, the incidents that were already in progress.
+- Background container checks no longer pile up when a server answers slowly, and one slow server no longer delays the others.
+- In the multi-container logs, an older container search can no longer overwrite a newer one.
+- On Linux, the SSH keys folder is shown as `~/.ssh` instead of its Windows name.
+- Importing `~/.ssh/config` now applies the user, port and key set before the first `Host` to every entry. They were ignored.
+
+### Changed
+
+- Files: folders with many symbolic links open faster, links are now resolved 16 at a time.
+- Multi-container logs are read from all servers in parallel.
+- With root Docker access enabled, the audit log gets one `root_docker` line per SSH connection instead of one per background check, which pushed out useful lines. An access that cannot be audited is still refused.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added
@@ -81,6 +105,7 @@ The interface is available in English, French, Spanish, German, Brazilian Portug
 
 Earlier versions are described in the [development history](https://github.com/r-chvrt/pharos/blob/main/CHANGELOG-HISTORY.md).
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/r-chvrt/pharos/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/r-chvrt/pharos/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/r-chvrt/pharos/releases/tag/v0.7.1
