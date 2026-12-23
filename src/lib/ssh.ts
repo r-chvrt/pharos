@@ -410,6 +410,13 @@ export const sshApi = {
   resize: (sessionId: number, cols: number, rows: number) =>
     invoke<void>("ssh_resize", { sessionId, cols, rows }),
   close: (sessionId: number) => invoke<void>("ssh_close", { sessionId }),
+  /** Opens the native save dialog; returns the file path, or null when cancelled. */
+  recordStart: (sessionId: number, cols: number, suggestedName: string) =>
+    invoke<string | null>("ssh_record_start", { sessionId, cols, suggestedName }),
+  recordStop: (sessionId: number) => invoke<void>("ssh_record_stop", { sessionId }),
+  /** A recording stopped because its file could not be written. */
+  onRecordingFailed: (handler: (sessionId: number) => void): Promise<UnlistenFn> =>
+    listen<number>("pharos://ssh-recording-failed", (e) => handler(e.payload)),
   onEvent: (handler: (event: SessionEvent) => void): Promise<UnlistenFn> =>
     listen<SessionEvent>(SSH_EVENT, (e) => handler(e.payload)),
 };

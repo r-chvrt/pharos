@@ -10,6 +10,20 @@ Versions 0.2.0 to 0.7.0, before the first GitHub release, are in the
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-23
+
+### Added
+
+- Terminal: copy and paste with the mouse, as in PuTTY. Selected text is copied automatically, the middle button pastes and the right button extends the selection. **Settings → Terminal** offers PuTTY's three button layouts (xterm, Compromise, Windows) and turns the automatic copy off. Ctrl + right click always opens the menu, and Shift keeps the mouse for Pharos when a remote program uses it.
+- More PuTTY options in **Settings → Terminal**, now sorted into groups: keep the mouse away from remote programs, choose the characters that end a double-click selection, bold text in bright colors, the code sent by Backspace, return to the bottom of the scrollback on key press or output, terminal bell (none, sound, flash), close the session when the shell exits, and ask before closing a connected session. The defaults keep the previous behavior.
+- Terminal: record a session to a text file with the **Record** button. A warning explains that the file can hold secrets in plain text and must be acknowledged before each recording. Only what the terminal displays is written, without colors, never hidden input such as a password prompt. A red dot marks recorded sessions, and the recording stops with the connection.
+
+### Fixed
+
+- German and Italian: the **Cancel** and **Reset terminal** buttons are now translated correctly.
+- Terminal copy and paste (`Ctrl+Shift+C` / `Ctrl+Shift+V`) no longer depend on a webview permission, which could show a prompt on Windows and block both silently on Linux.
+- Escape characters are removed from pasted text, so it cannot end a protected paste early and run commands.
+
 ## [0.8.1] - 2026-12-21
 
 ### Fixed
@@ -105,7 +119,8 @@ The interface is available in English, French, Spanish, German, Brazilian Portug
 
 Earlier versions are described in the [development history](https://github.com/r-chvrt/pharos/blob/main/CHANGELOG-HISTORY.md).
 
-[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/r-chvrt/pharos/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/r-chvrt/pharos/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/r-chvrt/pharos/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/r-chvrt/pharos/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/r-chvrt/pharos/releases/tag/v0.7.1

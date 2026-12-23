@@ -58,19 +58,23 @@ export function formatMultiExecExport({
   return `${lines.join("\n")}\n`;
 }
 
+/** Local date and time for a file name: YYYYMMDD-HHMMSS. */
+export function fileStamp(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+    "-",
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds()),
+  ].join("");
+}
+
 /** Safe default filename independent of the command text (which may contain sensitive arguments). */
 export function defaultMultiExecExportFilename(generatedAt: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const stamp = [
-    generatedAt.getFullYear(),
-    pad(generatedAt.getMonth() + 1),
-    pad(generatedAt.getDate()),
-    "-",
-    pad(generatedAt.getHours()),
-    pad(generatedAt.getMinutes()),
-    pad(generatedAt.getSeconds()),
-  ].join("");
-  return `pharos-command-${stamp}.txt`;
+  return `pharos-command-${fileStamp(generatedAt)}.txt`;
 }
 
 /** Copies the formatted report to the clipboard. Returns true on success. */

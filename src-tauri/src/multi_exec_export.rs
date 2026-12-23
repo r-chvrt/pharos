@@ -11,7 +11,7 @@ use crate::ssh::require_full;
 const MAX_MULTI_EXEC_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 
 /// Sanitizes a suggested `.txt` filename so it never carries path separators or control chars.
-fn sanitize_txt_filename(suggested: &str) -> String {
+pub(crate) fn sanitize_txt_filename(suggested: &str) -> String {
     let cleaned: String = suggested
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
@@ -19,7 +19,7 @@ fn sanitize_txt_filename(suggested: &str) -> String {
         .collect();
     let trimmed = cleaned.trim_matches('.');
     if trimmed.is_empty() {
-        "pharos-command.txt".to_string()
+        "pharos.txt".to_string()
     } else if trimmed.ends_with(".txt") {
         trimmed.to_string()
     } else {

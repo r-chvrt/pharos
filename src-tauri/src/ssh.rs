@@ -22,6 +22,7 @@ use pharos_core::ssh::session::{
     ConnectRequest, JumpHop, ResolvedAuth, SessionEvent, SshError, SshErrorView, decode_input,
 };
 use pharos_core::ssh::session::{SessionEventKind, SessionLookup, SessionState, SessionTarget};
+use pharos_core::ssh::session_log::SessionLogs;
 use pharos_core::ssh::sftp::{
     FsError, FsErrorView, Listing, RemoteFs, RootsCache, SftpRoot, TextPreview,
 };
@@ -40,12 +41,15 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::i18n::{Text, tr};
+use crate::multi_exec_export::sanitize_txt_filename;
 use tokio::sync::oneshot;
 
 use crate::{AppState, update_config};
 
 pub const FULL_WINDOW: &str = "full";
 pub const SSH_EVENT: &str = "pharos://ssh";
+/// Session id of a recording that stopped because its file could not be written.
+pub const RECORDING_FAILED_EVENT: &str = "pharos://ssh-recording-failed";
 pub const SFTP_DRAG_EVENT: &str = "pharos://sftp-drag";
 const DROP_TOKEN_TTL: Duration = Duration::from_secs(30);
 const MAX_DROP_UPLOAD_FILES: usize = 100;
@@ -340,6 +344,7 @@ pub struct Console {
     running: Mutex<HashMap<u64, Arc<AtomicBool>>>,
     next_drop: AtomicU64,
     pending_drop: Mutex<Option<PendingDrop>>,
+    recordings: Arc<SessionLogs>,
 }
 
 /// Captures native drag-and-drop paths on the full window in Rust so local
@@ -466,6 +471,7 @@ pub async fn ssh_open(
     let connected_fp = server.host_key_fingerprint.clone();
     let req = build_request(&state, server, cols, rows).map_err(|e| e.view())?;
     let roots = Arc::clone(&console.roots);
+    let recordings = Arc::clone(&console.recordings);
     let known_server_id = server_id.clone();
     let sink = Arc::new(move |event: SessionEvent| {
         let audit_event = match &event.kind {
@@ -491,6 +497,18 @@ pub async fn ssh_open(
         };
         if let (Some(server), Some(name)) = (&root, audit_event) {
             let _ = audit(&app, name, server);
+        }
+        let recorded = match &event.kind {
+            SessionEventKind::Output { data } => {
+                recordings.record(event.session_id, || decode_input(data).unwrap_or_default())
+            }
+            SessionEventKind::State {
+                state: SessionState::Closed,
+            } => recordings.stop(event.session_id),
+            _ => Ok(()),
+        };
+        if recorded.is_err() {
+            let _ = app.emit_to(FULL_WINDOW, RECORDING_FAILED_EVENT, event.session_id);
         }
         let _ = app.emit_to(FULL_WINDOW, SSH_EVENT, &event);
     });
@@ -527,11 +545,13 @@ pub async fn ssh_write(
 pub async fn ssh_resize(
     window: tauri::WebviewWindow,
     state: State<'_, AppState>,
+    console: State<'_, Console>,
     session_id: u64,
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
     require_full(&window)?;
+    console.recordings.resize(session_id, cols);
     state.ssh.resize(session_id, cols, rows).await
 }
 
@@ -544,6 +564,41 @@ pub async fn ssh_close(
     require_full(&window)?;
     state.ssh.close(session_id).await;
     Ok(())
+}
+
+/// Records what the terminal displays into a text file chosen in a native
+/// dialog. Returns the path, or `None` if the dialog was cancelled.
+#[tauri::command]
+pub async fn ssh_record_start(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    console: State<'_, Console>,
+    session_id: u64,
+    cols: u16,
+    suggested_name: String,
+) -> Result<Option<String>, String> {
+    require_full(&window)?;
+    let Some(path) = ask_save_path(&app, &sanitize_txt_filename(&suggested_name)).await else {
+        return Ok(None);
+    };
+    // The console can lock itself while the dialog is open.
+    require_full(&window)?;
+    let shown = path.display().to_string();
+    console
+        .recordings
+        .start(session_id, path, cols, || state.ssh.is_open(session_id))?;
+    Ok(Some(shown))
+}
+
+#[tauri::command]
+pub async fn ssh_record_stop(
+    window: tauri::WebviewWindow,
+    console: State<'_, Console>,
+    session_id: u64,
+) -> Result<(), String> {
+    require_full(&window)?;
+    console.recordings.stop(session_id)
 }
 
 // ---- Docker over SSH, read-only ------------------------------------------

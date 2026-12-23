@@ -1,6 +1,6 @@
 [package]
 name = "pharos"
-version = "0.8.1"
+version = "0.8.2"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Desktop client for Windows and Linux with Prometheus health in the tray, an SSH console, SFTP, Docker and commands across Linux servers."

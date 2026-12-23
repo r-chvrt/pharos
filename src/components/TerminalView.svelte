@@ -19,7 +19,8 @@
     type TabState,
   } from "../lib/ssh";
   import type { SshServerConfig } from "../lib/types";
-  import { TERMINAL_SCHEMES, TERMINAL_SETTINGS_EVENT, readTerminalSettings, saveTerminalSettings, terminalFontStack, terminalTheme, type TerminalSettings } from "../lib/terminal-settings";
+  import { TERMINAL_SCHEMES, TERMINAL_SETTINGS_EVENT, enablesMouseReporting, readTerminalSettings, saveTerminalSettings, terminalFontStack, terminalMouseAction, terminalTheme, type TerminalSettings } from "../lib/terminal-settings";
+  import { beep } from "../lib/bell";
   import { t } from "../lib/locale";
 
   interface Props {
@@ -55,7 +56,11 @@
   const pendingReview = $derived(
     needsChangeReview(server) && reviewConfirmedFor !== reviewKey && tab.status !== "connected" && tab.status !== "connecting",
   );
-  let terminalBackground = $state<string>(TERMINAL_SCHEMES[readTerminalSettings().scheme].background);
+  // Read once and on change: output and key events are too frequent to parse storage each time.
+  let current = readTerminalSettings();
+  let terminalBackground = $state<string>(TERMINAL_SCHEMES[current.scheme].background);
+  let flashing = $state(false);
+  let lastBell = 0;
   let unlisten: (() => void) | null = null;
   let observer: ResizeObserver | null = null;
   // xterm measures the cell size when the font is set; an unloaded web font would be measured with its fallback.
@@ -65,6 +70,7 @@
 
   async function applyTerminalSettings() {
     const settings = readTerminalSettings();
+    current = settings;
     await loadTerminalFont(settings);
     if (!term) return;
     terminalBackground = TERMINAL_SCHEMES[settings.scheme].background;
@@ -74,7 +80,22 @@
     term.options.cursorStyle = settings.cursorStyle;
     term.options.cursorBlink = settings.cursorBlink;
     term.options.scrollback = settings.scrollback;
+    term.options.scrollOnUserInput = settings.scrollOnKey;
+    term.options.wordSeparator = ` ${settings.wordSeparators}`;
+    term.options.drawBoldTextInBrightColors = settings.boldBright;
+    // A program that already took the mouse gives it back at once.
+    if (!settings.remoteMouse && term.modes.mouseTrackingMode !== "none") term.write("\x1b[?9l\x1b[?1000l\x1b[?1002l\x1b[?1003l");
     if (active) fit?.fit();
+  }
+
+  // At most two bells per second: a remote loop must not strobe the screen or drone.
+  function ring() {
+    const now = Date.now();
+    if (current.bell === "none" || now - lastBell < 500) return;
+    lastBell = now;
+    if (current.bell === "sound") return beep();
+    flashing = true;
+    setTimeout(() => (flashing = false), 150);
   }
 
   const onTerminalSettings = () => void applyTerminalSettings();
@@ -91,7 +112,9 @@
     }
     if (event.sessionId !== sessionId) return;
     if (event.type === "output") {
-      term?.write(base64ToBytes(event.data));
+      term?.write(base64ToBytes(event.data), () => {
+        if (current.scrollOnOutput) term?.scrollToBottom();
+      });
       return;
     }
     setTab(reduceTab(tab, event));
@@ -178,6 +201,14 @@
     term?.clear();
   }
 
+  /** Records the session into a file chosen by the user; null when cancelled. */
+  export async function record(suggestedName: string): Promise<{ sessionId: number; path: string } | null> {
+    if (!term || sessionId === null) return null;
+    const id = sessionId;
+    const path = await sshApi.recordStart(id, term.cols, suggestedName);
+    return path === null ? null : { sessionId: id, path };
+  }
+
   export function changeFont(delta: number) {
     const settings = readTerminalSettings();
     saveTerminalSettings({ ...settings, fontSize: Math.min(32, Math.max(10, settings.fontSize + delta)) });
@@ -188,19 +219,61 @@
     if (text) await navigator.clipboard.writeText(text).catch(() => {});
   }
 
+  function pasteText(text: string) {
+    // Escape characters could end the bracketed paste early and run the rest as typed commands.
+    if (text) term?.paste(text.replaceAll("\x1b", ""));
+  }
+
   async function paste() {
-    const text = await navigator.clipboard.readText().catch(() => "");
-    if (text) term?.paste(text);
+    pasteText(await navigator.clipboard.readText().catch(() => ""));
+  }
+
+  // On Linux the webview itself pastes the primary selection after any middle click, even a cancelled one.
+  const nativeMiddlePaste = navigator.userAgent.includes("Linux");
+  let blockNativePaste = false;
+
+  function onPaste(event: ClipboardEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!blockNativePaste) pasteText(event.clipboardData?.getData("text/plain") ?? "");
+  }
+
+  // Capture phase: runs before xterm.js and the webview handle the click.
+  function onMouse(event: MouseEvent) {
+    if (!term) return;
+    const { mouseMode } = current;
+    const tracked = term.modes.mouseTrackingMode !== "none";
+    const action = terminalMouseAction(mouseMode, event, tracked);
+    const nativePaste = nativeMiddlePaste && event.button === 1 && action === "paste";
+    if (event.type === "mousedown" && event.isTrusted) blockNativePaste = event.button === 1 && !nativePaste;
+    if (event.type === "contextmenu") {
+      if (mouseMode === "windows" || event.ctrlKey) return;
+    } else if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type !== "mousedown") return;
+    if (action === "paste") {
+      term.focus();
+      if (!nativePaste) void paste();
+    } else if (!tracked) {
+      // xterm.js extends its selection on Shift + left click; the real mouseup ends the drag.
+      event.target?.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey: true, detail: 1, clientX: event.clientX, clientY: event.clientY }),
+      );
+    }
   }
 
   onMount(() => {
-    const settings = readTerminalSettings();
+    const settings = current;
     term = new Terminal({
       cursorBlink: settings.cursorBlink,
       cursorStyle: settings.cursorStyle,
       fontFamily: terminalFontStack(settings.fontFamily),
       fontSize: settings.fontSize,
       scrollback: settings.scrollback,
+      scrollOnUserInput: settings.scrollOnKey,
+      wordSeparator: ` ${settings.wordSeparators}`,
+      drawBoldTextInBrightColors: settings.boldBright,
       theme: terminalTheme(settings.scheme),
     });
     fit = new FitAddon();
@@ -214,6 +287,13 @@
 
     // Ctrl+Shift+C / Ctrl+Shift+V copy and paste; plain Ctrl+C goes to the remote shell.
     term.attachCustomKeyEventHandler((e) => {
+      blockNativePaste = false;
+      // As in PuTTY, Shift+Backspace still sends the other code.
+      if (current.backspaceKey === "ctrlH" && e.key === "Backspace" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !e.isComposing) {
+        e.preventDefault();
+        if (e.type === "keydown") term?.input("\b");
+        return false;
+      }
       if (e.type !== "keydown" || !e.ctrlKey || !e.shiftKey) return true;
       if (e.code === "KeyC") {
         void copySelection();
@@ -225,6 +305,13 @@
       }
       return true;
     });
+    for (const type of ["mousedown", "auxclick", "contextmenu"] as const) container.addEventListener(type, onMouse, true);
+    container.addEventListener("paste", onPaste, true);
+    term.onSelectionChange(() => {
+      if (current.copyOnSelect) void copySelection();
+    });
+    term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => !current.remoteMouse && enablesMouseReporting(params));
+    term.onBell(ring);
     term.onData((data) => {
       if (sessionId !== null && tab.status === "connected") {
         void writeInput(sessionId, data);
@@ -326,7 +413,7 @@
       {/if}
     </div>
   {/if}
-  <div class="terminal-host" style:background={terminalBackground} bind:this={container}></div>
+  <div class="terminal-host" class:flashing style:background={terminalBackground} bind:this={container}></div>
 </section>
 
 <style>
@@ -381,5 +468,8 @@
     flex: 1;
     min-height: 0;
     padding: 8px 10px;
+  }
+  .terminal-host.flashing {
+    filter: invert(0.3);
   }
 </style>

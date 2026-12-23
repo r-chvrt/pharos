@@ -451,6 +451,13 @@ impl SessionManager {
             .map_or(SessionLookup::Stale, |(_, exec)| SessionLookup::Match(exec))
     }
 
+    /// False once the session is over, just before its `Closed` event.
+    pub fn is_open(&self, session_id: u64) -> bool {
+        self.sessions
+            .lock()
+            .is_ok_and(|map| map.contains_key(&session_id))
+    }
+
     pub fn active_sessions(&self) -> usize {
         self.sessions.lock().map(|m| m.len()).unwrap_or(0)
     }

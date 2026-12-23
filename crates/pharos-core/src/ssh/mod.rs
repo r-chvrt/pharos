@@ -11,6 +11,7 @@ pub mod proxy_jump;
 pub mod root;
 pub mod russh_transport;
 pub mod session;
+pub mod session_log;
 pub mod sftp;
 pub mod ssh_config;
 pub mod sudo;

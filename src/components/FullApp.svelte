@@ -15,12 +15,15 @@
   import LockScreen from "./LockScreen.svelte";
   import { appLockApi, readAutoLockMinutes, shouldAutoLock, type LockStatus } from "../lib/app-lock";
   import TerminalView from "./TerminalView.svelte";
+  import { closesOnExit, readTerminalSettings } from "../lib/terminal-settings";
   import FilesView from "./FilesView.svelte";
   import ServerDockerView from "./ServerDockerView.svelte";
   import ServerMetricsView from "./ServerMetricsView.svelte";
   import ToastStack from "./ToastStack.svelte";
   import EventLogDrawer from "./EventLogDrawer.svelte";
   import RootConfirm from "./RootConfirm.svelte";
+  import RecordingConfirm from "./RecordingConfirm.svelte";
+  import { fileStamp } from "../lib/multi-exec-export";
   import MultiExecView from "./MultiExecView.svelte";
   import MultiDockerLogsView from "./MultiDockerLogsView.svelte";
   import CommandView from "./CommandView.svelte";
@@ -84,6 +87,11 @@
   let promptError = $state<string | null>(null);
   let terminals: Record<string, TerminalView> = $state({});
   let sessions = $state<Record<string, number | null>>({});
+  /** Session being recorded to a file, by server id. */
+  let recordings = $state<Record<string, number>>({});
+  const recordingIds = $derived(Object.keys(recordings));
+  let recordPrompt = $state<SshServerConfig | null>(null);
+  let recordBusy = $state(false);
   let views = $state<Record<string, ToolView>>({});
   let dockerSnapshot = $state<DockerSnapshot | null>(null);
   let dockerRootConfirmed = $state(false);
@@ -132,6 +140,7 @@
   let unlistenClose: (() => void) | null = null;
   let unlistenSettings: (() => void) | null = null;
   let unlistenLock: (() => void) | null = null;
+  let unlistenRecording: (() => void) | null = null;
   let lock = $state<LockStatus>({ enabled: false, locked: false });
   let icons = $state(readServerIcons());
   const refreshIcons = () => (icons = readServerIcons());
@@ -167,6 +176,7 @@
     if (isTauriRuntime()) {
       unlistenClose = await listen<void>("pharos://full-close-request", () => (closePrompt = true));
       unlistenSettings = await listen<void>("pharos://open-settings", () => navigate(openSettings));
+      unlistenRecording = await sshApi.onRecordingFailed(onRecordingFailed);
     }
     lock = await appLockApi.status().catch(() => lock);
     unlistenLock = await appLockApi.onChange((next) => (lock = next));
@@ -205,6 +215,7 @@
     unlistenClose?.();
     unlistenSettings?.();
     unlistenLock?.();
+    unlistenRecording?.();
   });
 
   // Auto-lock after the chosen inactivity (Settings › Security), checked every 15 s.
@@ -329,6 +340,7 @@
   function forgetSession(serverId: string) {
     delete terminalStates[serverId];
     delete sessions[serverId];
+    delete recordings[serverId];
     delete views[serverId];
     delete terminals[serverId];
     dockerAlertTracker.resetServer(serverId);
@@ -342,6 +354,26 @@
     activeServerId = next.active;
     forgetSession(serverId);
     if (next.active) void refreshDockerStatus(next.active);
+  }
+
+  let closeSessionDialog: HTMLDialogElement;
+  let closing = $state<SshServerConfig | null>(null);
+
+  /** Closes a session on the user's request, after a confirmation if the terminal settings ask for one. */
+  function requestCloseSession(serverId: string) {
+    const server = servers.find((s) => s.id === serverId);
+    if (!server || terminalStates[serverId]?.status !== "connected" || !readTerminalSettings().warnOnClose) {
+      closeSession(serverId);
+      return;
+    }
+    closing = server;
+    closeSessionDialog.showModal();
+  }
+
+  function confirmCloseSession() {
+    const id = closing?.id;
+    closeSessionDialog.close();
+    if (id && openServerIds.includes(id)) closeSession(id);
   }
 
   function applyConfig(next: AppConfig) {
@@ -408,7 +440,7 @@
       if (!showSession || !activeServerId) return;
       event.preventDefault();
       event.stopPropagation();
-      closeSession(activeServerId);
+      requestCloseSession(activeServerId);
       return;
     }
     if (action.kind === "tool") {
@@ -441,6 +473,12 @@
     if (tab.status !== "connected") {
       dockerAlertTracker.resetServer(serverId);
       dockerUnavailableServers.delete(serverId);
+    }
+    // Deferred: the terminal is still handling its closing event.
+    if (closesOnExit(readTerminalSettings().closeOnExit, tab)) {
+      queueMicrotask(() => {
+        if (terminalStates[serverId]?.status === "closed") closeSession(serverId);
+      });
     }
   }
 
@@ -562,6 +600,48 @@
 
   function onSession(serverId: string, sessionId: number | null) {
     sessions = { ...sessions, [serverId]: sessionId };
+    // A recording never outlives its connection: say so rather than let the user count on it.
+    if (sessionId === null && serverId in recordings) {
+      delete recordings[serverId];
+      notify("success", t("recording.stopped"));
+    }
+  }
+
+  function onRecordingFailed(sessionId: number) {
+    const entry = Object.entries(recordings).find(([, id]) => id === sessionId);
+    if (entry) delete recordings[entry[0]];
+    notify("error", t("errors.recording_failed"));
+  }
+
+  async function toggleRecording(server: SshServerConfig) {
+    const sessionId = recordings[server.id];
+    if (sessionId === undefined) {
+      recordPrompt = server;
+      return;
+    }
+    delete recordings[server.id];
+    try {
+      await sshApi.recordStop(sessionId);
+      notify("success", t("recording.stopped"));
+    } catch (err) {
+      notify("error", errorText(err));
+    }
+  }
+
+  async function startRecording(server: SshServerConfig) {
+    recordPrompt = null;
+    recordBusy = true;
+    try {
+      const started = await terminals[server.id]?.record(`pharos-${server.label}-${fileStamp(new Date())}`);
+      if (!started) return;
+      // The session can end between the start and this answer.
+      if (sessions[server.id] === started.sessionId) recordings[server.id] = started.sessionId;
+      notify("success", t("recording.started", { path: started.path }));
+    } catch (err) {
+      notify("error", errorText(err));
+    } finally {
+      recordBusy = false;
+    }
   }
 
   function onHostKey(serverId: string, error: SshErrorView) {
@@ -624,6 +704,7 @@
     {openServerIds}
     {terminalStates}
     {tabStatus}
+    {recordingIds}
     {icons}
     {availableUpdate}
     {showMultiExec}
@@ -632,7 +713,7 @@
     {showEventLog}
     {eventUnread}
     onOpenServer={(server) => navigate(() => openSession(server))}
-    onCloseSession={closeSession}
+    onCloseSession={requestCloseSession}
     onReconnect={(id) => void terminals[id]?.connect()}
     onDisconnect={(id) => void terminals[id]?.disconnect()}
     onEditServer={(server) => navigate(() => editServer(server))}
@@ -703,6 +784,16 @@
             <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(-1)} aria-label={t("full.decreaseFont")} title={t("full.decreaseFontTitle")}>A−</button>
             <button type="button" class="btn-ghost" onclick={() => activeTerminal?.changeFont(1)} aria-label={t("full.increaseFont")} title={t("full.increaseFontTitle")}>A+</button>
             <button type="button" class="btn-ghost" onclick={() => activeTerminal?.clear()} aria-label={t("full.clearTerminalTitle")} title={t("full.clearTerminalTitle")}>{t("full.clearTerminal")}</button>
+            {#if activeServer}
+              {@const recorded = activeServer.id in recordings}
+              <button
+                type="button"
+                class={["btn-ghost record-button", { recorded }]}
+                disabled={!recorded && (recordBusy || connection.status !== "connected")}
+                title={t(recorded ? "recording.stopTitle" : "recording.startTitle")}
+                onclick={() => void toggleRecording(activeServer)}
+              ><span class="record-dot" aria-hidden="true"></span>{t(recorded ? "recording.stop" : "recording.start")}</button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -787,6 +878,13 @@
       <button type="button" class="btn-ghost danger" onclick={() => { discardDialog.close(); afterDiscard?.(); }}>{t("settings.discard")}</button>
     </div>
   </dialog>
+  <dialog class="modal" bind:this={closeSessionDialog} aria-labelledby="close-session-title" onclose={() => (closing = null)}>
+    <h2 id="close-session-title">{t("terminal.closeConfirm", { label: closing?.label ?? "" })}</h2>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" onclick={() => closeSessionDialog.close()}>{t("common.cancel")}</button>
+      <button type="button" class="btn-ghost danger" onclick={confirmCloseSession}>{t("terminal.closeConfirmButton")}</button>
+    </div>
+  </dialog>
   <EventLogDrawer
     open={showEventLog && !lock.locked}
     entries={eventLog}
@@ -819,6 +917,15 @@
     delaySec={rootPrompt.delaySec}
     onconfirm={() => answerRoot(true)}
     oncancel={() => answerRoot(false)}
+  />
+{/if}
+
+{#if recordPrompt && !lock.locked}
+  {@const server = recordPrompt}
+  <RecordingConfirm
+    label={server.label}
+    onconfirm={() => void startRecording(server)}
+    oncancel={() => (recordPrompt = null)}
   />
 {/if}
 
@@ -962,6 +1069,20 @@
   .terminal-actions {
     justify-content: flex-end;
     margin-inline-start: auto;
+  }
+  .record-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .record-button.recorded {
+    color: var(--crit);
+  }
+  .record-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: currentColor;
   }
   .tool-tabs button {
     border: 0;

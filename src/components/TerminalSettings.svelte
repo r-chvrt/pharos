@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
-    DEFAULT_TERMINAL_SETTINGS, TERMINAL_FONTS, TERMINAL_SCHEMES, parseTerminalSettings, readTerminalSettings,
-    saveTerminalSettings, type TerminalSettings,
+    DEFAULT_TERMINAL_SETTINGS, TERMINAL_BACKSPACES, TERMINAL_BELLS, TERMINAL_CLOSE_ON_EXIT, TERMINAL_FONTS, TERMINAL_MOUSE_MODES,
+    TERMINAL_SCHEMES, parseTerminalSettings, readTerminalSettings, saveTerminalSettings, type TerminalSettings,
   } from "../lib/terminal-settings";
   import { t } from "../lib/locale";
   import { SHORTCUT_LIST } from "../lib/session-shortcuts";
@@ -11,13 +11,19 @@
     settings = parseTerminalSettings({ ...settings, ...patch });
     saveTerminalSettings(settings);
   }
+  type Flag = { [K in keyof TerminalSettings]: TerminalSettings[K] extends boolean ? K : never }[keyof TerminalSettings];
 </script>
+
+{#snippet check(key: Flag)}
+  <label class="checkbox-inline terminal-check"><input type="checkbox" checked={settings[key]} onchange={(e) => update({ [key]: e.currentTarget.checked })} /> {t(`terminal.${key}`)}</label>
+{/snippet}
 
 <div class="section-block">
   <div class="section-head"><h2>{t("terminal.settingsTitle")}</h2></div>
   <p class="hint">{t("terminal.settingsHint")}</p>
 
   <div class="terminal-settings-grid">
+    <h3 class="terminal-wide">{t("terminal.groups.appearance")}</h3>
     <label>{t("terminal.colorScheme")}
       <select value={settings.scheme} onchange={(e) => update({ scheme: e.currentTarget.value as TerminalSettings["scheme"] })}>
         {#each Object.entries(TERMINAL_SCHEMES) as [id, scheme] (id)}
@@ -40,10 +46,51 @@
         <option value="block">{t("terminal.cursorBlock")}</option><option value="bar">{t("terminal.cursorBar")}</option><option value="underline">{t("terminal.cursorUnderline")}</option>
       </select>
     </label>
+    {@render check("cursorBlink")}
+    {@render check("boldBright")}
+    <h3 class="terminal-wide">{t("terminal.groups.mouse")}</h3>
+    <label class="terminal-wide">{t("terminal.mouseMode")}
+      <select value={settings.mouseMode} aria-describedby="terminal-mouse-hint" onchange={(e) => update({ mouseMode: e.currentTarget.value as TerminalSettings["mouseMode"] })}>
+        {#each TERMINAL_MOUSE_MODES as mode (mode)}
+          <option value={mode}>{t(`terminal.mouse.${mode}`)}</option>
+        {/each}
+      </select>
+    </label>
+    {@render check("copyOnSelect")}
+    {@render check("remoteMouse")}
+    <label class="terminal-wide">{t("terminal.wordSeparators")}
+      <input type="text" class="terminal-mono" maxlength="64" spellcheck="false" autocomplete="off" value={settings.wordSeparators} onchange={(e) => { update({ wordSeparators: e.currentTarget.value }); e.currentTarget.value = settings.wordSeparators; }} />
+    </label>
+    <p class="hint terminal-wide" id="terminal-mouse-hint">{t("terminal.mouseHint")}</p>
+    <h3 class="terminal-wide">{t("terminal.groups.keyboard")}</h3>
+    <label>{t("terminal.backspaceKey")}
+      <select value={settings.backspaceKey} onchange={(e) => update({ backspaceKey: e.currentTarget.value as TerminalSettings["backspaceKey"] })}>
+        {#each TERMINAL_BACKSPACES as option (option)}
+          <option value={option}>{t(`terminal.backspace.${option}`)}</option>
+        {/each}
+      </select>
+    </label>
     <label>{t("terminal.scrollback")}
       <input type="number" min="100" max="50000" step="100" value={settings.scrollback} onchange={(e) => update({ scrollback: Number(e.currentTarget.value) })} />
     </label>
-    <label class="checkbox-inline terminal-check"><input type="checkbox" checked={settings.cursorBlink} onchange={(e) => update({ cursorBlink: e.currentTarget.checked })} /> {t("terminal.cursorBlink")}</label>
+    {@render check("scrollOnKey")}
+    {@render check("scrollOnOutput")}
+    <h3 class="terminal-wide">{t("terminal.groups.session")}</h3>
+    <label>{t("terminal.bell")}
+      <select value={settings.bell} onchange={(e) => update({ bell: e.currentTarget.value as TerminalSettings["bell"] })}>
+        {#each TERMINAL_BELLS as option (option)}
+          <option value={option}>{t(`terminal.bells.${option}`)}</option>
+        {/each}
+      </select>
+    </label>
+    <label>{t("terminal.closeOnExit")}
+      <select value={settings.closeOnExit} onchange={(e) => update({ closeOnExit: e.currentTarget.value as TerminalSettings["closeOnExit"] })}>
+        {#each TERMINAL_CLOSE_ON_EXIT as option (option)}
+          <option value={option}>{t(`terminal.closeOnExitModes.${option}`)}</option>
+        {/each}
+      </select>
+    </label>
+    {@render check("warnOnClose")}
   </div>
   <button type="button" class="btn-ghost" onclick={() => update(DEFAULT_TERMINAL_SETTINGS)}>{t("terminal.reset")}</button>
 </div>
@@ -65,6 +112,11 @@
   .terminal-settings-grid label { display: grid; gap: var(--space-1); }
   .terminal-settings-grid select, .terminal-settings-grid input[type="number"] { width: 100%; }
   .terminal-settings-grid .terminal-check { display: flex; flex-direction: row; align-items: center; align-self: end; min-height: 32px; }
+  .terminal-settings-grid input[type="text"] { width: 100%; }
+  .terminal-mono { font-family: var(--font-mono); }
+  .terminal-wide { grid-column: 1 / -1; margin: 0; }
+  h3.terminal-wide { font-size: var(--font-size-md); }
+  h3.terminal-wide:not(:first-child) { margin-top: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); }
   .shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin: 0; }
   .shortcut-list dt, .shortcut-list dd { margin: 0; }
   .shortcut-list { align-items: center; }

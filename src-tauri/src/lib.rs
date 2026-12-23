@@ -578,7 +578,12 @@ pub fn run() {
                 if !should_create_startup_window(&win_cfg.label) {
                     continue;
                 }
-                WebviewWindowBuilder::from_config(app.handle(), win_cfg)?.build()?;
+                let mut builder = WebviewWindowBuilder::from_config(app.handle(), win_cfg)?;
+                if win_cfg.label == ssh::FULL_WINDOW {
+                    // Terminal paste reads the clipboard; without this the webview prompts or refuses.
+                    builder = builder.enable_clipboard_access();
+                }
+                builder.build()?;
             }
             full_window::restore(app.handle(), &config_dir);
 
@@ -813,6 +818,8 @@ pub fn run() {
             ssh::ssh_write,
             ssh::ssh_resize,
             ssh::ssh_close,
+            ssh::ssh_record_start,
+            ssh::ssh_record_stop,
             ssh::ssh_docker_ps,
             ssh::ssh_docker_logs,
             ssh::ssh_docker_action,

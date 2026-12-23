@@ -17,6 +17,8 @@
     openServerIds: string[];
     terminalStates: Record<string, TabState>;
     tabStatus: Record<string, TabStatus>;
+    /** Servers whose session is being recorded to a file. */
+    recordingIds: string[];
     icons: ServerIcons;
     availableUpdate: UpdateStatus | null;
     showMultiExec: boolean;
@@ -42,6 +44,7 @@
     openServerIds,
     terminalStates,
     tabStatus,
+    recordingIds,
     icons,
     availableUpdate,
     showMultiExec,
@@ -108,7 +111,8 @@
       {@const action = t(open ? "full.showServer" : "full.connectServer")}
       {@const state = terminalStates[server.id] ?? INITIAL_TAB}
       {@const live = state.status === "connected" || state.status === "connecting"}
-      {@const status = statusLabel(state)}
+      {@const recorded = recordingIds.includes(server.id)}
+      {@const status = recorded ? `${statusLabel(state)} · ${t("recording.active")}` : statusLabel(state)}
       {@const change = sshChangeAlert(server, state.error)}
       {@const changeText = change ? sshChangeSummary(change) : ""}
       <li class:active={current} class:root={server.username === "root"} data-link={linkState(tabStatus[server.id])}>
@@ -127,7 +131,7 @@
             void closeSession(server.id, event);
           }}
         >
-          <span class="server-icon" aria-hidden="true">{icons[server.id] ?? serverInitials(server.label)}</span>
+          <span class="server-icon" class:recorded aria-hidden="true">{icons[server.id] ?? serverInitials(server.label)}</span>
           {#if !collapsed}
             <span class="server-text">
               <span class="server-name">
@@ -476,6 +480,20 @@
   }
   .sidebar.collapsed .update-link {
     justify-content: center;
+  }
+  .server-icon.recorded {
+    position: relative;
+  }
+  .server-icon.recorded::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--surface);
+    border-radius: var(--radius-full);
+    background: var(--crit);
   }
   .update-dot {
     display: inline-flex;
